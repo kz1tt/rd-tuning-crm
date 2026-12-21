@@ -689,8 +689,17 @@ exception when duplicate_object then null; end $$;`;
   }
 
   async function sbUpsertOrder(order) {
-    if (!cfg.sbConnected || !cfg.sbUrl || !cfg.sbKey) return;
+    if (!cfg.sbConnected) return;
     try {
+      if (cfg.cloudProxy) {
+        await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(orderToRow(order)),
+        });
+        return;
+      }
+      if (!cfg.sbUrl || !cfg.sbKey) return;
       await fetch(`${cfg.sbUrl.replace(/\/$/, '')}/rest/v1/detailing_orders`, {
         method: 'POST',
         headers: {
@@ -1635,12 +1644,16 @@ exception when duplicate_object then null; end $$;`;
         if (!confirm(`Удалить заказ ${o.carModel} (#${o.id})?`)) return;
         state.orders = state.orders.filter((x) => x.id !== o.id);
         saveState();
-        if (cfg.sbConnected && cfg.sbUrl && cfg.sbKey) {
+        if (cfg.sbConnected) {
           try {
-            await fetch(`${cfg.sbUrl.replace(/\/$/, '')}/rest/v1/detailing_orders?id=eq.${encodeURIComponent(o.id)}`, {
-              method: 'DELETE',
-              headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
-            });
+            if (cfg.cloudProxy) {
+              await fetch(`/api/orders?id=${encodeURIComponent(o.id)}`, { method: 'DELETE' });
+            } else if (cfg.sbUrl && cfg.sbKey) {
+              await fetch(`${cfg.sbUrl.replace(/\/$/, '')}/rest/v1/detailing_orders?id=eq.${encodeURIComponent(o.id)}`, {
+                method: 'DELETE',
+                headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
+              });
+            }
           } catch {}
         }
         closeOrderDrawer();
@@ -2076,12 +2089,14 @@ exception when duplicate_object then null; end $$;`;
   }
 
   async function pollCloudOrders() {
-    if (!cfg.sbConnected || !cfg.sbUrl || !cfg.sbKey || document.hidden) return;
+    if (!cfg.sbConnected || document.hidden) return;
     if (activeOrderId) return; // don't clobber open drawer while user is editing
     try {
-      const r = await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
-        headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
-      });
+      const r = cfg.cloudProxy
+        ? await fetch('/api/orders', { cache: 'no-store' })
+        : await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
+            headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
+          });
       if (!r.ok) return;
       const rows = await r.json();
       if (!Array.isArray(rows) || !rows.length) return;
@@ -2111,6 +2126,7 @@ exception when duplicate_object then null; end $$;`;
         cfg.sbUrl = data.sbUrl;
         cfg.sbKey = data.sbKey;
         cfg.sbConnected = true;
+        cfg.cloudProxy = true;
         changed = true;
       }
       if (data.tgServerMode) {
@@ -2124,27 +2140,36 @@ exception when duplicate_object then null; end $$;`;
         }
       }
       if (changed) saveCfg();
-      if (cfg.sbConnected && cfg.sbUrl && cfg.sbKey) {
-        const r = await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
-          headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
-        });
+      if (cfg.sbConnected) {
+        const r = cfg.cloudProxy
+          ? await fetch('/api/orders', { cache: 'no-store' })
+          : await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
+              headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
+            });
         if (r.ok) {
           const rows = await r.json();
           if (rows.length > 0) {
             state.orders = rows.map(rowToOrder);
             saveState();
           } else if (state.orders.length > 0) {
-            // Seed initial RD Tuning demo orders into fresh Supabase table
-            await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders`, {
-              method: 'POST',
-              headers: {
-                apikey: cfg.sbKey,
-                Authorization: `Bearer ${cfg.sbKey}`,
-                'Content-Type': 'application/json',
-                Prefer: 'resolution=merge-duplicates',
-              },
-              body: JSON.stringify(state.orders.map(orderToRow)),
-            });
+            if (cfg.cloudProxy) {
+              await fetch('/api/orders', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(state.orders.map(orderToRow)),
+              });
+            } else {
+              await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders`, {
+                method: 'POST',
+                headers: {
+                  apikey: cfg.sbKey,
+                  Authorization: `Bearer ${cfg.sbKey}`,
+                  'Content-Type': 'application/json',
+                  Prefer: 'resolution=merge-duplicates',
+                },
+                body: JSON.stringify(state.orders.map(orderToRow)),
+              });
+            }
           }
         }
       }

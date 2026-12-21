@@ -213,6 +213,50 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  if (pathname === '/api/orders') {
+    const { sbUrl, sbKey } = getEnv();
+    if (!sbUrl || !sbKey) {
+      return jsonRes(res, 503, { ok: false, error: 'Supabase not configured' });
+    }
+    try {
+      if (req.method === 'GET') {
+        const r = await fetch(`${sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
+          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        });
+        const text = await r.text();
+        res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(text);
+      }
+      if (req.method === 'POST') {
+        const raw = await readBody(req);
+        const r = await fetch(`${sbUrl}/rest/v1/detailing_orders`, {
+          method: 'POST',
+          headers: {
+            apikey: sbKey,
+            Authorization: `Bearer ${sbKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates',
+          },
+          body: raw,
+        });
+        const text = await r.text();
+        res.writeHead(r.ok ? 200 : r.status, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(text || '{"ok":true}');
+      }
+      if (req.method === 'DELETE') {
+        const id = urlObj.searchParams.get('id') || '';
+        if (!id) return jsonRes(res, 400, { ok: false });
+        const r = await fetch(`${sbUrl}/rest/v1/detailing_orders?id=eq.${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        });
+        return jsonRes(res, r.ok ? 200 : r.status, { ok: r.ok });
+      }
+    } catch (e) {
+      return jsonRes(res, 502, { ok: false, error: e.message });
+    }
+  }
+
   if (pathname === '/api/tg-notify' && req.method === 'POST') {
     const { tgToken, tgChat } = getEnv();
     const raw = await readBody(req);
