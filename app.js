@@ -2101,7 +2101,7 @@ exception when duplicate_object then null; end $$;`;
   }
 
   async function hydrateFromCloudConfig() {
-    if (!window.location.protocol.startsWith('http')) return;
+    if (!window.location.protocol.startsWith('http') || window.location.hostname.endsWith('github.io')) return;
     try {
       const resp = await fetch('/api/config', { cache: 'no-store' });
       if (!resp.ok) return;

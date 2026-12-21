@@ -1358,3 +1358,38 @@ body:has(.drawer-backdrop.open, .modal-backdrop.open) { overflow: hidden; }
   .studio-bar, .shell, .drawer-backdrop, .modal-backdrop, .toast { display: none !important; }
   #print-act { display: block !important; padding: 24px; font-family: Arial, sans-serif; color: #111; }
 }
+
+
+/* ── Surgical QA fixes: opaque readable drawer, visible Close button, single select arrow ── */
+.drawer-backdrop {
+  background: rgba(5, 7, 10, 0.82) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+.drawer {
+  background: linear-gradient(180deg, rgba(16, 18, 24, 0.97) 0%, rgba(11, 13, 17, 0.98) 100%) !important;
+}
+
+.drawer-section {
+  background: rgba(24, 27, 35, 0.92) !important;
+}
+
+.drawer-head {
+  position: relative;
+  z-index: 5;
+}
+
+#btn-close-drawer {
+  position: relative;
+  z-index: 10;
+  background: rgba(16, 18, 24, 0.88) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  backdrop-filter: blur(8px);
+}
+
+select.input {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+}
