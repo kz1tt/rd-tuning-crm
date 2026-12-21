@@ -41,14 +41,30 @@ export async function handler(event) {
     return { statusCode: 200, body: 'OK' };
   }
 
-  const parts = text.split(',').map((p) => p.trim()).filter(Boolean);
-  const phoneMatch = text.match(/(\+?\d[\d\s\-()]{9,16}\d)/);
-  const priceMatch = text.match(/(\d{2,3}[\s]?\d{3})\b/);
-
-  const carModel = parts[0] || text.slice(0, 48);
-  const serviceText = parts[1] || 'Полиуретан / уточнить';
+  const phoneRegex = /(\+?\d[\d\s\-()]{9,17}\d)/;
+  const phoneMatch = text.match(phoneRegex);
   const clientPhone = phoneMatch ? phoneMatch[1].trim() : '';
-  const price = priceMatch ? Number(priceMatch[1].replace(/\s+/g, '')) : 0;
+  const textNoPhone = phoneMatch ? text.replace(phoneMatch[0], ' ') : text;
+
+  let price = 0;
+  const kMatch = textNoPhone.match(/(?:^|[\s,])(\d{2,4})\s*[кk](?=$|[\s,.;:!?₽])/i);
+  const rubMatch = textNoPhone.match(/(?:^|[\s,])(\d{1,3}(?:[\s\u00a0]\d{3})+|\d{4,7})\s*(?:₽|р\.?|руб\.?)?(?=$|[\s,.;:!?])/i);
+  if (kMatch) {
+    price = Number(kMatch[1]) * 1000;
+  } else if (rubMatch) {
+    const candidate = Number(rubMatch[1].replace(/[\s\u00a0]+/g, ''));
+    if (candidate >= 3000 && candidate <= 5000000) price = candidate;
+  }
+
+  const rawParts = text.split(',').map((p) => p.trim()).filter(Boolean);
+  const carModel = rawParts[0] || textNoPhone.trim().slice(0, 48) || 'Новая заявка';
+  const cleanParts = rawParts.slice(1).filter((p) => {
+    if (clientPhone && p.includes(clientPhone)) return false;
+    if (/^\+?\d[\d\s\-()]{8,}$/.test(p)) return false;
+    if (/^\d[\d\s]{2,7}\s*(?:₽|р\.?|руб\.?|к|k)?$/i.test(p)) return false;
+    return true;
+  });
+  const serviceText = cleanParts.join(', ') || 'Полиуретан / уточнить';
   const orderId = 'RD-' + String(Math.floor(1000 + Math.random() * 9000));
 
   const order = {

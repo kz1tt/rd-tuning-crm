@@ -357,15 +357,40 @@ exception when duplicate_object then null; end $$;`;
     { id: 'tint', title: 'Атермальная тонировка', meta: 'Защита салона от солнца Краснодара', base: 16000, meters: 2.0, days: 0.5 },
   ];
 
+  const MASTERS_LIST = ['Артём Громов', 'Денис Кравцов', 'Максим Лебедев'];
+  const MASTER_SLUGS = {
+    artem: 'Артём Громов',
+    denis: 'Денис Кравцов',
+    maksim: 'Максим Лебедев',
+    maxim: 'Максим Лебедев',
+  };
+  const MASTER_QUICK_SERVICES = [
+    'Полная оклейка PPF',
+    'Зоны риска PPF',
+    'Полировка кузова',
+    'Керамика 9H',
+    'Броня лобового',
+    'Шумоизоляция',
+    'Тонировка',
+    'Антихром',
+  ];
+
   let cfg = loadCfg();
   let state = loadState();
   let activeView = 'pipeline';
   let activeOrderId = null;
   let calcClassId = 'suv';
   let calcSelected = new Set(['ppf_risk', 'ceramic']);
-  let currentRole = 'owner';
-  let activeMasterName = 'Денис Кравцов';
+  const initUrlParams = new URLSearchParams(window.location.search);
+  const urlRoleParam = (initUrlParams.get('role') || initUrlParams.get('mode') || '').trim().toLowerCase();
+  const urlMasterParam = (initUrlParams.get('master') || '').trim();
+  const resolvedUrlMaster = MASTER_SLUGS[urlMasterParam.toLowerCase()] || urlMasterParam;
+  let roleLocked = urlRoleParam === 'master';
+  let masterNameLocked = Boolean(roleLocked && resolvedUrlMaster);
+  let currentRole = roleLocked ? 'master' : 'owner';
+  let activeMasterName = resolvedUrlMaster || localStorage.getItem('rd_tuning_master_name') || 'Денис Кравцов';
   let draggedOrderId = null;
+  let newOrderPhotoData = null;
   let bitrixLogs = [
     '11:12  Bitrix24 #4811 -> Создана карточка «Zeekr 001 FR» (Полная оклейка PPF)',
     '10:40  Bitrix24 #4804 -> Стадия обновлена: «В боксе 1 (работа)»',
@@ -621,6 +646,56 @@ exception when duplicate_object then null; end $$;`;
       document.body.appendChild(rm);
       rm.onclick = (e) => { if (e.target.id === 'new-roll-modal') rm.classList.remove('open'); };
     }
+
+    // 6. Add "Ссылки для мастеров" button in sidebar & modal
+    const shareBrandBtn = document.getElementById('btn-share-brand');
+    if (shareBrandBtn && !document.getElementById('btn-master-links')) {
+      const mBtn = document.createElement('button');
+      mBtn.type = 'button';
+      mBtn.className = 'btn btn-ghost btn-sm';
+      mBtn.id = 'btn-master-links';
+      mBtn.dataset.ownerOnly = '1';
+      mBtn.textContent = 'Ссылки для мастеров';
+      shareBrandBtn.insertAdjacentElement('beforebegin', mBtn);
+    }
+
+    if (!document.getElementById('master-links-modal')) {
+      const mlm = document.createElement('div');
+      mlm.className = 'modal-backdrop';
+      mlm.id = 'master-links-modal';
+      mlm.innerHTML = '<div class="modal" id="master-links-body"></div>';
+      document.body.appendChild(mlm);
+      mlm.onclick = (e) => { if (e.target.id === 'master-links-modal') mlm.classList.remove('open'); };
+    }
+
+    // 7. Add Master Quick-Intake Banner at top of pipeline (shown only in Master mode)
+    const pipeView = document.getElementById('view-pipeline');
+    if (pipeView && !document.getElementById('master-quick-banner')) {
+      const mb = document.createElement('div');
+      mb.id = 'master-quick-banner';
+      mb.className = 'panel hidden-role';
+      mb.style.marginBottom = '14px';
+      pipeView.insertAdjacentElement('afterbegin', mb);
+    }
+
+    // 8. Add Master Access card inside Integrations view
+    if (intGrid && !document.getElementById('master-access-card')) {
+      const mc = document.createElement('div');
+      mc.className = 'panel';
+      mc.id = 'master-access-card';
+      mc.innerHTML = `
+        <div class="section-title">
+          <span>Доступ для мастеров (Веб + Telegram)</span>
+          <span class="pill pill-ok">Без цен и телефонов</span>
+        </div>
+        <p class="page-sub" style="margin-bottom:10px;">Отправьте мастеру личную ссылку — откроется удобная мобильная панель приёмки авто, боксов и списания плёнки. Переключатель владельца, закупочные цены, маржа и телефоны клиентов полностью скрыты.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="btn-int-master-links">Открыть ссылки для мастеров</button>
+          <button type="button" class="btn btn-live" id="btn-int-master-tg">Скопировать ссылку TG-бота для мастеров</button>
+        </div>
+      `;
+      intGrid.appendChild(mc);
+    }
   }
 
   // ── Supabase REST Helpers ────────────────────────────────────────────────
@@ -650,7 +725,10 @@ exception when duplicate_object then null; end $$;`;
       source: o.source || 'CRM',
       bitrix_id: o.bitrixId || '',
       notes: o.notes || '',
-      defects: o.defects || {},
+      defects: {
+        ...(o.defects || {}),
+        ...(Number(o.prepayment) > 0 ? { _prepayment: Number(o.prepayment) } : {}),
+      },
       checklist: o.checklist || [],
       photos: o.photos || [],
       updated_at: new Date().toISOString(),
@@ -658,6 +736,9 @@ exception when duplicate_object then null; end $$;`;
   }
 
   function rowToOrder(r) {
+    const rawDef = (r.defects && typeof r.defects === 'object') ? { ...r.defects } : {};
+    const prepayment = Number(rawDef._prepayment) || 0;
+    delete rawDef._prepayment;
     return {
       id: r.id,
       carModel: r.car_model,
@@ -672,6 +753,7 @@ exception when duplicate_object then null; end $$;`;
       bayId: r.bay_id || null,
       masterName: r.master_name || 'Не назначен',
       price: Number(r.price) || 0,
+      prepayment,
       rollId: r.roll_id || '',
       filmMeters: Number(r.film_meters) || 0,
       filmWasteMeters: Number(r.film_waste_meters) || 0,
@@ -682,7 +764,7 @@ exception when duplicate_object then null; end $$;`;
       source: r.source || 'CRM',
       bitrixId: r.bitrix_id || '',
       notes: r.notes || '',
-      defects: r.defects || {},
+      defects: rawDef,
       checklist: Array.isArray(r.checklist) ? r.checklist : [],
       photos: Array.isArray(r.photos) ? r.photos : [],
     };
@@ -908,13 +990,13 @@ exception when duplicate_object then null; end $$;`;
         return { ok: false, desc: e.message };
       }
     }
-    // 2. Server-side Netlify Function /api/tg-notify if user provided chatId on Netlify
-    if (cfg.tgChat && window.location.protocol.startsWith('http')) {
+    // 2. Server-side /api/tg-notify on Render / Netlify
+    if ((cfg.tgChat || cfg.tgServerMode) && window.location.protocol.startsWith('http')) {
       try {
         const resp = await fetch('/api/tg-notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chatId: cfg.tgChat, text }),
+          body: JSON.stringify({ chatId: cfg.tgChat || '', text }),
         });
         if (resp.ok) {
           const data = await resp.json();
@@ -1034,14 +1116,129 @@ exception when duplicate_object then null; end $$;`;
     if (rc) rc.textContent = (state.rolls || []).length;
   }
 
+  function buildMasterWebUrl(masterName) {
+    const u = new URL(window.location.href);
+    u.searchParams.delete('track');
+    u.searchParams.set('role', 'master');
+    if (masterName) u.searchParams.set('master', masterName);
+    else u.searchParams.delete('master');
+    return u.toString();
+  }
+
+  function buildMasterTgUrl(masterName) {
+    const slugEntry = Object.entries(MASTER_SLUGS).find(([, name]) => name === masterName);
+    const param = slugEntry ? `master_${slugEntry[0]}` : 'master';
+    return `https://t.me/rd_tuningbot?start=${param}`;
+  }
+
+  function openMasterLinksModal() {
+    const body = document.getElementById('master-links-body');
+    if (!body) return;
+    const generalUrl = buildMasterWebUrl('');
+    const generalTg = buildMasterTgUrl('');
+    const rowsHtml = MASTERS_LIST.map((m) => {
+      const mUrl = buildMasterWebUrl(m);
+      const tgUrl = buildMasterTgUrl(m);
+      return `
+        <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:700;font-size:13.5px;">${esc(m)}</div>
+            <div class="page-sub" style="margin:2px 0 0;">Сразу открывается под него · чужие боксы, цены и телефоны заблокированы</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" data-copy-url="${esc(mUrl)}">Ссылка сайта</button>
+            <button type="button" class="btn btn-live btn-sm" data-copy-url="${esc(tgUrl)}">TG-бот</button>
+            <a class="btn btn-ghost btn-sm" href="${esc(mUrl)}" target="_blank" rel="noopener">Открыть ↗</a>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    body.innerHTML = `
+      <div class="drawer-head" style="margin-bottom:12px;">
+        <div>
+          <h2 class="page-title" style="font-size:18px;">Удобные ссылки для мастеров</h2>
+          <p class="page-sub">Мастер добавляет авто за 15 секунд с телефона — по ссылке на сайте или прямо в Telegram-боте @rd_tuningbot.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-mlm">Закрыть</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="padding:10px 12px;border:1px solid rgba(52,211,153,0.35);border-radius:10px;background:rgba(52,211,153,0.06);">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">Общая ссылка для мастеров (сайт + выбор имени)</div>
+          <div class="mono" style="font-size:11.5px;color:var(--ink-2);word-break:break-all;margin-bottom:8px;">${esc(generalUrl)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" data-copy-url="${esc(generalUrl)}">Скопировать ссылку сайта</button>
+            <button type="button" class="btn btn-live btn-sm" data-copy-url="${esc(generalTg)}">Скопировать TG-ссылку для мастеров</button>
+            <a class="btn btn-ghost btn-sm" href="${esc(generalUrl)}" target="_blank" rel="noopener">Посмотреть как мастер ↗</a>
+          </div>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px;">Персональные ссылки (режим владельца заблокирован)</div>
+        ${rowsHtml}
+      </div>
+    `;
+    body.querySelector('#btn-close-mlm').onclick = () => document.getElementById('master-links-modal').classList.remove('open');
+    body.querySelectorAll('[data-copy-url]').forEach((btn) => {
+      btn.onclick = async () => {
+        await copyToClipboard(btn.dataset.copyUrl);
+        toast('Ссылка для мастера скопирована — можно переслать в WhatsApp/TG');
+      };
+    });
+    document.getElementById('master-links-modal').classList.add('open');
+  }
+
   function renderRoleUi() {
     const masterMode = isMasterMode();
+    const roleSwitch = document.querySelector('.role-switch');
+    if (roleSwitch) roleSwitch.classList.toggle('hidden-role', roleLocked);
     document.getElementById('role-owner').classList.toggle('active', !masterMode);
     document.getElementById('role-master').classList.toggle('active', masterMode);
-    document.getElementById('role-master-pick').classList.toggle('hidden-role', !masterMode);
+    const pickWrap = document.getElementById('role-master-pick');
+    const masterSel = document.getElementById('active-master-select');
+    if (pickWrap) pickWrap.classList.toggle('hidden-role', !masterMode);
+    if (masterSel) {
+      if (![...masterSel.options].some((opt) => opt.value === activeMasterName)) {
+        const opt = document.createElement('option');
+        opt.value = activeMasterName;
+        opt.textContent = 'Мастер: ' + activeMasterName;
+        masterSel.appendChild(opt);
+      }
+      masterSel.value = activeMasterName;
+      masterSel.disabled = masterNameLocked;
+    }
+    const newBtn = document.getElementById('btn-new-order');
+    if (newBtn) newBtn.textContent = masterMode ? '+ Принять авто' : '+ Новая машина';
+
+    const banner = document.getElementById('master-quick-banner');
+    if (banner) {
+      banner.classList.toggle('hidden-role', !masterMode);
+      if (masterMode) {
+        const tgUrl = buildMasterTgUrl(activeMasterName);
+        banner.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="pill pill-ok">Панель мастера</span>
+                <strong style="font-size:15px;">${esc(activeMasterName)}</strong>
+                ${roleLocked ? '<span class="pill pill-vip">Личная ссылка</span>' : ''}
+              </div>
+              <div class="page-sub" style="margin:4px 0 0;">Принять машину в бокс, списать плёнку и загрузить фото «До/После» — всё сразу видно владельцу.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="btn-master-quick-add">+ Принять авто в бокс</button>
+              <a class="btn btn-live" href="${esc(tgUrl)}" target="_blank" rel="noopener">Принять через Telegram</a>
+            </div>
+          </div>
+        `;
+        const qAdd = banner.querySelector('#btn-master-quick-add');
+        if (qAdd) qAdd.onclick = () => openNewOrderModal();
+      }
+    }
+
     document.querySelectorAll('[data-owner-only]').forEach((el) => {
       el.classList.toggle('hidden-role', masterMode);
     });
+    const mf = document.getElementById('master-filter');
+    if (mf) mf.classList.toggle('hidden-role', masterMode);
     ['btn-daily-tg-top', 'btn-sim-tg-lead', 'btn-sim-b24-lead'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('hidden-role', masterMode);
@@ -1051,27 +1248,48 @@ exception when duplicate_object then null; end $$;`;
     }
   }
 
+  function calcOrderProgress(o) {
+    if (o.stage === 'ready') return { done: 5, total: 5, pct: 100 };
+    const list = ensureChecklist(o);
+    const done = list.filter((x) => x.done).length;
+    const total = Math.max(1, list.length);
+    return { done, total, pct: Math.round((done / total) * 100) };
+  }
+
   function renderBayStrip() {
     const strip = document.getElementById('bay-strip');
     strip.innerHTML = '';
+    const masterMode = isMasterMode();
     BAYS.forEach((bay) => {
       const order = state.orders.find((o) => Number(o.bayId) === bay.id && o.stage !== 'ready');
-      const stageObj = order ? STAGES.find((s) => s.id === order.stage) : null;
+      const isForeign = Boolean(masterMode && order && order.masterName !== activeMasterName);
+      const prog = order ? calcOrderProgress(order) : null;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'bay-capsule' + (order ? ' is-busy' : '');
+      if (isForeign) btn.style.opacity = '0.58';
       btn.innerHTML = `
         <span class="bay-dot"></span>
         <div class="bay-info">
           <div class="bay-top">
             <span>${esc(bay.name)} · ${esc(bay.spec)}</span>
-            ${order ? `<span class="mono">${stageObj ? stageObj.pct : 50}%</span>` : '<span>Свободен</span>'}
+            ${order ? `<span class="mono">${isForeign ? 'Чужой наряд' : prog.pct + '%'}</span>` : '<span>Свободен</span>'}
           </div>
-          <div class="bay-car">${order ? esc(order.carModel) : 'Готов принять авто'}</div>
+          <div class="bay-car">${order ? (isForeign ? `Занят (${esc(order.masterName.split(' ')[0])})` : esc(order.carModel)) : 'Готов принять авто'}</div>
         </div>
-        ${order ? `<span class="bay-progress" style="width:${stageObj ? stageObj.pct : 50}%"></span>` : ''}
+        ${order && !isForeign ? `<span class="bay-progress" style="width:${prog.pct}%"></span>` : ''}
       `;
-      btn.onclick = () => (order ? openOrderDrawer(order.id) : openNewOrderModal(bay.id));
+      btn.onclick = () => {
+        if (order) {
+          if (isForeign) {
+            toast(`В ${bay.name} машина другого мастера (${order.masterName}) — доступ ограничен`);
+            return;
+          }
+          openOrderDrawer(order.id);
+        } else {
+          openNewOrderModal(bay.id);
+        }
+      };
       strip.appendChild(btn);
     });
   }
@@ -1203,6 +1421,8 @@ exception when duplicate_object then null; end $$;`;
 
       colOrders.forEach((o) => {
         const econ = calcOrderEcon(o);
+        const prog = calcOrderProgress(o);
+        const prepay = Number(o.prepayment) || 0;
         const bayObj = BAYS.find((b) => b.id === Number(o.bayId));
         const srcClass = o.source === 'Telegram Bot' ? 'tg' : o.source === 'Bitrix24' ? 'tg' : '';
         const card = document.createElement('article');
@@ -1226,13 +1446,20 @@ exception when duplicate_object then null; end $$;`;
             <div class="order-client">${esc(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName)} · ${esc(o.masterName || 'Без мастера')}</div>
             <div class="tag-row">
               ${bayObj ? `<span class="tag bay">${esc(bayObj.name)}</span>` : ''}
-              ${econ.totalMeters > 0 ? `<span class="tag">${econ.totalMeters} м плёнки</span>` : ''}
+              <span class="tag" title="Прогресс чек-листа">✓ ${prog.done}/${prog.total}</span>
+              ${econ.totalMeters > 0 ? `<span class="tag">${econ.totalMeters} м</span>` : ''}
+              ${!isMasterMode() && prepay > 0 ? `<span class="tag">Аванс ${Math.round(prepay / 1000)}к</span>` : ''}
               ${(o.services || []).slice(0, 1).map((s) => `<span class="tag">${esc(s)}</span>`).join('')}
             </div>
+            <div class="bar-track" style="height:4px;margin:2px 0 0;"><div class="bar-fill" style="width:${prog.pct}%;background:var(--live);"></div></div>
             <div class="order-foot">
               ${isMasterMode()
-                ? `<span class="order-price" style="font-size:12px;color:var(--muted);">Выплата</span><span class="order-margin">+${rub(econ.masterPay)}</span>`
-                : `<span class="order-price">${rub(o.price)}</span><span class="order-margin">+${rub(econ.profit)} (${econ.marginPct}%)</span>`}
+                ? (Number(o.price) > 0
+                    ? `<span class="order-price" style="font-size:12px;color:var(--muted);">Выплата</span><span class="order-margin">+${rub(econ.masterPay)}</span>`
+                    : `<span class="order-price" style="font-size:12px;color:var(--muted);">Принято мастером</span><span class="order-margin" style="color:var(--accent);">Цена у владельца</span>`)
+                : (Number(o.price) > 0
+                    ? `<span class="order-price">${rub(o.price)}</span><span class="order-margin">+${rub(econ.profit)} (${econ.marginPct}%)</span>`
+                    : `<span class="order-price" style="color:var(--accent);">Указать цену</span><span class="order-margin" style="color:var(--muted);">От мастера</span>`)}
             </div>
           </div>
         `;
@@ -1242,6 +1469,56 @@ exception when duplicate_object then null; end $$;`;
 
       board.appendChild(col);
     });
+
+    renderBaySchedule();
+  }
+
+  function renderBaySchedule() {
+    const view = document.getElementById('view-pipeline');
+    if (!view) return;
+    let wrap = document.getElementById('bay-schedule-panel');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'bay-schedule-panel';
+      wrap.className = 'panel';
+      wrap.style.marginTop = '16px';
+      view.appendChild(wrap);
+    }
+    const days = ['Сегодня', 'Завтра', '+2 дня', '+3 дня', '+4 дня'];
+    const rowsHtml = BAYS.map((bay) => {
+      const bayOrders = state.orders.filter((o) => Number(o.bayId) === bay.id && o.stage !== 'ready');
+      const curOrder = bayOrders[0] || null;
+      const isForeign = Boolean(isMasterMode() && curOrder && curOrder.masterName !== activeMasterName);
+      const spanDays = curOrder ? ((curOrder.filmMeters || 0) >= 15 ? 3 : (curOrder.filmMeters || 0) > 0 ? 2 : 1) : 0;
+      const cells = days.map((d, i) => {
+        if (curOrder && i < spanDays) {
+          return `<td style="padding:7px 8px;border:1px solid var(--border);background:rgba(52,211,153,0.12);font-size:12px;">
+            <strong>${esc(isForeign ? 'Занят (' + curOrder.masterName.split(' ')[0] + ')' : curOrder.carModel)}</strong>
+            <div style="font-size:11px;color:var(--muted);">${esc(curOrder.masterName)}</div>
+          </td>`;
+        }
+        return `<td style="padding:7px 8px;border:1px solid var(--border);color:var(--muted);font-size:12px;">Свободно</td>`;
+      }).join('');
+      return `<tr><td style="padding:7px 10px;border:1px solid var(--border);font-weight:700;white-space:nowrap;">${esc(bay.name)}<div style="font-size:11px;font-weight:500;color:var(--muted);">${esc(bay.spec)}</div></td>${cells}</tr>`;
+    }).join('');
+
+    wrap.innerHTML = `
+      <div class="section-title">
+        <span>Календарь занятости боксов на 5 дней</span>
+        <span class="page-sub" style="margin:0;">Свободные окна для записи клиентов</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:7px 10px;border:1px solid var(--border);font-size:12px;color:var(--muted);">Бокс</th>
+              ${days.map((d) => `<th style="text-align:left;padding:7px 8px;border:1px solid var(--border);font-size:12px;color:var(--muted);">${d}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
   }
 
   // ── Film Rolls Warehouse View (Склад плёнки) ─────────────────────────────
@@ -1316,9 +1593,13 @@ exception when duplicate_object then null; end $$;`;
 
   // ── Vehicle Order Drawer ─────────────────────────────────────────────────
   function openOrderDrawer(orderId) {
-    activeOrderId = orderId;
     const o = state.orders.find((x) => x.id === orderId);
     if (!o) return;
+    if (isMasterMode() && o.masterName !== activeMasterName) {
+      toast(`Доступ ограничен: наряд закреплён за мастером ${o.masterName || 'не назначен'}`);
+      return;
+    }
+    activeOrderId = orderId;
     renderOrderDrawer(o);
     document.getElementById('order-drawer-backdrop').classList.add('open');
   }
@@ -1387,6 +1668,20 @@ exception when duplicate_object then null; end $$;`;
         </div>
         <div class="field-row">
           <div class="field">
+            <label>Ответственный мастер</label>
+            <select id="dr-master" class="input" ${masterMode ? 'disabled' : ''}>
+              <option value="Не назначен" ${(!o.masterName || o.masterName === 'Не назначен') ? 'selected' : ''}>Не назначен</option>
+              ${[...new Set([...MASTERS_LIST, o.masterName].filter((m) => m && m !== 'Не назначен'))]
+                .map((m) => `<option value="${esc(m)}" ${o.masterName === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>Срок выдачи</label>
+            <input id="dr-due" class="input" value="${esc(o.dueDate || '')}" placeholder="Например: Завтра, 18:00" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
             <label>Клиент</label>
             <input id="dr-client" class="input" value="${esc(masterMode ? o.clientName.split(' ')[0] : o.clientName)}" ${masterMode ? 'disabled' : ''} />
           </div>
@@ -1394,6 +1689,25 @@ exception when duplicate_object then null; end $$;`;
             <label>Телефон</label>
             <input id="dr-phone" class="input mono" value="${esc(masterMode ? 'Скрыто (режим мастера)' : o.clientPhone)}" ${masterMode ? 'disabled' : ''} />
           </div>
+        </div>
+        <div class="field">
+          <label>Услуги в заказе</label>
+          <div class="tag-row" style="margin-bottom:6px;">
+            ${(o.services || []).map((s, i) => `
+              <span class="tag" style="display:inline-flex;align-items:center;gap:5px;">
+                ${esc(s)}
+                ${masterMode ? '' : `<button type="button" data-del-svc="${i}" style="border:none;background:none;color:var(--danger);padding:0;font-weight:700;line-height:1;" title="Убрать услугу">×</button>`}
+              </span>
+            `).join('') || '<span class="page-sub">Услуги не выбраны</span>'}
+          </div>
+          ${masterMode ? '' : `
+            <div style="display:flex;gap:6px;">
+              <select id="dr-add-svc" class="input" style="flex:1;">
+                <option value="">+ Добавить услугу из прайса...</option>
+                ${CALC_SERVICES.map((s) => `<option value="${esc(s.title)}|${s.base}">${esc(s.title)} (+${rub(s.base)})</option>`).join('')}
+              </select>
+            </div>
+          `}
         </div>
         <div class="field">
           <label>Заметка по машине (пожелания клиента, нюансы оклейки)</label>
@@ -1435,7 +1749,7 @@ exception when duplicate_object then null; end $$;`;
             </div>
             <div style="text-align:right;">
               <div style="font-size:11.5px;color:var(--live);">Ваша выплата</div>
-              <div class="mono" style="font-size:18px;font-weight:800;color:var(--live);">${rub(econ.masterPay)}</div>
+              <div class="mono" style="font-size:18px;font-weight:800;color:var(--live);">${Number(o.price) > 0 ? rub(econ.masterPay) : 'Укажет владелец'}</div>
             </div>
           </div>
         </div>
@@ -1467,17 +1781,23 @@ exception when duplicate_object then null; end $$;`;
               <input id="ec-pct" class="input mono" type="number" value="${o.masterPct}" />
             </div>
           </div>
-          <div class="field" style="margin-bottom:10px;">
-            <label>Прочие расходники: химия, пасты, керамика (₽)</label>
-            <input id="ec-cons" class="input mono" type="number" value="${o.consumablesCost || 0}" />
+          <div class="field-row" style="margin-bottom:10px;">
+            <div class="field" style="margin:0;">
+              <label>Прочие расходники (₽)</label>
+              <input id="ec-cons" class="input mono" type="number" value="${o.consumablesCost || 0}" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Предоплата внесена (₽)</label>
+              <input id="ec-prepay" class="input mono" type="number" value="${o.prepayment || 0}" />
+            </div>
           </div>
           <div class="econ-summary">
             <div>
               <div style="font-size:12px;color:var(--ink-2);">Плёнка: <strong class="mono">${econ.totalMeters} м × ${rub(econ.costPerM)} = ${rub(econ.filmCost)}</strong></div>
-              <div style="font-size:12px;color:var(--muted);">Мастеру (${o.masterPct}%): <strong class="mono">${rub(econ.masterPay)}</strong> · Расходники: <strong class="mono">${rub(econ.cons)}</strong> · Маржа ${econ.marginPct}%</div>
+              <div style="font-size:12px;color:var(--muted);">Мастеру (${o.masterPct}%): <strong class="mono">${rub(econ.masterPay)}</strong> · Остаток с клиента: <strong class="mono" style="color:var(--ink);">${rub(Math.max(0, (Number(o.price) || 0) - (Number(o.prepayment) || 0)))}</strong></div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:11.5px;color:var(--live);">Чистый плюс</div>
+              <div style="font-size:11.5px;color:var(--live);">Чистый плюс (${econ.marginPct}%)</div>
               <div class="mono" style="font-size:18px;font-weight:800;color:var(--live);">${rub(econ.profit)}</div>
             </div>
           </div>
@@ -1608,6 +1928,10 @@ exception when duplicate_object then null; end $$;`;
       }
       const notesEl = drawer.querySelector('#dr-notes');
       if (notesEl) o.notes = notesEl.value;
+      const dueEl = drawer.querySelector('#dr-due');
+      if (dueEl) o.dueDate = dueEl.value.trim();
+      const masterEl = drawer.querySelector('#dr-master');
+      if (masterEl && !masterMode) o.masterName = masterEl.value;
       const mEl = drawer.querySelector('#ec-meters');
       const wEl = drawer.querySelector('#ec-waste');
       if (mEl) o.filmMeters = Number(mEl.value) || 0;
@@ -1618,6 +1942,8 @@ exception when duplicate_object then null; end $$;`;
         o.clientPhone = drawer.querySelector('#dr-phone').value.trim();
         o.price = Number(drawer.querySelector('#ec-price').value) || 0;
         o.consumablesCost = Number(drawer.querySelector('#ec-cons').value) || 0;
+        const prepayEl = drawer.querySelector('#ec-prepay');
+        if (prepayEl) o.prepayment = Number(prepayEl.value) || 0;
         o.masterPct = Number(drawer.querySelector('#ec-pct').value) || 0;
       }
       saveState();
@@ -1633,10 +1959,35 @@ exception when duplicate_object then null; end $$;`;
       }
     };
 
-    ['#dr-stage', '#dr-bay', '#dr-notes', '#ec-roll', '#ec-price', '#ec-meters', '#ec-waste', '#ec-cons', '#ec-pct', '#dr-client', '#dr-phone'].forEach((sel) => {
+    ['#dr-stage', '#dr-bay', '#dr-master', '#dr-due', '#dr-notes', '#ec-roll', '#ec-price', '#ec-meters', '#ec-waste', '#ec-cons', '#ec-prepay', '#ec-pct', '#dr-client', '#dr-phone'].forEach((sel) => {
       const el = drawer.querySelector(sel);
       if (el) el.onchange = persistChange;
     });
+
+    drawer.querySelectorAll('[data-del-svc]').forEach((btn) => {
+      btn.onclick = () => {
+        o.services.splice(Number(btn.dataset.delSvc), 1);
+        saveState();
+        sbUpsertOrder(o);
+        renderAll();
+        renderOrderDrawer(o);
+      };
+    });
+    const addSvcSel = drawer.querySelector('#dr-add-svc');
+    if (addSvcSel) {
+      addSvcSel.onchange = () => {
+        if (!addSvcSel.value) return;
+        const [title, baseStr] = addSvcSel.value.split('|');
+        const addPrice = Number(baseStr) || 0;
+        o.services = [...(o.services || []), title];
+        o.price = (Number(o.price) || 0) + addPrice;
+        saveState();
+        sbUpsertOrder(o);
+        renderAll();
+        renderOrderDrawer(o);
+        toast(`Добавлена услуга: ${title} (+${rub(addPrice)})`);
+      };
+    }
 
     const delOrderBtn = drawer.querySelector('#btn-delete-order');
     if (delOrderBtn) {
@@ -1668,7 +2019,9 @@ exception when duplicate_object then null; end $$;`;
         o.checklist = checklist;
         saveState();
         sbUpsertOrder(o);
+        renderBayStrip();
         renderKpis();
+        renderKanban();
         renderOrderDrawer(o);
       };
     });
@@ -1858,15 +2211,52 @@ exception when duplicate_object then null; end $$;`;
   function renderClients() {
     const grid = document.getElementById('vip-grid');
     grid.innerHTML = '';
+
+    // Merge static VIP clients + live cars from state.orders (supports multiple cars per client!)
+    const byKey = new Map();
     state.clients.forEach((c) => {
+      const key = (c.phone || c.name).replace(/\D/g, '') || c.name.toLowerCase();
+      byKey.set(key, { ...c, cars: [c.car + (c.plate ? ' · ' + c.plate : '')] });
+    });
+    state.orders.forEach((o) => {
+      if (!o.clientName || o.clientName.startsWith('Заявка')) return;
+      const key = (o.clientPhone || o.clientName).replace(/\D/g, '') || o.clientName.toLowerCase();
+      const carLabel = o.carModel + (o.carPlate ? ' · ' + o.carPlate : '');
+      if (byKey.has(key)) {
+        const entry = byKey.get(key);
+        if (!entry.cars.some((x) => x.startsWith(o.carModel))) {
+          entry.cars.push(carLabel);
+          entry.visits = Math.max(entry.visits, entry.cars.length);
+        }
+      } else {
+        byKey.set(key, {
+          id: 'CL-' + o.id,
+          name: o.clientName,
+          phone: o.clientPhone || '',
+          car: o.carModel,
+          plate: o.carPlate || '',
+          cars: [carLabel],
+          ltv: Number(o.price) || 0,
+          visits: 1,
+          lastService: (o.services || [])[0] || 'Детейлинг',
+          lastVisitDate: 'Активный заказ',
+          nextTouchDays: 14,
+          touchReason: 'Контрольный осмотр через 14 дней после выдачи авто',
+          vip: (Number(o.price) || 0) >= 150000,
+        });
+      }
+    });
+
+    [...byKey.values()].forEach((c) => {
       const isDue = c.nextTouchDays <= 0;
+      const multiCars = c.cars && c.cars.length > 1;
       const card = document.createElement('article');
       card.className = 'panel client-card';
       card.innerHTML = `
         <div class="client-top">
           <div>
-            <div class="client-name">${esc(c.name)}</div>
-            <div class="client-car">${esc(c.car)} · <span class="mono">${esc(c.plate)}</span></div>
+            <div class="client-name">${esc(c.name)} ${multiCars ? `<span class="pill pill-vip" style="margin-left:4px;">${c.cars.length} авто</span>` : ''}</div>
+            <div class="client-car">${multiCars ? c.cars.map((x) => esc(x)).join(' / ') : `${esc(c.car)} · <span class="mono">${esc(c.plate)}</span>`}</div>
           </div>
           <span class="pill ${isDue ? 'pill-due' : 'pill-ok'}">${isDue ? 'Пора вернуть' : 'Через ' + c.nextTouchDays + ' дн.'}</span>
         </div>
@@ -1977,6 +2367,40 @@ exception when duplicate_object then null; end $$;`;
     const totalFilm = state.orders.reduce((s, o) => s + calcOrderEcon(o).filmCost, 0);
     const totalMasters = state.orders.reduce((s, o) => s + calcOrderEcon(o).masterPay, 0);
     const totalProfit = state.orders.reduce((s, o) => s + calcOrderEcon(o).profit, 0);
+    const planTarget = Number(cfg.planTarget) || 2500000;
+    const planPct = Math.min(100, Math.round((totalRev / Math.max(1, planTarget)) * 100));
+
+    let planBox = document.getElementById('fin-plan-box');
+    const finGrid = document.getElementById('fin-kpi-grid');
+    if (!planBox && finGrid) {
+      planBox = document.createElement('div');
+      planBox.id = 'fin-plan-box';
+      planBox.className = 'panel';
+      planBox.style.marginBottom = '16px';
+      finGrid.insertAdjacentElement('beforebegin', planBox);
+    }
+    if (planBox) {
+      planBox.innerHTML = `
+        <div class="section-title" style="margin-bottom:8px;">
+          <span>Финансовый план месяца</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="page-sub" style="margin:0;">Цель (₽):</span>
+            <input id="inp-plan-target" class="input mono" type="number" step="100000" value="${planTarget}" style="width:140px;padding:5px 8px;" />
+            <span class="pill pill-ok">${planPct}%</span>
+          </div>
+        </div>
+        <div class="bar-track" style="height:10px;margin-bottom:8px;"><div class="bar-fill" style="width:${planPct}%;background:var(--live);"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-2);">
+          <span>Выполнено: <strong class="mono">${rub(totalRev)}</strong></span>
+          <span>До плана осталось: <strong class="mono">${rub(Math.max(0, planTarget - totalRev))}</strong></span>
+        </div>
+      `;
+      planBox.querySelector('#inp-plan-target').onchange = (e) => {
+        cfg.planTarget = Math.max(100000, Number(e.target.value) || 2500000);
+        saveCfg();
+        renderAnalytics();
+      };
+    }
 
     document.getElementById('fin-kpi-grid').innerHTML = `
       <div class="kpi-card"><div class="kpi-label">Общая выручка</div><div class="kpi-value">${rub(totalRev)}</div></div>
@@ -2049,11 +2473,239 @@ exception when duplicate_object then null; end $$;`;
   }
 
   function openNewOrderModal(preselectBay) {
-    const form = document.getElementById('new-order-form');
-    form.reset();
-    if (form.elements.masterName) form.elements.masterName.value = 'Артём Громов';
-    if (preselectBay) form.elements.bayId.value = String(preselectBay);
+    const masterMode = isMasterMode();
+    newOrderPhotoData = null;
+    const modal = document.querySelector('#new-order-modal .modal');
+    if (!modal) return;
+    const rollOpts = '<option value="">Без плёнки (полировка / шумка)</option>' +
+      (state.rolls || []).map((r) => {
+        const u = getRollUsage(r.id);
+        const lbl = masterMode ? `${r.name} (остаток ${u.left} м)` : `${r.name} — ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
+        return `<option value="${esc(r.id)}">${esc(lbl)}</option>`;
+      }).join('');
+    const bayOpts = '<option value="">Без бокса (в очередь / приёмка)</option>' +
+      BAYS.map((b) => {
+        const busy = state.orders.find((o) => Number(o.bayId) === b.id && o.stage !== 'ready');
+        const statusTxt = busy ? ` — занят (${busy.carModel})` : ' — СВОБОДЕН';
+        return `<option value="${b.id}" ${Number(preselectBay) === b.id ? 'selected' : ''}>${esc(b.name)} · ${esc(b.spec)}${esc(statusTxt)}</option>`;
+      }).join('');
+
+    modal.innerHTML = `
+      <div class="drawer-head" style="margin-bottom:12px;">
+        <div>
+          <h2 class="page-title" style="font-size:18px;">${masterMode ? `Принять авто в работу (${esc(activeMasterName)})` : 'Принять автомобиль в работу'}</h2>
+          <p class="page-sub">${masterMode ? 'Быстрая приёмка с телефона: авто сразу закрепится за вами и появится у владельца в CRM и Telegram.' : 'Машина сразу попадёт в воронку и при необходимости займёт выбранный бокс.'}</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-new-modal">Закрыть</button>
+      </div>
+      <form id="new-order-form">
+        <div class="field-row">
+          <div class="field">
+            <label>Марка и модель *</label>
+            <input name="carModel" class="input" required placeholder="Например: BMW X5 G05" />
+          </div>
+          <div class="field">
+            <label>Госномер</label>
+            <input name="carPlate" class="input mono" placeholder="М 777 КР 123" />
+          </div>
+        </div>
+        ${masterMode ? `
+          <div class="field-row">
+            <div class="field">
+              <label>Рабочий бокс</label>
+              <select name="bayId" class="input">${bayOpts}</select>
+            </div>
+            <div class="field">
+              <label>Имя клиента (необязательно)</label>
+              <input name="clientName" class="input" placeholder="Например: Алексей" />
+            </div>
+          </div>
+        ` : `
+          <div class="field-row">
+            <div class="field">
+              <label>Клиент *</label>
+              <input name="clientName" class="input" required placeholder="Дмитрий" />
+            </div>
+            <div class="field">
+              <label>Телефон</label>
+              <input name="clientPhone" class="input mono" placeholder="+7 988 000-00-00" />
+            </div>
+          </div>
+        `}
+        <div class="field">
+          <label>Услуги (нажмите быстрые кнопки или напишите свои)</label>
+          <div class="tag-row" id="quick-svc-chips" style="margin-bottom:8px;">
+            ${MASTER_QUICK_SERVICES.map((s) => `<button type="button" class="btn btn-ghost btn-sm" data-qsvc="${esc(s)}" style="padding:4px 9px;font-size:11.5px;">+ ${esc(s)}</button>`).join('')}
+          </div>
+          <input name="services" id="new-order-services" class="input" value="${masterMode ? '' : 'Полная оклейка PPF, Керамика'}" placeholder="Выберите кнопками выше или введите через запятую" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Рулон плёнки со склада</label>
+            <select name="rollId" class="input">${rollOpts}</select>
+          </div>
+          <div class="field">
+            <label>Расход плёнки (пог. м)</label>
+            <input name="filmMeters" class="input mono" type="number" step="0.5" value="${masterMode ? '0' : '16'}" />
+          </div>
+        </div>
+        ${masterMode ? `
+          <div class="field-row">
+            <div class="field">
+              <label>Заметка при приёмке (сколы, нюансы)</label>
+              <input name="notes" class="input" placeholder="Например: скол на переднем бампере" />
+            </div>
+            <div class="field">
+              <label>Фото «До» с телефона</label>
+              <label class="btn btn-ghost btn-sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;width:100%;justify-content:center;padding:8px 10px;">
+                <span id="new-photo-label">📷 Сделать / выбрать фото</span>
+                <input type="file" accept="image/*" capture="environment" id="new-order-photo" style="display:none;" />
+              </label>
+            </div>
+          </div>
+          <input type="hidden" name="masterName" value="${esc(activeMasterName)}" />
+          <input type="hidden" name="price" value="0" />
+          <input type="hidden" name="clientPhone" value="" />
+        ` : `
+          <div class="field-row">
+            <div class="field">
+              <label>Сумма клиенту (₽)</label>
+              <input name="price" class="input mono" type="number" value="240000" />
+            </div>
+            <div class="field">
+              <label>Рабочий бокс</label>
+              <select name="bayId" class="input">${bayOpts}</select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Ответственный мастер</label>
+              <select name="masterName" class="input">
+                <option value="Не назначен">Не назначен</option>
+                ${MASTERS_LIST.map((m) => `<option value="${esc(m)}" ${m === 'Денис Кравцов' ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Заметка по заказу</label>
+              <input name="notes" class="input" placeholder="Пожелания клиента, срок" />
+            </div>
+          </div>
+        `}
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-new-modal">Отмена</button>
+          <button type="submit" class="btn btn-primary">${masterMode ? 'Принять в работу' : 'Добавить в воронку'}</button>
+        </div>
+      </form>
+    `;
+
+    modal.querySelector('#btn-close-new-modal').onclick = closeNewOrderModal;
+    modal.querySelector('#btn-cancel-new-modal').onclick = closeNewOrderModal;
+
+    const svcInput = modal.querySelector('#new-order-services');
+    modal.querySelectorAll('[data-qsvc]').forEach((chip) => {
+      chip.onclick = () => {
+        const sName = chip.dataset.qsvc;
+        const list = svcInput.value.split(',').map((x) => x.trim()).filter(Boolean);
+        const idx = list.indexOf(sName);
+        if (idx >= 0) {
+          list.splice(idx, 1);
+          chip.classList.remove('btn-primary');
+          chip.classList.add('btn-ghost');
+        } else {
+          list.push(sName);
+          chip.classList.remove('btn-ghost');
+          chip.classList.add('btn-primary');
+        }
+        svcInput.value = list.join(', ');
+      };
+    });
+
+    const photoInput = modal.querySelector('#new-order-photo');
+    if (photoInput) {
+      photoInput.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, 640 / img.width);
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * scale);
+            c.height = Math.round(img.height * scale);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            newOrderPhotoData = c.toDataURL('image/jpeg', 0.78);
+            const lbl = modal.querySelector('#new-photo-label');
+            if (lbl) lbl.textContent = '✅ Фото прикреплено';
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      };
+    }
+
+    modal.querySelector('#new-order-form').onsubmit = handleNewOrderSubmit;
     document.getElementById('new-order-modal').classList.add('open');
+  }
+
+  function handleNewOrderSubmit(e) {
+    e.preventDefault();
+    const masterMode = isMasterMode();
+    const fd = new FormData(e.target);
+    const bayId = fd.get('bayId') ? Number(fd.get('bayId')) : null;
+    const imgs = ['assets/bmw-m4.jpg', 'assets/porsche-cayenne.jpg', 'assets/merc-g63.jpg', 'assets/audi-rs6.jpg'];
+    const rollId = String(fd.get('rollId') || '').trim();
+    const rollObj = getRoll(rollId);
+    const meters = Number(fd.get('filmMeters')) || 0;
+    const svcs = String(fd.get('services') || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const assignedMaster = masterMode ? activeMasterName : String(fd.get('masterName') || 'Не назначен').trim();
+    const newOrder = {
+      id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
+      carModel: String(fd.get('carModel') || '').trim(),
+      carPlate: String(fd.get('carPlate') || '').trim(),
+      carColor: 'Уточнить при приёмке',
+      carImage: newOrderPhotoData || imgs[state.orders.length % imgs.length],
+      clientName: String(fd.get('clientName') || '').trim() || (masterMode ? 'Клиент (приёмка мастера)' : 'Клиент'),
+      clientPhone: masterMode ? '' : String(fd.get('clientPhone') || '').trim(),
+      services: svcs.length ? svcs : ['Приёмка / уточнить услуги'],
+      stage: bayId ? 'work' : (masterMode ? 'inspect' : 'new'),
+      bayId,
+      masterName: assignedMaster,
+      price: masterMode ? 0 : (Number(fd.get('price')) || 0),
+      prepayment: 0,
+      rollId: rollId || (meters > 0 ? 'roll-suntek' : ''),
+      filmMeters: meters,
+      filmWasteMeters: 0,
+      filmCostPerM: rollObj ? rollObj.costPerM : 4800,
+      consumablesCost: masterMode ? 0 : 6000,
+      masterPct: 30,
+      dueDate: 'Уточнить',
+      source: masterMode ? 'Мастер (веб)' : 'CRM',
+      bitrixId: '',
+      notes: String(fd.get('notes') || '').trim(),
+      defects: {},
+      checklist: DEFAULT_CHECKLIST.map((item, idx) => ({ ...item, done: idx === 0 && Boolean(bayId) })),
+      photos: newOrderPhotoData ? [{ tag: 'До', src: newOrderPhotoData }] : [],
+    };
+    state.orders.unshift(newOrder);
+    saveState();
+    sbUpsertOrder(newOrder);
+    closeNewOrderModal();
+    renderAll();
+    toast(`Авто ${newOrder.carModel} добавлено в работу`);
+
+    if (masterMode && (cfg.tgConnected || cfg.tgServerMode)) {
+      const bayObj = BAYS.find((b) => b.id === bayId);
+      sendTelegram([
+        `🛠 Мастер ${assignedMaster} принял авто в работу (#${newOrder.id})`,
+        `🚗 ${newOrder.carModel}${newOrder.carPlate ? ' · ' + newOrder.carPlate : ''}`,
+        `📦 ${bayObj ? bayObj.name + ' (' + bayObj.spec + ')' : 'Приёмка и осмотр'}`,
+        `🔧 ${newOrder.services.join(', ')}`,
+        meters > 0 ? `🎞 Плёнка: ${rollObj ? rollObj.name : 'PPF'} — ${meters} м` : null,
+        newOrder.notes ? `📝 ${newOrder.notes}` : null,
+        '💰 Укажите сумму клиенту в карточке CRM.',
+      ].filter(Boolean).join('\n'));
+    }
   }
 
   function closeNewOrderModal() {
@@ -2100,9 +2752,9 @@ exception when duplicate_object then null; end $$;`;
       if (!r.ok) return;
       const rows = await r.json();
       if (!Array.isArray(rows) || !rows.length) return;
-      const prevIds = state.orders.map((o) => o.id + ':' + o.stage + ':' + o.price + ':' + o.filmMeters).join('|');
+      const prevIds = state.orders.map((o) => [o.id, o.stage, o.price, o.filmMeters, o.masterName, o.bayId, o.prepayment || 0, (o.checklist || []).filter((c) => c.done).length].join(':')).join('|');
       const nextOrders = rows.map(rowToOrder);
-      const nextIds = nextOrders.map((o) => o.id + ':' + o.stage + ':' + o.price + ':' + o.filmMeters).join('|');
+      const nextIds = nextOrders.map((o) => [o.id, o.stage, o.price, o.filmMeters, o.masterName, o.bayId, o.prepayment || 0, (o.checklist || []).filter((c) => c.done).length].join(':')).join('|');
       if (prevIds !== nextIds) {
         const added = nextOrders.find((n) => !state.orders.some((o) => o.id === n.id));
         state.orders = nextOrders;
@@ -2188,14 +2840,26 @@ exception when duplicate_object then null; end $$;`;
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.onclick = () => switchView(btn.dataset.view);
     });
-    document.getElementById('cloud-pill').onclick = () => switchView('integrations');
+    document.getElementById('cloud-pill').onclick = () => { if (!isMasterMode()) switchView('integrations'); };
     document.getElementById('btn-mobile-menu').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 
     // Role switcher
-    document.getElementById('role-owner').onclick = () => { currentRole = 'owner'; renderAll(); toast('Режим: Владелец студии'); };
+    document.getElementById('role-owner').onclick = () => { if (roleLocked) return; currentRole = 'owner'; renderAll(); toast('Режим: Владелец студии'); };
     document.getElementById('role-master').onclick = () => { currentRole = 'master'; renderAll(); toast(`Режим мастера (${activeMasterName}) — цены закупки и телефоны скрыты`); };
     document.getElementById('active-master-select').value = activeMasterName;
-    document.getElementById('active-master-select').onchange = (e) => { activeMasterName = e.target.value; renderAll(); };
+    document.getElementById('active-master-select').onchange = (e) => {
+      if (masterNameLocked) return;
+      activeMasterName = e.target.value;
+      try { localStorage.setItem('rd_tuning_master_name', activeMasterName); } catch {}
+      renderAll();
+    };
+
+    const btnMasterLinks = document.getElementById('btn-master-links');
+    if (btnMasterLinks) btnMasterLinks.onclick = openMasterLinksModal;
+    const btnIntML = document.getElementById('btn-int-master-links');
+    if (btnIntML) btnIntML.onclick = openMasterLinksModal;
+    const btnIntMTg = document.getElementById('btn-int-master-tg');
+    if (btnIntMTg) btnIntMTg.onclick = async () => { await copyToClipboard(buildMasterTgUrl('')); toast('Ссылка на Telegram-бота для мастеров скопирована'); };
 
     // Search & filter
     document.getElementById('order-search').oninput = renderKanban;
@@ -2235,43 +2899,7 @@ exception when duplicate_object then null; end $$;`;
     document.getElementById('btn-new-order').onclick = () => openNewOrderModal();
     document.getElementById('btn-close-new-modal').onclick = closeNewOrderModal;
     document.getElementById('btn-cancel-new-modal').onclick = closeNewOrderModal;
-    document.getElementById('new-order-form').onsubmit = (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const bayId = fd.get('bayId') ? Number(fd.get('bayId')) : null;
-      const imgs = ['assets/bmw-m4.jpg', 'assets/porsche-cayenne.jpg', 'assets/merc-g63.jpg', 'assets/audi-rs6.jpg'];
-      const newOrder = {
-        id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
-        carModel: String(fd.get('carModel') || '').trim(),
-        carPlate: String(fd.get('carPlate') || '').trim(),
-        carColor: 'Уточнить при приёмке',
-        carImage: imgs[state.orders.length % imgs.length],
-        clientName: String(fd.get('clientName') || '').trim(),
-        clientPhone: String(fd.get('clientPhone') || '').trim(),
-        services: String(fd.get('services') || 'Полиуретан').split(',').map((s) => s.trim()).filter(Boolean),
-        stage: bayId ? 'work' : 'new',
-        bayId,
-        masterName: String(fd.get('masterName') || 'Не назначен').trim(),
-        price: Number(fd.get('price')) || 0,
-        rollId: Number(fd.get('filmMeters')) > 0 ? 'roll-suntek' : '',
-        filmMeters: Number(fd.get('filmMeters')) || 0,
-        filmWasteMeters: 0,
-        filmCostPerM: 4800,
-        consumablesCost: 6000,
-        masterPct: 30,
-        dueDate: 'Уточнить',
-        source: 'CRM',
-        bitrixId: '',
-        notes: '',
-        defects: {},
-      };
-      state.orders.unshift(newOrder);
-      saveState();
-      sbUpsertOrder(newOrder);
-      closeNewOrderModal();
-      renderAll();
-      toast(`Авто ${newOrder.carModel} добавлено в воронку`);
-    };
+    document.getElementById('new-order-form').onsubmit = handleNewOrderSubmit;
 
     // Bitrix24 buttons
     const b24SimBtn = document.getElementById('btn-sim-b24-lead');
