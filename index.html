@@ -1,0 +1,386 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detailing Studio CRM — Пульт студии, воронка, приёмка и VIP-возврат</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Верхний стеклянный «Пульт студии» с 4 живыми боксами -->
+  <header class="studio-bar">
+    <button type="button" class="mobile-menu-btn" id="btn-mobile-menu">Меню</button>
+
+    <div class="bar-brand">
+      <div class="brand-mark" id="brand-initials">AP</div>
+      <div>
+        <div class="brand-name" id="brand-name">RD Tuning</div>
+        <div class="brand-city" id="brand-city">Краснодар · Операционная CRM</div>
+      </div>
+    </div>
+
+    <div class="bay-strip" id="bay-strip" aria-label="Пульт боксов в реальном времени"></div>
+
+    <div class="bar-right">
+      <button type="button" class="cloud-pill" id="cloud-pill" title="Открыть настройки облачной синхронизации Supabase">
+        <span class="cloud-dot"></span>
+        <span id="cloud-status-text">Демо-режим</span>
+      </button>
+      <button type="button" class="btn btn-primary" id="btn-new-order">+ Новая машина</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="role-switch" role="group" aria-label="Режим роли">
+        <button type="button" class="role-btn active" id="role-owner">Владелец</button>
+        <button type="button" class="role-btn" id="role-master">Мастер</button>
+      </div>
+      <div class="role-master-pick hidden-role" id="role-master-pick">
+        <select id="active-master-select" class="input" style="width:100%;padding:6px 8px;font-size:12px;">
+          <option value="Артём Громов">Мастер: Артём Громов</option>
+          <option value="Денис Кравцов">Мастер: Денис Кравцов</option>
+          <option value="Максим Лебедев">Мастер: Максим Лебедев</option>
+        </select>
+      </div>
+
+      <button type="button" class="nav-item active" data-view="pipeline">
+        <span>Воронка и боксы</span>
+        <span class="nav-badge" id="nav-count-orders">0</span>
+      </button>
+      <button type="button" class="nav-item" data-view="clients" data-owner-only="1">
+        <span>Клиенты и VIP</span>
+        <span class="nav-badge" id="nav-count-vip">0</span>
+      </button>
+      <button type="button" class="nav-item" data-view="calc">
+        <span>Калькулятор и КП</span>
+        <span class="nav-badge">30 с</span>
+      </button>
+      <button type="button" class="nav-item" data-view="analytics" data-owner-only="1">
+        <span>Финансы и отчёт</span>
+        <span class="nav-badge">₽</span>
+      </button>
+      <button type="button" class="nav-item" data-view="integrations" data-owner-only="1">
+        <span>Интеграции</span>
+        <span class="nav-badge" id="nav-int-badge">0/3</span>
+      </button>
+
+      <div class="sidebar-foot">
+        <div class="sidebar-kpi">
+          <div class="sidebar-kpi-label" id="side-kpi-label">Чистая маржа по активным</div>
+          <div class="sidebar-kpi-val" id="side-margin">0 ₽</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-daily-tg-side" data-owner-only="1">Отчёт дня в Telegram</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-share-brand" data-owner-only="1">Ссылка с названием студии</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- 1. ВОРОНКА И БОКСЫ -->
+      <section class="view active" id="view-pipeline">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Воронка сделок и загрузка боксов</h1>
+            <p class="page-sub">Кликните по любой машине или боксу наверху, чтобы открыть акт приёмки, экономику плёнки и ИИ-отчёт клиенту.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost" id="btn-sim-tg-lead">Симулировать заявку из TG</button>
+            <button type="button" class="btn btn-live" id="btn-daily-tg-top">Отчёт дня в TG</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpi-grid"></div>
+
+        <div class="kanban-tools">
+          <input type="text" id="order-search" class="input" placeholder="Поиск по авто, госномеру, клиенту, мастеру..." style="min-width:270px;flex:1;max-width:420px;" />
+          <select id="master-filter" class="input">
+            <option value="all">Все мастера</option>
+          </select>
+        </div>
+
+        <div class="kanban" id="kanban-board"></div>
+      </section>
+
+      <!-- 2. КЛИЕНТЫ И VIP-ВОЗВРАТ -->
+      <section class="view" id="view-clients">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Клиенты, авто и возврат спящих VIP</h1>
+            <p class="page-sub">Система отслеживает контрольные осмотры плёнки (14 дней) и обновление керамики/гидрофоба (6 месяцев), чтобы студия не теряла повторные чеки.</p>
+          </div>
+        </div>
+        <div class="vip-grid" id="vip-grid"></div>
+      </section>
+
+      <!-- 3. КАЛЬКУЛЯТОР И КП ЗА 30 СЕКУНД -->
+      <section class="view" id="view-calc">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Быстрый расчёт и КП клиенту за 30 секунд</h1>
+            <p class="page-sub">Выберите класс авто и услуги — система сразу посчитает цену клиенту, расход плёнки, маржу студии и соберёт готовый текст для WhatsApp / Telegram.</p>
+          </div>
+        </div>
+
+        <div class="calc-layout">
+          <div class="panel">
+            <div class="section-title">1. Автомобиль и класс</div>
+            <div class="field-row">
+              <div class="field">
+                <label for="calc-car-name">Модель автомобиля</label>
+                <input id="calc-car-name" class="input" type="text" value="BMW X5 G05" placeholder="Например: Zeekr 001" />
+              </div>
+              <div class="field">
+                <label for="calc-client-name">Имя клиента</label>
+                <input id="calc-client-name" class="input" type="text" value="Алексей" placeholder="Имя" />
+              </div>
+            </div>
+            <div class="class-tabs" id="calc-class-tabs"></div>
+
+            <div class="section-title" style="margin-top:14px;">2. Пакеты и услуги</div>
+            <div class="svc-list" id="calc-svc-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="section-title">Итог и готовое КП</div>
+            <div class="kpi-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">
+              <div class="kpi-card" style="padding:11px;">
+                <div class="kpi-label">Клиенту</div>
+                <div class="kpi-value" id="calc-total-price" style="font-size:18px;">0 ₽</div>
+              </div>
+              <div class="kpi-card" style="padding:11px;">
+                <div class="kpi-label">Чистая маржа</div>
+                <div class="kpi-value" id="calc-total-margin" style="font-size:18px;color:var(--live);">0 ₽</div>
+              </div>
+            </div>
+            <div class="page-sub" id="calc-film-info">Расход плёнки: 0 пог. м · Срок: 1 день</div>
+            <div class="kp-preview" id="calc-kp-text"></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-primary" id="btn-calc-to-order">Создать заявку в воронке</button>
+              <button type="button" class="btn btn-ghost" id="btn-calc-copy">Скопировать КП</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ФИНАНСЫ И АНАЛИТИКА -->
+      <section class="view" id="view-analytics">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Финансы, расход плёнки и выплаты мастерам</h1>
+            <p class="page-sub">Реальная юнит-экономика студии: выручка, закупка полиуретана, проценты оклейщикам и чистая прибыль.</p>
+          </div>
+          <button type="button" class="btn btn-live" id="btn-daily-tg-fin">Отправить сводку дня в Telegram</button>
+        </div>
+
+        <div class="kpi-grid" id="fin-kpi-grid"></div>
+
+        <div class="analytics-grid">
+          <div class="panel">
+            <div class="section-title">Выручка по направлениям</div>
+            <div id="fin-services-bars"></div>
+          </div>
+          <div class="panel">
+            <div class="section-title">Выработка и начисления мастерам</div>
+            <div id="fin-masters-bars"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. ИНТЕГРАЦИИ (Supabase, Telegram Bot, Gemini AI, White-Label) -->
+      <section class="view" id="view-integrations">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Интеграции и запуск под студию</h1>
+            <p class="page-sub">Подключите облачную БД Supabase, Telegram-бота и Gemini AI за 10 минут — все устройства сотрудников начнут видеть единую живую воронку.</p>
+          </div>
+        </div>
+
+        <div class="int-grid">
+          <!-- Supabase -->
+          <div class="panel">
+            <div class="section-title">
+              <span>1. Облачная база Supabase</span>
+              <span class="pill pill-vip" id="sb-badge">Локально</span>
+            </div>
+            <p class="page-sub" style="margin-bottom:10px;">Скопируйте SQL-схему, выполните в Supabase → SQL Editor → Run, затем вставьте Project URL и Anon Key.</p>
+            <div class="code-box" id="sql-preview"></div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-sql">Скопировать SQL-схему</button>
+            </div>
+            <div class="field">
+              <label for="sb-url">Supabase Project URL</label>
+              <input id="sb-url" class="input mono" type="text" placeholder="https://xxxx.supabase.co" />
+            </div>
+            <div class="field">
+              <label for="sb-key">Supabase Anon Key</label>
+              <input id="sb-key" class="input mono" type="password" placeholder="eyJhbGciOi..." />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="btn-sb-connect">Подключить и синхронизировать</button>
+              <button type="button" class="btn btn-ghost" id="btn-sb-disconnect">Отключить</button>
+            </div>
+          </div>
+
+          <!-- Telegram Bot -->
+          <div class="panel">
+            <div class="section-title">
+              <span>2. Telegram-бот (Уведомления и приём заявок)</span>
+              <span class="pill pill-vip" id="tg-badge">Не подключён</span>
+            </div>
+            <p class="page-sub" style="margin-bottom:10px;">Создайте бота в @BotFather, узнайте Chat ID через @userinfobot — бот будет слать отчёт дня, черновики клиентам и принимать заявки с телефона.</p>
+            <div class="field">
+              <label for="tg-token">Telegram Bot Token</label>
+              <input id="tg-token" class="input mono" type="password" placeholder="1234567890:AAF..." />
+            </div>
+            <div class="field">
+              <label for="tg-chat">Ваш Chat ID (или группы мастеров)</label>
+              <input id="tg-chat" class="input mono" type="text" placeholder="Например: 412891023" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <button type="button" class="btn btn-primary" id="btn-tg-test">Проверить связь (тест)</button>
+              <button type="button" class="btn btn-live" id="btn-tg-report">Отчёт дня</button>
+              <button type="button" class="btn btn-ghost" id="btn-tg-webhook">Скопировать setWebhook</button>
+            </div>
+            <div class="page-sub" id="tg-webhook-hint">Webhook для Netlify: <code>/api/tg-webhook</code> уже встроен в проект.</div>
+          </div>
+
+          <!-- Gemini AI -->
+          <div class="panel">
+            <div class="section-title">
+              <span>3. Gemini AI (Отчёты клиентам и возврат VIP)</span>
+              <span class="pill pill-vip" id="ai-badge">Демо-генератор</span>
+            </div>
+            <p class="page-sub" style="margin-bottom:10px;">Без ключа работает встроенный демо-генератор. Вставьте ключ из Google AI Studio, чтобы включить живую генерацию на Gemini 2.5 Flash.</p>
+            <div class="field">
+              <label for="ai-key">Gemini API Key</label>
+              <input id="ai-key" class="input mono" type="password" placeholder="AIzaSy..." />
+            </div>
+            <div class="field">
+              <label for="ai-model">Модель</label>
+              <select id="ai-model" class="input">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (быстрая и бесплатный лимит)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (максимальное качество)</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-ai-test">Подключить и проверить</button>
+            <div class="ai-box" id="ai-test-out" style="margin-top:10px;display:none;"></div>
+          </div>
+
+          <!-- White-Label & Demo Reset -->
+          <div class="panel">
+            <div class="section-title">4. Брендирование под студию и сброс демо</div>
+            <p class="page-sub" style="margin-bottom:10px;">Передайте в адресной строке <code>?brand=Название&amp;city=Город</code> или укажите ниже — система мгновенно перекрасится под любую студию для показа клиенту.</p>
+            <div class="field-row">
+              <div class="field">
+                <label for="cfg-brand">Название студии</label>
+                <input id="cfg-brand" class="input" type="text" placeholder="RD Tuning" />
+              </div>
+              <div class="field">
+                <label for="cfg-city">Город</label>
+                <input id="cfg-city" class="input" type="text" placeholder="Москва" />
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+              <button type="button" class="btn btn-primary" id="btn-save-brand">Применить бренд</button>
+              <button type="button" class="btn btn-ghost" id="btn-copy-brand-url">Скопировать ссылку с брендом</button>
+            </div>
+            <div style="border-top:1px dashed var(--border);padding-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-danger btn-sm" id="btn-clear-demo">Очистить демо-заказы (начать с нуля)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-restore-demo">Вернуть демо-данные</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Выезжающая карточка автомобиля (Акт приёмки + Экономика + AI-отчёт) -->
+  <div class="drawer-backdrop" id="order-drawer-backdrop">
+    <div class="drawer" id="order-drawer" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- Модалка добавления новой машины -->
+  <div class="modal-backdrop" id="new-order-modal">
+    <div class="modal">
+      <div class="drawer-head" style="margin-bottom:12px;">
+        <div>
+          <h2 class="page-title" style="font-size:18px;">Принять автомобиль в работу</h2>
+          <p class="page-sub">Машина сразу попадёт в воронку и при необходимости займёт выбранный бокс.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-new-modal">Закрыть</button>
+      </div>
+      <form id="new-order-form">
+        <div class="field-row">
+          <div class="field">
+            <label>Марка и модель *</label>
+            <input name="carModel" class="input" required placeholder="Porsche Taycan 4S" />
+          </div>
+          <div class="field">
+            <label>Госномер</label>
+            <input name="carPlate" class="input mono" placeholder="А 777 МР 97" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Клиент *</label>
+            <input name="clientName" class="input" required placeholder="Дмитрий" />
+          </div>
+          <div class="field">
+            <label>Телефон</label>
+            <input name="clientPhone" class="input mono" placeholder="+7 926 000-00-00" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Услуги (через запятую)</label>
+          <input name="services" class="input" value="Полная оклейка PPF, Керамика" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Сумма клиенту (₽)</label>
+            <input name="price" class="input mono" type="number" value="240000" />
+          </div>
+          <div class="field">
+            <label>Расход плёнки (пог. м)</label>
+            <input name="filmMeters" class="input mono" type="number" step="0.5" value="16" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Бокс</label>
+            <select name="bayId" class="input">
+              <option value="">Без бокса (новая заявка)</option>
+              <option value="1">Бокс 1 · PPF</option>
+              <option value="2">Бокс 2 · Полировка</option>
+              <option value="3">Бокс 3 · Керамика</option>
+              <option value="4">Бокс 4 · Химчистка</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Ответственный мастер</label>
+            <input name="masterName" class="input" value="Артём Г." />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-new-modal">Отмена</button>
+          <button type="submit" class="btn btn-primary">Добавить в воронку</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модалка превью клиентского трекера статуса авто -->
+  <div class="modal-backdrop" id="tracker-modal">
+    <div class="modal" id="tracker-modal-body"></div>
+  </div>
+
+  <!-- Блок печати Акта приёмки-передачи -->
+  <div id="print-act"></div>
+
+  <div class="toast" id="toast">Готово</div>
+  <script src="app.js"></script>
+</body>
+</html>
+
