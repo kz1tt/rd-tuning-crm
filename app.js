@@ -1559,12 +1559,12 @@ exception when duplicate_object then null; end $$;`;
         <span>Календарь занятости боксов на 5 дней</span>
         <span class="page-sub" style="margin:0;">Свободные окна для записи клиентов</span>
       </div>
-      <div style="overflow-x:auto;">
-        <table style="width:100%;border-collapse:collapse;">
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+        <table style="width:100%;min-width:660px;border-collapse:collapse;">
           <thead>
             <tr>
-              <th style="text-align:left;padding:7px 10px;border:1px solid var(--border);font-size:12px;color:var(--muted);">Бокс</th>
-              ${days.map((d) => `<th style="text-align:left;padding:7px 8px;border:1px solid var(--border);font-size:12px;color:var(--muted);">${d}</th>`).join('')}
+              <th style="text-align:left;padding:7px 10px;border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;">Бокс</th>
+              ${days.map((d) => `<th style="text-align:left;padding:7px 8px;border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;">${d}</th>`).join('')}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -2459,9 +2459,9 @@ exception when duplicate_object then null; end $$;`;
           </div>
         </div>
         <div class="bar-track" style="height:10px;margin-bottom:8px;"><div class="bar-fill" style="width:${planPct}%;background:var(--live);"></div></div>
-        <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-2);">
-          <span>Выполнено: <strong class="mono">${rub(totalRev)}</strong></span>
-          <span>До плана осталось: <strong class="mono">${rub(Math.max(0, planTarget - totalRev))}</strong></span>
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2);">
+          <span style="white-space:nowrap;">Выполнено: <strong class="mono">${rub(totalRev)}</strong></span>
+          <span style="white-space:nowrap;">До плана осталось: <strong class="mono">${rub(Math.max(0, planTarget - totalRev))}</strong></span>
         </div>
       `;
       planBox.querySelector('#inp-plan-target').onchange = (e) => {
