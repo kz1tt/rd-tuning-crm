@@ -1389,7 +1389,58 @@ body:has(.drawer-backdrop.open, .modal-backdrop.open) { overflow: hidden; }
 }
 
 select.input {
+  appearance: auto !important;
+  -webkit-appearance: menulist !important;
+  background-image: none !important;
+  padding-right: 10px !important;
+}
+
+select.input:disabled {
   appearance: none !important;
   -webkit-appearance: none !important;
-  -moz-appearance: none !important;
+  background-image: none !important;
+  opacity: 0.92;
+  cursor: default;
+}
+
+#master-filter {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bac2ce' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h3m4 0h11m-18 10h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm8 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z'/%3E%3C/svg%3E") !important;
+  background-size: 16px 16px !important;
+  background-position: left 12px center !important;
+  background-repeat: no-repeat !important;
+}
+
+/* Full-width layout for Master Quick Banner & 5-day Bay Schedule inside #view-pipeline grid */
+body:has(#role-master.active) #view-pipeline.active {
+  grid-template-areas:
+    "title title"
+    "master master"
+    "metrics metrics"
+    "filters actions"
+    "board board"
+    "sched sched";
+}
+
+#master-quick-banner {
+  grid-area: master;
+  grid-column: 1 / -1;
+  margin: 0 !important;
+}
+
+#bay-schedule-panel {
+  grid-column: 1 / -1;
+  margin-top: 2px !important;
+}
+
+@media (max-width: 875px) {
+  body:has(#role-master.active) #view-pipeline.active {
+    grid-template-areas:
+      "title"
+      "master"
+      "metrics"
+      "filters"
+      "actions"
+      "board"
+      "sched";
+  }
 }

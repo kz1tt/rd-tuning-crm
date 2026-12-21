@@ -1273,7 +1273,7 @@ exception when duplicate_object then null; end $$;`;
         <div class="bay-info">
           <div class="bay-top">
             <span>${esc(bay.name)} · ${esc(bay.spec)}</span>
-            ${order ? `<span class="mono">${isForeign ? 'Чужой наряд' : prog.pct + '%'}</span>` : '<span>Свободен</span>'}
+            ${order ? `<span class="mono">${isForeign ? 'Чужой наряд' : prog.done + ' из ' + prog.total}</span>` : '<span>Свободен</span>'}
           </div>
           <div class="bay-car">${order ? (isForeign ? `Занят (${esc(order.masterName.split(' ')[0])})` : esc(order.carModel)) : 'Готов принять авто'}</div>
         </div>
