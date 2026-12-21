@@ -113,6 +113,10 @@ function rub(n) {
   return Math.round(Number(n) || 0).toLocaleString('ru-RU') + ' ₽';
 }
 
+function escHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 function parsePriceSafe(text) {
   const phoneRegex = /(\+?\d[\d\s\-()]{9,17}\d)/;
   const phoneMatch = text.match(phoneRegex);
@@ -312,31 +316,33 @@ async function createOrderFromDraft(chatId, fromUser, d) {
   const saved = await sbUpsertOrderRow(row);
   drafts.delete(chatId);
 
+  const openUrl = isMaster ? getMasterWebUrl(publicUrl, masterName) : publicUrl;
   const summary = isMaster
     ? [
-        `✅ Машина #${orderId} принята в работу!`,
-        `🚗 Авто: ${row.car_model}`,
-        `👷 Мастер: ${masterName}`,
-        `📦 Бокс: ${bayObj ? `${bayObj.name} (${bayObj.spec})` : 'Приёмка и осмотр'}`,
-        `🛠 Услуга: ${svc}`,
-        rollObj ? `🎞 Плёнка: ${rollObj.name} (${meters} м)` : null,
+        `✅ <b>Машина #${escHtml(orderId)} принята в работу!</b>`,
+        `🚗 Авто: ${escHtml(row.car_model)}`,
+        `👷 Мастер: ${escHtml(masterName)}`,
+        `📦 Бокс: ${escHtml(bayObj ? `${bayObj.name} (${bayObj.spec})` : 'Приёмка и осмотр')}`,
+        `🛠 Услуга: ${escHtml(svc)}`,
+        rollObj ? `🎞 Плёнка: ${escHtml(rollObj.name)} (${meters} м)` : null,
         photos.length ? '📷 Фото «До» прикреплено к карточке' : null,
         '',
-        saved ? 'Карточка сразу появилась у владельца в CRM.' : 'Ошибка сохранения в Supabase.',
+        saved ? `Карточка уже в системе — <a href="${escHtml(openUrl)}">открыть панель мастера</a>.` : 'Ошибка сохранения в Supabase.',
       ].filter(Boolean).join('\n')
     : [
-        `✅ Заявка #${orderId} создана в RD Tuning CRM!`,
-        `🚗 Авто: ${row.car_model}`,
-        `🛠 Услуга: ${svc}`,
-        `👷 Мастер: ${masterName}`,
-        row.client_phone ? `📞 Телефон: ${row.client_phone}` : null,
-        row.price ? `💰 Ориентир: ${rub(row.price)}` : '💰 Сумма: уточнить при осмотре',
+        `✅ <b>Заявка #${escHtml(orderId)} создана в RD Tuning CRM!</b>`,
+        `🚗 Авто: ${escHtml(row.car_model)}`,
+        `🛠 Услуга: ${escHtml(svc)}`,
+        `👷 Мастер: ${escHtml(masterName)}`,
+        row.client_phone ? `📞 Телефон: ${escHtml(row.client_phone)}` : null,
+        row.price ? `💰 Ориентир: ${escHtml(rub(row.price))}` : '💰 Сумма: уточнить при осмотре',
         '',
-        saved ? `Карточка уже в воронке: ${publicUrl}` : 'Внимание: не удалось сохранить в Supabase.',
+        saved ? `Карточка уже в воронке — <a href="${escHtml(publicUrl)}">открыть RD Tuning CRM</a>.` : 'Внимание: не удалось сохранить в Supabase.',
       ].filter(Boolean).join('\n');
 
-  const openUrl = isMaster ? getMasterWebUrl(publicUrl, masterName) : publicUrl;
   await sendTg(tgToken, chatId, summary, {
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
     reply_markup: {
       inline_keyboard: [[{ text: isMaster ? '🌐 Открыть панель мастера' : '🌐 Открыть CRM', url: openUrl }]],
     },
@@ -493,21 +499,23 @@ async function sendOwnerRolls(token, chatId) {
 async function sendAllLinks(token, chatId) {
   const { publicUrl } = getEnv();
   const generalMasterUrl = getMasterWebUrl(publicUrl, '');
-  const masterLines = MASTERS_LIST.map((m) => `• ${m}:\n  Сайт: ${getMasterWebUrl(publicUrl, m)}\n  TG-бот: ${getMasterTgUrl(m)}`).join('\n\n');
+  const masterLines = MASTERS_LIST.map((m) =>
+    `• <b>${escHtml(m)}</b> — <a href="${escHtml(getMasterWebUrl(publicUrl, m))}">Панель на сайте</a> · <a href="${escHtml(getMasterTgUrl(m))}">Вход в Telegram</a>`
+  ).join('\n');
   const text = [
-    '🔗 Ссылки RD Tuning CRM:',
+    '🔗 <b>Ссылки RD Tuning CRM</b>',
     '',
-    `👑 Полная CRM владельца:\n${publicUrl}`,
+    `👑 <a href="${escHtml(publicUrl)}">Полная CRM владельца</a>`,
+    `🛠 <a href="${escHtml(generalMasterUrl)}">Общая панель для мастеров</a> (без цен и телефонов)`,
+    '🤖 <a href="https://t.me/rd_tuningbot?start=master">Вход для мастеров в Telegram-боте</a>',
     '',
-    `🛠 Общая ссылка для мастеров (сайт, без цен и телефонов):\n${generalMasterUrl}`,
-    '',
-    '🤖 Прямой вход в Telegram-бота для мастеров:\nhttps://t.me/rd_tuningbot?start=master',
-    '',
-    'Персональные ссылки мастерам (можно сразу переслать):',
+    '<b>Личные доступы мастерам</b> (можно сразу переслать):',
     masterLines,
   ].join('\n');
 
   await sendTg(token, chatId, text, {
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
     reply_markup: {
       inline_keyboard: [
         [{ text: '👑 Открыть CRM владельца', url: publicUrl }],
@@ -675,7 +683,9 @@ async function handleCallbackQuery(cb) {
       {
         reply_markup: MASTER_MENU_KB,
       }
-    ).then(() => sendTg(tgToken, chatId, `Ваша личная ссылка на сайт (без цен и телефонов):\n${webUrl}`, {
+    ).then(() => sendTg(tgToken, chatId, `Ваша личная <a href="${escHtml(webUrl)}">веб-панель мастера</a> (без цен и телефонов):`, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
       reply_markup: { inline_keyboard: [[{ text: '🌐 Открыть панель мастера', url: webUrl }]] },
     }));
   }
@@ -842,7 +852,9 @@ async function handleTgWebhook(req, res) {
         ].join('\n'),
         { reply_markup: MASTER_MENU_KB }
       );
-      await sendTg(tgToken, chatId, `Ссылка на вашу веб-панель:\n${webUrl}`, {
+      await sendTg(tgToken, chatId, `Личная <a href="${escHtml(webUrl)}">веб-панель мастера (${escHtml(mName)})</a>:`, {
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
         reply_markup: { inline_keyboard: [[{ text: '🌐 Открыть панель мастера', url: webUrl }]] },
       });
     } else {
@@ -925,7 +937,9 @@ async function handleTgWebhook(req, res) {
     drafts.delete(chatId);
     const mName = getProfile(chatId).masterName;
     const url = getMasterWebUrl(publicUrl, mName);
-    await sendTg(tgToken, chatId, `Ваша веб-панель мастера (бокс, карта кузова, фото «До/После»):\n${url}`, {
+    await sendTg(tgToken, chatId, `Ваша <a href="${escHtml(url)}">веб-панель мастера</a> — бокс, карта кузова и фото «До/После»:`, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
       reply_markup: { inline_keyboard: [[{ text: '🌐 Открыть панель мастера', url }]] },
     });
     return jsonRes(res, 200, { ok: true });
