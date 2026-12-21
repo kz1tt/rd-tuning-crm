@@ -1432,6 +1432,45 @@ body:has(#role-master.active) #view-pipeline.active {
   margin-top: 2px !important;
 }
 
+/* Clickable body-map zone list for fast mobile & desktop selection */
+.zone-brush {
+  cursor: pointer;
+  transition: border-color .16s, background-color .16s, box-shadow .16s;
+}
+.zone-brush.is-active {
+  border-color: var(--mark, var(--accent)) !important;
+  box-shadow: 0 0 0 1px var(--mark, var(--accent));
+  color: #fff !important;
+}
+.zone-btn {
+  width: 100%;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  text-align: left;
+  min-height: 36px;
+  transition: background-color .15s, border-color .15s;
+}
+.zone-btn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+}
+.zone-btn[data-mark=""] .zone-badge {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 11.5px;
+}
+.zone-btn[data-mark="ppf"] { border-color: rgba(72, 229, 173, 0.45); background: rgba(72, 229, 173, 0.09); }
+.zone-btn[data-mark="ppf"] .zone-badge { color: #48e5ad; }
+.zone-btn[data-mark="chip"] { border-color: rgba(255, 180, 77, 0.45); background: rgba(255, 180, 77, 0.09); }
+.zone-btn[data-mark="chip"] .zone-badge { color: #ffb44d; }
+.zone-btn[data-mark="scratch"] { border-color: rgba(255, 110, 97, 0.45); background: rgba(255, 110, 97, 0.09); }
+.zone-btn[data-mark="scratch"] .zone-badge { color: #ff6e61; }
+.zone-btn[data-mark="polish"] { border-color: rgba(100, 177, 255, 0.45); background: rgba(100, 177, 255, 0.09); }
+.zone-btn[data-mark="polish"] .zone-badge { color: #64b1ff; }
+@media (max-width: 700px) {
+  .zone-btn { min-height: 44px; padding: 10px 12px !important; font-size: 13px !important; }
+}
+
 @media (max-width: 875px) {
   body:has(#role-master.active) #view-pipeline.active {
     grid-template-areas:

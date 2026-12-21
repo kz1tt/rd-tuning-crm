@@ -391,6 +391,7 @@ exception when duplicate_object then null; end $$;`;
   let activeMasterName = resolvedUrlMaster || localStorage.getItem('rd_tuning_master_name') || 'Денис Кравцов';
   let draggedOrderId = null;
   let newOrderPhotoData = null;
+  let activeZoneBrush = '';
   let bitrixLogs = [
     '11:12  Bitrix24 #4811 -> Создана карточка «Zeekr 001 FR» (Полная оклейка PPF)',
     '10:40  Bitrix24 #4804 -> Стадия обновлена: «В боксе 1 (работа)»',
@@ -696,6 +697,57 @@ exception when duplicate_object then null; end $$;`;
       `;
       intGrid.appendChild(mc);
     }
+
+    // 9. Add "Выгрузить в Excel (CSV)" button in Analytics header
+    const finTgBtn = document.getElementById('btn-daily-tg-fin');
+    if (finTgBtn && !document.getElementById('btn-export-csv')) {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+      const csvBtn = document.createElement('button');
+      csvBtn.type = 'button';
+      csvBtn.className = 'btn btn-ghost';
+      csvBtn.id = 'btn-export-csv';
+      csvBtn.textContent = 'Выгрузить базу в Excel (CSV)';
+      finTgBtn.parentNode.insertBefore(wrap, finTgBtn);
+      wrap.appendChild(csvBtn);
+      wrap.appendChild(finTgBtn);
+    }
+  }
+
+  function exportOrdersCsv() {
+    const header = [
+      'ID', 'Автомобиль', 'Госномер', 'Клиент', 'Телефон', 'Услуги',
+      'Этап', 'Бокс', 'Мастер', 'Сумма (₽)', 'Предоплата (₽)', 'Остаток с клиента (₽)',
+      'Рулон плёнки', 'Расход плёнки (м)', 'Закупка плёнки (₽)', 'Выплата мастеру (₽)', 'Чистая маржа (₽)',
+      'Срок', 'Источник', 'Заметки',
+    ];
+    const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = state.orders.map((o) => {
+      const econ = calcOrderEcon(o);
+      const stObj = STAGES.find((s) => s.id === o.stage);
+      const bayObj = BAYS.find((b) => b.id === Number(o.bayId));
+      const prepay = Number(o.prepayment) || 0;
+      const balance = Math.max(0, (Number(o.price) || 0) - prepay);
+      return [
+        o.id, o.carModel, o.carPlate, o.clientName, o.clientPhone, (o.services || []).join(', '),
+        stObj ? stObj.label : o.stage, bayObj ? bayObj.name : '', o.masterName,
+        Number(o.price) || 0, prepay, balance,
+        econ.rollName, econ.totalMeters, econ.filmCost, econ.masterPay, econ.profit,
+        o.dueDate, o.source, o.notes,
+      ].map(csvCell).join(';');
+    });
+    const content = '\uFEFF' + [header.map(csvCell).join(';'), ...rows].join('\r\n');
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dt = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `${cfg.brand.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-crm-${dt}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast(`Выгружено ${state.orders.length} заказов в Excel (CSV)`);
   }
 
   // ── Supabase REST Helpers ────────────────────────────────────────────────
@@ -1804,6 +1856,23 @@ exception when duplicate_object then null; end $$;`;
         </div>
       `}
 
+      ${masterMode ? '' : `
+        <div class="drawer-section" id="dr-ai-section">
+          <div class="section-title">
+            <span>ИИ-ассистент: отчёт или допродажа клиенту</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-upsell">Текст допродажи</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-ai-order-report">Отчёт «до / после»</button>
+            </div>
+          </div>
+          <div class="ai-box" id="dr-ai-output">${esc(o.lastAiReport || 'Нажмите «Отчёт «до / после»» или «Текст допродажи», чтобы за 2 секунды подготовить готовое сообщение клиенту.')}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-ai-report">Скопировать текст</button>
+            <button type="button" class="btn btn-live btn-sm" id="btn-tg-ai-report">Отправить черновик в TG</button>
+          </div>
+        </div>
+      `}
+
       <div class="drawer-section">
         <div class="section-title">
           <span>Чек-лист работ мастера</span>
@@ -1840,14 +1909,14 @@ exception when duplicate_object then null; end $$;`;
 
       <div class="drawer-section">
         <div class="section-title">
-          <span>Карта кузова приёмки (нажмите на элемент)</span>
+          <span>Карта кузова приёмки (нажмите на деталь в списке или на схеме)</span>
           <span class="page-sub" style="margin:0;">Отмечено зон: ${markedZones.length}</span>
         </div>
         <div class="zone-legend">
-          <span class="pill" style="background:rgba(52,211,153,0.2);color:#34d399;">PPF</span>
-          <span class="pill" style="background:rgba(245,158,11,0.22);color:#f59e0b;">Скол</span>
-          <span class="pill" style="background:rgba(224,108,84,0.25);color:#e06c54;">Царапина</span>
-          <span class="pill" style="background:rgba(96,165,250,0.22);color:#60a5fa;">Полировка</span>
+          <button type="button" class="pill zone-brush ${activeZoneBrush === 'ppf' ? 'is-active' : ''}" data-brush="ppf">PPF</button>
+          <button type="button" class="pill zone-brush ${activeZoneBrush === 'chip' ? 'is-active' : ''}" data-brush="chip">Скол</button>
+          <button type="button" class="pill zone-brush ${activeZoneBrush === 'scratch' ? 'is-active' : ''}" data-brush="scratch">Царапина</button>
+          <button type="button" class="pill zone-brush ${activeZoneBrush === 'polish' ? 'is-active' : ''}" data-brush="polish">Полировка</button>
         </div>
         <div class="body-map-wrap">
           <svg class="car-svg" viewBox="0 0 220 400" aria-label="Схема кузова спорткупе сверху">
@@ -1870,9 +1939,13 @@ exception when duplicate_object then null; end $$;`;
             <path d="M170,352 L142,356 L144,363 L168,360 Z" fill="rgba(224,108,84,0.45)" />
           </svg>
           <div class="zone-list">
-            ${markedZones.length
-              ? markedZones.map((z) => `<div class="zone-row"><span>${esc(z.label)}</span><strong>${esc(MARK_LABELS[defects[z.id]])}</strong></div>`).join('')
-              : '<div class="page-sub">Нажмите на капот, бампер, крылья или двери слева, чтобы отметить оклейку PPF, скол или царапину в акте приёмки.</div>'}
+            ${BODY_ZONES.map((z) => {
+              const mark = defects[z.id] || '';
+              return `<button type="button" class="zone-row zone-btn" data-zone="${esc(z.id)}" data-mark="${esc(mark)}">
+                <span>${esc(z.label)}</span>
+                <strong class="zone-badge">${esc(mark ? MARK_LABELS[mark] : '+ Отметить')}</strong>
+              </button>`;
+            }).join('')}
           </div>
         </div>
       </div>
@@ -1895,21 +1968,6 @@ exception when duplicate_object then null; end $$;`;
             `).join('')}
           </div>
         ` : ''}
-
-        <div class="drawer-section">
-          <div class="section-title">
-            <span>ИИ-ассистент: отчёт или допродажа клиенту</span>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-upsell">Текст допродажи</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-ai-order-report">Отчёт «до / после»</button>
-            </div>
-          </div>
-          <div class="ai-box" id="dr-ai-output">${esc(o.lastAiReport || 'Нажмите «Отчёт «до / после»» или «Текст допродажи», чтобы за 2 секунды подготовить готовое сообщение клиенту.')}</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-ai-report">Скопировать текст</button>
-            <button type="button" class="btn btn-live btn-sm" id="btn-tg-ai-report">Отправить черновик в TG</button>
-          </div>
-        </div>
       `}
     `;
 
@@ -2076,18 +2134,29 @@ exception when duplicate_object then null; end $$;`;
       };
     });
 
-    drawer.querySelectorAll('.car-zone').forEach((zoneEl) => {
-      zoneEl.onclick = () => {
-        const zId = zoneEl.dataset.zone;
-        o.defects = o.defects || {};
-        const cur = o.defects[zId] || '';
-        const next = MARK_CYCLE[(MARK_CYCLE.indexOf(cur) + 1) % MARK_CYCLE.length];
-        if (next) o.defects[zId] = next;
-        else delete o.defects[zId];
-        saveState();
-        sbUpsertOrder(o);
+    drawer.querySelectorAll('.zone-brush').forEach((b) => {
+      b.onclick = () => {
+        const val = b.dataset.brush || '';
+        activeZoneBrush = activeZoneBrush === val ? '' : val;
         renderOrderDrawer(o);
       };
+    });
+
+    const toggleBodyZone = (zId) => {
+      o.defects = o.defects || {};
+      const cur = o.defects[zId] || '';
+      const next = activeZoneBrush
+        ? (cur === activeZoneBrush ? '' : activeZoneBrush)
+        : MARK_CYCLE[(MARK_CYCLE.indexOf(cur) + 1) % MARK_CYCLE.length];
+      if (next) o.defects[zId] = next;
+      else delete o.defects[zId];
+      saveState();
+      sbUpsertOrder(o);
+      renderOrderDrawer(o);
+    };
+
+    drawer.querySelectorAll('.car-zone, .zone-btn').forEach((zoneEl) => {
+      zoneEl.onclick = () => toggleBodyZone(zoneEl.dataset.zone);
     });
 
     const aiBtn = drawer.querySelector('#btn-ai-order-report');
@@ -2860,6 +2929,8 @@ exception when duplicate_object then null; end $$;`;
     if (btnIntML) btnIntML.onclick = openMasterLinksModal;
     const btnIntMTg = document.getElementById('btn-int-master-tg');
     if (btnIntMTg) btnIntMTg.onclick = async () => { await copyToClipboard(buildMasterTgUrl('')); toast('Ссылка на Telegram-бота для мастеров скопирована'); };
+    const btnExportCsv = document.getElementById('btn-export-csv');
+    if (btnExportCsv) btnExportCsv.onclick = exportOrdersCsv;
 
     // Search & filter
     document.getElementById('order-search').oninput = renderKanban;
