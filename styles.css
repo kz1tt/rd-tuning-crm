@@ -1488,3 +1488,25 @@ body:has(#role-master.active) #view-pipeline.active {
       "sched";
   }
 }
+
+/* Native iPhone standalone PWA safe areas & crisp mobile 5-day calendar */
+html, body {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (display-mode: standalone) {
+  .studio-bar {
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  .main {
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+}
+.sched-bay-col {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface-2, #151820);
+}
+@media (min-width: 720px) {
+  .sched-hint { display: none; }
+}

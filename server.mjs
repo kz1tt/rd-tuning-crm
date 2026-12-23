@@ -12,6 +12,7 @@ const MIME = {
   '.js': 'application/javascript; charset=utf-8',
   '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
@@ -107,6 +108,18 @@ function getMasterWebUrl(publicUrl, masterName) {
 function getMasterTgUrl(masterName) {
   const entry = Object.entries(MASTER_SLUGS).find(([, n]) => n === masterName);
   return entry ? `https://t.me/rd_tuningbot?start=master_${entry[0]}` : 'https://t.me/rd_tuningbot?start=master';
+}
+
+function pickCarImage(carModel) {
+  const m = String(carModel || '').toLowerCase();
+  if (/bmw|бмв|m3|m4|m5|x5|x6|x7/.test(m)) return 'assets/bmw-m4.jpg';
+  if (/merc|мерс|g63|гелик|gle|gls|li\s*auto|lixiang|l9|l7|range|land|tank/.test(m)) return 'assets/merc-g63.jpg';
+  if (/audi|ауди|rs6|rs7|q8|zeekr|taycan|911|panamera/.test(m)) return 'assets/audi-rs6.jpg';
+  if (/cayenne|macan|porsche|порш/.test(m)) return 'assets/porsche-cayenne.jpg';
+  const list = ['assets/bmw-m4.jpg', 'assets/merc-g63.jpg', 'assets/audi-rs6.jpg', 'assets/porsche-cayenne.jpg'];
+  let h = 0;
+  for (let i = 0; i < m.length; i++) h = (h * 31 + m.charCodeAt(i)) >>> 0;
+  return list[h % list.length];
 }
 
 function rub(n) {
@@ -289,7 +302,7 @@ async function createOrderFromDraft(chatId, fromUser, d) {
     car_model: d.car || 'Новая заявка',
     car_plate: d.plate || (isMaster ? 'Приёмка ТГ' : 'Из Telegram'),
     car_color: 'Уточнить',
-    car_image: d.photoUri || 'assets/porsche-cayenne.jpg',
+    car_image: d.photoUri || pickCarImage(d.car),
     client_name: d.client || (isMaster ? 'Клиент (приёмка мастера)' : (fromUser?.first_name ? `Заявка (${fromUser.first_name})` : 'Заявка из Telegram')),
     client_phone: isMaster ? '' : (d.phone || ''),
     services: [svc],

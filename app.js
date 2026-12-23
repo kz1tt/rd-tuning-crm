@@ -125,7 +125,7 @@ exception when duplicate_object then null; end $$;`;
     {
       id: 'RD-2418',
       carModel: 'BMW M4 Competition',
-      carPlate: 'М 004 КР 123',
+      carPlate: 'М 004 КР 777',
       carVin: 'WBS43AZ090CK84122',
       carColor: 'Isle of Man Green',
       carImage: 'assets/bmw-m4.jpg',
@@ -151,7 +151,7 @@ exception when duplicate_object then null; end $$;`;
     {
       id: 'RD-2419',
       carModel: 'Porsche Cayenne Coupe',
-      carPlate: 'О 711 ХК 193',
+      carPlate: 'О 711 ХК 777',
       carVin: 'WP1ZZZ9YZPDA40219',
       carColor: 'Chalk Grey',
       carImage: 'assets/porsche-cayenne.jpg',
@@ -177,7 +177,7 @@ exception when duplicate_object then null; end $$;`;
     {
       id: 'RD-2420',
       carModel: 'Mercedes-AMG G63',
-      carPlate: 'А 063 АА 93',
+      carPlate: 'А 063 АА 977',
       carVin: 'W1N4632761X421908',
       carColor: 'Obsidian Matte Black',
       carImage: 'assets/merc-g63.jpg',
@@ -203,7 +203,7 @@ exception when duplicate_object then null; end $$;`;
     {
       id: 'RD-2421',
       carModel: 'Audi RS6 Avant',
-      carPlate: 'К 888 РС 193',
+      carPlate: 'К 888 РС 799',
       carVin: 'WAUZZZF28PN019844',
       carColor: 'Nardo Grey',
       carImage: 'assets/audi-rs6.jpg',
@@ -229,10 +229,10 @@ exception when duplicate_object then null; end $$;`;
     {
       id: 'RD-2422',
       carModel: 'Li Auto L9 Max',
-      carPlate: 'Т 490 ВН 193',
+      carPlate: 'Т 490 ВН 777',
       carVin: 'HLX33B12XPA712041',
       carColor: 'Серебристый металлик',
-      carImage: 'assets/porsche-cayenne.jpg',
+      carImage: 'assets/merc-g63.jpg',
       clientName: 'Антон Белов',
       clientPhone: '+7 989 450-17-20',
       services: ['Зоны риска PPF (Quantum)', 'Шумоизоляция арок', 'Антихром'],
@@ -354,7 +354,7 @@ exception when duplicate_object then null; end $$;`;
     { id: 'windshield', title: 'Броня лобового стекла', meta: 'Прозрачная защитная плёнка от сколов', base: 22000, meters: 1.8, days: 0.5 },
     { id: 'shumka', title: 'Шумоизоляция салона', meta: 'Премиум-материалы: двери, арки, пол, багажник', base: 54000, meters: 0, days: 2 },
     { id: 'antichrome', title: 'Антихром молдингов', meta: 'Оклейка в чёрный глянец / покраска', base: 26000, meters: 1.2, days: 1 },
-    { id: 'tint', title: 'Атермальная тонировка', meta: 'Защита салона от солнца Краснодара', base: 16000, meters: 2.0, days: 0.5 },
+    { id: 'tint', title: 'Атермальная тонировка', meta: 'Защита салона от солнца и жары', base: 16000, meters: 2.0, days: 0.5 },
   ];
 
   const MASTERS_LIST = ['Артём Громов', 'Денис Кравцов', 'Максим Лебедев'];
@@ -398,15 +398,38 @@ exception when duplicate_object then null; end $$;`;
     '09:18  Bitrix24 #4798 -> Синхронизирована сумма: 96 000 ₽',
   ];
 
+  function pickCarImage(carModel) {
+    const m = String(carModel || '').toLowerCase();
+    if (/bmw|бмв|m3|m4|m5|x5|x6|x7/.test(m)) return 'assets/bmw-m4.jpg';
+    if (/merc|мерс|g63|гелик|gle|gls|li\s*auto|lixiang|l9|l7|range|land|tank/.test(m)) return 'assets/merc-g63.jpg';
+    if (/audi|ауди|rs6|rs7|q8|zeekr|taycan|911|panamera/.test(m)) return 'assets/audi-rs6.jpg';
+    if (/cayenne|macan|porsche|порш/.test(m)) return 'assets/porsche-cayenne.jpg';
+    const list = ['assets/bmw-m4.jpg', 'assets/merc-g63.jpg', 'assets/audi-rs6.jpg', 'assets/porsche-cayenne.jpg'];
+    let h = 0;
+    for (let i = 0; i < m.length; i++) h = (h * 31 + m.charCodeAt(i)) >>> 0;
+    return list[h % list.length];
+  }
+
+  function resolveCarImage(carModel, rawImg) {
+    if (rawImg && rawImg.startsWith('data:')) return rawImg;
+    if (!rawImg) return pickCarImage(carModel);
+    if (rawImg === 'assets/porsche-cayenne.jpg' && !/cayenne|macan/i.test(carModel || '')) {
+      return pickCarImage(carModel);
+    }
+    return rawImg;
+  }
+
   function loadCfg() {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch {}
     const params = new URLSearchParams(window.location.search);
     const urlBrand = (params.get('brand') || '').trim();
     const urlCity = (params.get('city') || '').trim();
+    const savedCity = (saved.city || '').trim();
+    const cleanSavedCity = savedCity === 'Краснодар' ? '' : savedCity;
     return {
-      brand: urlBrand || saved.brand || 'RD Tuning',
-      city: urlCity || saved.city || 'Краснодар',
+      brand: urlBrand || saved.brand || 'Detailing Studio',
+      city: urlCity || (urlBrand ? '' : cleanSavedCity),
       sbUrl: saved.sbUrl || '',
       sbKey: saved.sbKey || '',
       sbConnected: Boolean(saved.sbConnected && saved.sbUrl && saved.sbKey),
@@ -797,7 +820,7 @@ exception when duplicate_object then null; end $$;`;
       carPlate: r.car_plate || '',
       carVin: r.car_vin || '',
       carColor: r.car_color || '',
-      carImage: r.car_image || 'assets/porsche-cayenne.jpg',
+      carImage: resolveCarImage(r.car_model, r.car_image),
       clientName: r.client_name,
       clientPhone: r.client_phone || '',
       services: Array.isArray(r.services) ? r.services : [],
@@ -943,7 +966,7 @@ exception when duplicate_object then null; end $$;`;
       carModel: pick.car,
       carPlate: 'Из Битрикс24',
       carColor: 'Уточнить при приёмке',
-      carImage: 'assets/porsche-cayenne.jpg',
+      carImage: pickCarImage(pick.car),
       clientName: pick.client,
       clientPhone: pick.phone,
       services: [pick.svc],
@@ -995,7 +1018,7 @@ exception when duplicate_object then null; end $$;`;
           carModel: d.TITLE || 'Сделка #' + d.ID,
           carPlate: 'Bitrix24 #' + d.ID,
           carColor: 'Из Битрикс24',
-          carImage: 'assets/porsche-cayenne.jpg',
+          carImage: pickCarImage(d.TITLE || ''),
           clientName: 'Клиент Битрикс24',
           clientPhone: '',
           services: ['Из Битрикс24'],
@@ -1068,7 +1091,7 @@ exception when duplicate_object then null; end $$;`;
       .map((r) => `• ${r.brand}: осталось ${getRollUsage(r.id).left} м`)
       .join('\n');
     return [
-      `📊 Отчёт дня — ${cfg.brand} (${cfg.city})`,
+      `📊 Отчёт дня — ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
       `Машин в работе: ${state.orders.length} (занято боксов: ${busyBays}/${BAYS.length})`,
       `Касса по активным: ${rub(totalRev)}`,
       `Расход плёнки (закупка): ${rub(totalFilmRub)}`,
@@ -1148,10 +1171,12 @@ exception when duplicate_object then null; end $$;`;
   // ── Renderers ────────────────────────────────────────────────────────────
   function renderBrand() {
     document.getElementById('brand-name').textContent = cfg.brand;
-    document.getElementById('brand-city').textContent = `${cfg.city} · Операционная CRM`;
-    const initials = cfg.brand.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
-    document.getElementById('brand-initials').textContent = initials || 'RD';
+    document.getElementById('brand-city').textContent = cfg.city ? `${cfg.city} · Операционная CRM` : 'Операционная CRM студии';
+    const initials = cfg.brand.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+    document.getElementById('brand-initials').textContent = initials || 'DS';
     document.title = `${cfg.brand} — Операционная CRM детейлинг-студии`;
+    const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (metaTitle) metaTitle.setAttribute('content', cfg.brand);
 
     const pill = document.getElementById('cloud-pill');
     const txt = document.getElementById('cloud-status-text');
@@ -1488,7 +1513,7 @@ exception when duplicate_object then null; end $$;`;
         card.ondragend = () => { draggedOrderId = null; card.classList.remove('dragging'); };
         card.innerHTML = `
           <div class="order-thumb">
-            <img src="${esc(o.carImage || 'assets/porsche-cayenne.jpg')}" alt="${esc(o.carModel)}" loading="lazy" />
+            <img src="${esc(resolveCarImage(o.carModel, o.carImage))}" alt="${esc(o.carModel)}" loading="lazy" />
             <div class="order-thumb-grad"></div>
             <span class="order-plate">${esc(o.carPlate || o.id)}</span>
             <span class="order-source ${srcClass}">${esc(o.bitrixId ? 'Bitrix24 #' + o.bitrixId : (o.source || 'CRM'))}</span>
@@ -1551,20 +1576,20 @@ exception when duplicate_object then null; end $$;`;
         }
         return `<td style="padding:7px 8px;border:1px solid var(--border);color:var(--muted);font-size:12px;">Свободно</td>`;
       }).join('');
-      return `<tr><td style="padding:7px 10px;border:1px solid var(--border);font-weight:700;white-space:nowrap;">${esc(bay.name)}<div style="font-size:11px;font-weight:500;color:var(--muted);">${esc(bay.spec)}</div></td>${cells}</tr>`;
+      return `<tr><td class="sched-bay-col" style="padding:8px 10px;border:1px solid var(--border);font-weight:700;white-space:nowrap;">${esc(bay.name)}<div style="font-size:11px;font-weight:500;color:var(--muted);">${esc(bay.spec)}</div></td>${cells}</tr>`;
     }).join('');
 
     wrap.innerHTML = `
-      <div class="section-title">
+      <div class="section-title" style="flex-wrap:wrap;gap:6px;">
         <span>Календарь занятости боксов на 5 дней</span>
-        <span class="page-sub" style="margin:0;">Свободные окна для записи клиентов</span>
+        <span class="page-sub sched-hint" style="margin:0;">Свободные окна · листайте вправо →</span>
       </div>
-      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-        <table style="width:100%;min-width:660px;border-collapse:collapse;">
+      <div class="sched-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;">
+        <table class="sched-table" style="width:100%;min-width:560px;border-collapse:collapse;">
           <thead>
             <tr>
-              <th style="text-align:left;padding:7px 10px;border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;">Бокс</th>
-              ${days.map((d) => `<th style="text-align:left;padding:7px 8px;border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;">${d}</th>`).join('')}
+              <th class="sched-bay-col" style="text-align:left;padding:7px 10px;border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;">Бокс</th>
+              ${days.map((d) => `<th style="text-align:left;padding:7px 8px;border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;min-width:104px;">${d}</th>`).join('')}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -1698,7 +1723,7 @@ exception when duplicate_object then null; end $$;`;
       </div>
 
       <div class="drawer-hero">
-        <img src="${esc(o.carImage || 'assets/porsche-cayenne.jpg')}" alt="${esc(o.carModel)}" />
+        <img src="${esc(resolveCarImage(o.carModel, o.carImage))}" alt="${esc(o.carModel)}" />
       </div>
 
       <div class="drawer-section">
@@ -2165,7 +2190,7 @@ exception when duplicate_object then null; end $$;`;
         const box = drawer.querySelector('#dr-ai-output');
         box.textContent = 'Генерируем живой отчёт по автомобилю...';
         const fallback = `${o.clientName.split(' ')[0]}, добрый день! На связи ${cfg.brand}.\n\nПо вашему ${o.carModel} (${o.carColor || 'кузов'}) работы идут по графику: сейчас этап «${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}» (${(o.services || []).join(', ')}). Сделали фото под студийным светом — кромки и глянец выглядят идеально.\n\nОриентир по выдаче: ${o.dueDate || 'завтра вечером'}. Как закончим финальный контроль, сразу напишем!`;
-        const prompt = `Напиши короткое, вежливое, живое сообщение от управляющего студии "${cfg.brand}" (${cfg.city}) клиенту ${o.clientName} о ходе работ с ${o.carModel}. Услуги: ${(o.services || []).join(', ')}. Этап: ${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}. Срок: ${o.dueDate}. 3 предложения.`;
+        const prompt = `Напиши короткое, вежливое, живое сообщение от управляющего студии "${cfg.brand}"${cfg.city ? ' (' + cfg.city + ')' : ''} клиенту ${o.clientName} о ходе работ с ${o.carModel}. Услуги: ${(o.services || []).join(', ')}. Этап: ${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}. Срок: ${o.dueDate}. 3 предложения.`;
         const text = await callGemini(prompt, fallback);
         o.lastAiReport = text;
         saveState();
@@ -2212,7 +2237,8 @@ exception when duplicate_object then null; end $$;`;
     const body = document.getElementById('tracker-modal-body');
     const url = new URL(window.location.href);
     url.searchParams.set('brand', cfg.brand);
-    url.searchParams.set('city', cfg.city);
+    if (cfg.city) url.searchParams.set('city', cfg.city);
+    else url.searchParams.delete('city');
     url.searchParams.set('track', o.id);
 
     body.innerHTML = `
@@ -2224,7 +2250,7 @@ exception when duplicate_object then null; end $$;`;
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-tracker">Закрыть</button>
       </div>
       <div class="tracker-card">
-        <img src="${esc(o.carImage || 'assets/porsche-cayenne.jpg')}" alt="${esc(o.carModel)}" style="width:100%;height:170px;object-fit:cover;" />
+        <img src="${esc(resolveCarImage(o.carModel, o.carImage))}" alt="${esc(o.carModel)}" style="width:100%;height:170px;object-fit:cover;" />
         <div style="padding:14px;">
           <div style="font-size:16px;font-weight:700;">${esc(o.carModel)}</div>
           <div class="page-sub">${esc(o.carPlate || '')} · ${(o.services || []).map(esc).join(', ')}</div>
@@ -2255,7 +2281,7 @@ exception when duplicate_object then null; end $$;`;
       .join('');
     document.getElementById('print-act').innerHTML = `
       <h2 style="margin:0 0 6px;">АКТ ПРИЁМКИ-ПЕРЕДАЧИ АВТОМОБИЛЯ #${esc(o.id)}</h2>
-      <p style="margin:0 0 14px;color:#444;">Студия: <strong>${esc(cfg.brand)}</strong> (${esc(cfg.city)}) · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>
+      <p style="margin:0 0 14px;color:#444;">Студия: <strong>${esc(cfg.brand)}</strong>${cfg.city ? ' (' + esc(cfg.city) + ')' : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Автомобиль</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carModel)} (${esc(o.carColor)})</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Госномер / VIN</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carPlate)} / ${esc(o.carVin || '—')}</td></tr>
@@ -2418,7 +2444,7 @@ exception when duplicate_object then null; end $$;`;
     const clientName = document.getElementById('calc-client-name').value.trim() || 'Добрый день';
     const lines = picked.map((p, i) => `${i + 1}. ${p.title} — ${rub(p.price)}`);
     document.getElementById('calc-kp-text').textContent = [
-      `${clientName}, подготовили расчёт для ${carName} в ${cfg.brand} (${cfg.city}):`,
+      `${clientName}, подготовили расчёт для ${carName} в ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}:`,
       '',
       ...(lines.length ? lines : ['Выберите услуги слева, чтобы сформировать смету.']),
       '',
@@ -2733,7 +2759,7 @@ exception when duplicate_object then null; end $$;`;
       carModel: String(fd.get('carModel') || '').trim(),
       carPlate: String(fd.get('carPlate') || '').trim(),
       carColor: 'Уточнить при приёмке',
-      carImage: newOrderPhotoData || imgs[state.orders.length % imgs.length],
+      carImage: newOrderPhotoData || pickCarImage(String(fd.get('carModel') || '').trim()),
       clientName: String(fd.get('clientName') || '').trim() || (masterMode ? 'Клиент (приёмка мастера)' : 'Клиент'),
       clientPhone: masterMode ? '' : String(fd.get('clientPhone') || '').trim(),
       services: svcs.length ? svcs : ['Приёмка / уточнить услуги'],
@@ -2984,10 +3010,10 @@ exception when duplicate_object then null; end $$;`;
     document.getElementById('btn-sim-tg-lead').onclick = () => {
       const sample = {
         id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
-        carModel: 'Porsche 911 Carrera S',
+        carModel: 'Audi RS6 Performance',
         carPlate: 'Новая заявка',
-        carColor: 'GT Silver',
-        carImage: 'assets/porsche-cayenne.jpg',
+        carColor: 'Nardo Grey',
+        carImage: 'assets/audi-rs6.jpg',
         clientName: 'Заявка из TG-бота',
         clientPhone: '+7 918 555-91-10',
         services: ['Полная оклейка PPF (SunTek)', 'Керамика'],
@@ -3011,7 +3037,7 @@ exception when duplicate_object then null; end $$;`;
       saveState();
       sbUpsertOrder(sample);
       renderAll();
-      toast('Прилетела новая заявка из Telegram-бота: Porsche 911');
+      toast('Прилетела новая заявка из Telegram-бота: Audi RS6 Performance');
     };
 
     ['btn-daily-tg-top', 'btn-daily-tg-side', 'btn-daily-tg-fin', 'btn-tg-report'].forEach((id) => {
