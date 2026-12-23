@@ -1510,3 +1510,13 @@ html, body {
 @media (min-width: 720px) {
   .sched-hint { display: none; }
 }
+.sig-canvas {
+  width: 100%;
+  height: 112px;
+  display: block;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.03);
+  touch-action: none;
+  cursor: crosshair;
+}

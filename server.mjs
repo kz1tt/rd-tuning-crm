@@ -22,6 +22,8 @@ const MIME = {
   '.sql': 'text/plain; charset=utf-8',
 };
 
+const PROTECTED_DEMO_IDS = new Set(['RD-2418', 'RD-2419', 'RD-2420', 'RD-2421', 'RD-2422', 'RD-2423']);
+
 const BAYS = [
   { id: 1, name: 'Бокс 1', spec: 'Полиуретан PPF' },
   { id: 2, name: 'Бокс 2', spec: 'Полировка / Керамика' },
@@ -1108,7 +1110,11 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'DELETE') {
         const id = urlObj.searchParams.get('id') || '';
+        const force = urlObj.searchParams.get('force') === '1';
         if (!id) return jsonRes(res, 400, { ok: false });
+        if (PROTECTED_DEMO_IDS.has(id) && !force) {
+          return jsonRes(res, 200, { ok: true, demoProtected: true });
+        }
         const r = await fetch(`${sbUrl}/rest/v1/detailing_orders?id=eq.${encodeURIComponent(id)}`, {
           method: 'DELETE',
           headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
