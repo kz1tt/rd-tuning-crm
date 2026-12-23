@@ -3,6 +3,13 @@
 
   const STORAGE_KEY = 'rd_tuning_crm_state_v2';
   const CFG_KEY = 'rd_tuning_crm_cfg_v2';
+  const CURRENCIES = {
+    RUB: { sym: '₽', rate: 1 },
+    BYN: { sym: 'BYN', rate: 0.035 },
+    USD: { sym: '$', rate: 0.011 },
+    KZT: { sym: '₸', rate: 5.2 },
+  };
+  const sessionDeletedIds = new Set();
 
   const BAYS = [
     { id: 1, name: 'Бокс 1', spec: 'Полиуретан PPF' },
@@ -418,14 +425,6 @@ exception when duplicate_object then null; end $$;`;
     }
     return rawImg;
   }
-
-  const CURRENCIES = {
-    RUB: { sym: '₽', rate: 1 },
-    BYN: { sym: 'BYN', rate: 0.035 },
-    USD: { sym: '$', rate: 0.011 },
-    KZT: { sym: '₸', rate: 5.2 },
-  };
-  const sessionDeletedIds = new Set();
 
   function loadCfg() {
     let saved = {};
