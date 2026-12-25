@@ -1507,6 +1507,37 @@ exception when duplicate_object then null; end $$;`;
 
   let mobileStageFilter = 'all';
 
+  // Progressive clockwise status pie SVG icon (0% -> 25% -> 50% -> 75% -> checkmark, @tranmautritam craft)
+  const STAGE_PIE_PCT = { new: 0, inspect: 25, work: 50, qc: 75, ready: 100 };
+  const STAGE_TONE = {
+    new: 'st-tone-muted',
+    inspect: 'st-tone-amber',
+    work: 'st-tone-blue',
+    qc: 'st-tone-orange',
+    ready: 'st-tone-green'
+  };
+
+  function statusPieSvg(pct, isDone = false, size = 14) {
+    if (isDone || pct >= 100) {
+      return `<svg class="st-pie-ic" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.5"/><path d="M5.1 8.2 7.1 10.1 11 6" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+    const p = Math.max(0, Math.min(99, Number(pct) || 0));
+    if (p <= 0) {
+      return `<svg class="st-pie-ic" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.5"/></svg>`;
+    }
+    const r = 4.35;
+    const rad = ((p / 100) * 360 - 90) * (Math.PI / 180);
+    const x = (8 + r * Math.cos(rad)).toFixed(2);
+    const y = (8 + r * Math.sin(rad)).toFixed(2);
+    const large = p > 50 ? 1 : 0;
+    return `<svg class="st-pie-ic" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.5"/><path d="M 8 8 L 8 ${(8 - r).toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x} ${y} Z" fill="currentColor"/></svg>`;
+  }
+
+  function stagePieIcon(stageId, size = 14) {
+    const pct = STAGE_PIE_PCT[stageId] ?? 50;
+    return statusPieSvg(pct, stageId === 'ready', size);
+  }
+
   function renderKanban() {
     const q = (document.getElementById('order-search').value || '').trim().toLowerCase();
     const master = isMasterMode() ? activeMasterName : (document.getElementById('master-filter').value || 'all');
@@ -1537,8 +1568,7 @@ exception when duplicate_object then null; end $$;`;
       col.innerHTML = `
         <div class="col-head">
           <div class="col-title">
-            <span class="col-dot" style="background:${st.color}"></span>
-            <span>${esc(st.label)}</span>
+            <span class="st-badge ${STAGE_TONE[st.id] || 'st-tone-muted'}">${stagePieIcon(st.id, 13)}<span>${esc(st.label)}</span></span>
           </div>
           <div class="col-meta">${colOrders.length} · ${Math.round(colSum / 1000)}к</div>
         </div>
@@ -1625,14 +1655,14 @@ exception when duplicate_object then null; end $$;`;
     if (pillsWrap) {
       const shortLabels = {
         new: 'Новые',
-        intake: 'Приёмка',
+        inspect: 'Приёмка',
         work: 'В боксе',
         qc: 'Контроль',
         ready: 'Готово'
       };
       pillsWrap.innerHTML = [
-        `<button type="button" class="stage-pill ${mobileStageFilter === 'all' ? 'active' : ''}" data-stage-pick="all">Все <span class="sp-cnt">${totalShown}</span></button>`,
-        ...stageCounts.map((s) => `<button type="button" class="stage-pill ${mobileStageFilter === s.id ? 'active' : ''}" data-stage-pick="${esc(s.id)}"><span class="sp-dot" style="background:${s.color}"></span>${esc(shortLabels[s.id] || s.label)} <span class="sp-cnt">${s.count}</span></button>`)
+        `<button type="button" class="stage-pill tactile-chip ${mobileStageFilter === 'all' ? 'active' : ''}" data-stage-pick="all">Все <span class="sp-cnt">${totalShown}</span></button>`,
+        ...stageCounts.map((s) => `<button type="button" class="stage-pill tactile-chip ${mobileStageFilter === s.id ? 'active' : ''}" data-stage-pick="${esc(s.id)}"><span class="sp-pie-wrap ${STAGE_TONE[s.id] || ''}">${stagePieIcon(s.id, 14)}</span>${esc(shortLabels[s.id] || s.label)} <span class="sp-cnt">${s.count}</span></button>`)
       ].join('');
       pillsWrap.querySelectorAll('[data-stage-pick]').forEach((btn) => {
         btn.onclick = () => {
