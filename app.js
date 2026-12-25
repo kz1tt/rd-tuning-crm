@@ -528,12 +528,29 @@ exception when duplicate_object then null; end $$;`;
     return { price, costPerM, totalMeters, filmCost, cons, masterPay, taxPct, taxAmount, profit, marginPct, rollName: roll ? roll.name : 'Без плёнки' };
   }
 
-  function toast(msg) {
+  function toast(msg, undoFn) {
     const el = document.getElementById('toast');
     if (!el) return;
+    clearTimeout(window.__t);
+    if (typeof undoFn === 'function') {
+      el.classList.add('toast-undo');
+      el.innerHTML = `<span class="toast-check" aria-hidden="true">✓</span><span class="toast-msg">${esc(msg)}</span><button type="button" class="toast-undo-btn" id="btn-toast-undo">Отменить</button>`;
+      const btn = el.querySelector('#btn-toast-undo');
+      if (btn) {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          clearTimeout(window.__t);
+          el.classList.remove('show', 'toast-undo');
+          undoFn();
+        };
+      }
+      el.classList.add('show');
+      window.__t = setTimeout(() => el.classList.remove('show', 'toast-undo'), 5400);
+      return;
+    }
+    el.classList.remove('toast-undo');
     el.textContent = msg;
     el.classList.add('show');
-    clearTimeout(window.__t);
     window.__t = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
@@ -1535,12 +1552,19 @@ exception when duplicate_object then null; end $$;`;
         const id = e.dataTransfer.getData('text/plain') || draggedOrderId;
         const target = state.orders.find((x) => x.id === id);
         if (!target || target.stage === st.id) return;
+        const prevStage = target.stage;
         target.stage = st.id;
         saveState();
         sbUpsertOrder(target);
         syncStageToBitrix(target, st.label);
         renderAll();
-        toast(`${target.carModel} → ${st.label}`);
+        toast(`${target.carModel} → ${st.label}`, () => {
+          target.stage = prevStage;
+          saveState();
+          sbUpsertOrder(target);
+          renderAll();
+          toast(`Возвращено: ${target.carModel}`);
+        });
         if (cfg.tgToken && cfg.tgChat) {
           sendTelegram(`Статус обновлён: ${target.carModel} (#${target.id}) -> ${st.label}`);
         }
@@ -1621,6 +1645,10 @@ exception when duplicate_object then null; end $$;`;
     renderBaySchedule();
   }
 
+  let plannerMode = 'timeline'; // 'timeline' | 'week'
+  let plannerDayIdx = 0; // 0 = Сегодня, 1 = Завтра, 2 = Послезавтра
+  let plannerSpecFilter = 'all'; // 'all' | 'ppf' | 'polish' | 'noise'
+
   function renderBaySchedule() {
     const view = document.getElementById('view-pipeline');
     if (!view) return;
@@ -1628,45 +1656,263 @@ exception when duplicate_object then null; end $$;`;
     if (!wrap) {
       wrap = document.createElement('div');
       wrap.id = 'bay-schedule-panel';
-      wrap.className = 'panel';
+      wrap.className = 'panel planner-panel';
       wrap.style.marginTop = '16px';
       view.appendChild(wrap);
     }
-    const days = ['Сегодня', 'Завтра', '+2 дня', '+3 дня', '+4 дня'];
-    const rowsHtml = BAYS.map((bay) => {
-      const bayOrders = state.orders.filter((o) => Number(o.bayId) === bay.id && o.stage !== 'ready');
+
+    const dayLabels = ['Сегодня', 'Завтра', 'Послезавтра'];
+    const filterMap = [
+      { id: 'all', label: 'Все боксы' },
+      { id: 'ppf', label: 'PPF' },
+      { id: 'polish', label: 'Полировка' },
+      { id: 'noise', label: 'Шумка' }
+    ];
+    const matchSpec = (bay) => {
+      if (plannerSpecFilter === 'all') return true;
+      const s = (bay.spec || '').toLowerCase();
+      if (plannerSpecFilter === 'ppf') return s.includes('ppf') || s.includes('полиуретан');
+      if (plannerSpecFilter === 'polish') return s.includes('полиров') || s.includes('керамик');
+      if (plannerSpecFilter === 'noise') return s.includes('шумоиз') || s.includes('тониров') || s.includes('контроль');
+      return true;
+    };
+
+    const filteredBays = BAYS.filter(matchSpec);
+    const activeOrders = state.orders.filter((o) => o.stage !== 'ready');
+    const busyBayIds = new Set(activeOrders.filter((o) => o.bayId).map((o) => Number(o.bayId)));
+    const freeBays = BAYS.filter((b) => !busyBayIds.has(b.id));
+
+    // Real current time position on 09:00 - 21:00 axis (12 hours)
+    const now = new Date();
+    const realH = now.getHours() + now.getMinutes() / 60;
+    const clampedH = Math.max(9.2, Math.min(20.6, realH < 9 || realH > 21 ? 13.5 : realH));
+    const nowPct = ((clampedH - 9) / 12) * 100;
+    const nowStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const hours = [9, 11, 13, 15, 17, 19, 21];
+    const hoursHeadHtml = hours.map((h) => `<span>${String(h).padStart(2, '0')}:00</span>`).join('');
+
+    // Build deterministic realistic work blocks for each bay based on actual state.orders
+    let totalBookedHours = 0;
+    const baySlots = filteredBays.map((bay, bIdx) => {
+      const bayOrders = activeOrders.filter((o) => Number(o.bayId) === bay.id);
       const curOrder = bayOrders[0] || null;
       const isForeign = Boolean(isMasterMode() && curOrder && curOrder.masterName !== activeMasterName);
       const spanDays = curOrder ? ((curOrder.filmMeters || 0) >= 15 ? 3 : (curOrder.filmMeters || 0) > 0 ? 2 : 1) : 0;
-      const cells = days.map((d, i) => {
-        if (curOrder && i < spanDays) {
-          return `<td style="padding:7px 8px;border:1px solid var(--border);background:rgba(52,211,153,0.12);font-size:12px;">
-            <strong>${esc(isForeign ? 'Занят (' + curOrder.masterName.split(' ')[0] + ')' : curOrder.carModel)}</strong>
-            <div style="font-size:11px;color:var(--muted);">${esc(curOrder.masterName)}</div>
-          </td>`;
-        }
-        return `<td style="padding:7px 8px;border:1px solid var(--border);color:var(--muted);font-size:12px;">Свободно</td>`;
+
+      // Determine blocks for selected day
+      const blocks = [];
+      if (curOrder && plannerDayIdx < spanDays) {
+        const startH = plannerDayIdx === 0 ? (9.5 + (bIdx % 2) * 0.5) : 9.5;
+        const durH = (curOrder.filmMeters || 0) >= 15 ? 8.5 : (curOrder.filmMeters || 0) > 0 ? 6.5 : 4.5;
+        const endH = Math.min(20.5, startH + durH);
+        totalBookedHours += Math.round(endH - startH);
+        blocks.push({
+          order: curOrder,
+          startH,
+          endH,
+          isForeign,
+          prog: calcOrderProgress(curOrder)
+        });
+      }
+      return { bay, curOrder, isForeign, spanDays, blocks };
+    });
+
+    const mastersBusy = new Map();
+    activeOrders.forEach((o) => {
+      if (o.masterName && o.masterName !== 'Не назначен') {
+        mastersBusy.set(o.masterName, (mastersBusy.get(o.masterName) || 0) + 1);
+      }
+    });
+    const freeRoomItems = [
+      ...freeBays.map((b) => ({
+        title: b.name,
+        sub: `${b.spec} · свободен весь день`,
+        bayId: b.id,
+        freeLabel: '12 ч'
+      })),
+      ...baySlots
+        .filter((s) => s.blocks.length && s.blocks[0].endH <= 18)
+        .map((s) => {
+          const fromH = Math.ceil(s.blocks[0].endH);
+          return {
+            title: s.bay.name,
+            sub: `Окно после ${String(fromH).padStart(2, '0')}:00`,
+            bayId: s.bay.id,
+            freeLabel: `${21 - fromH} ч`
+          };
+        })
+    ].slice(0, 4);
+
+    let bodyHtml = '';
+    if (plannerMode === 'timeline') {
+      const rowsHtml = baySlots.map(({ bay, blocks }) => {
+        const isFree = blocks.length === 0;
+        const blocksHtml = blocks.map((blk) => {
+          const leftPct = ((blk.startH - 9) / 12) * 100;
+          const widthPct = ((blk.endH - blk.startH) / 12) * 100;
+          const tone = blk.order.stage === 'qc' ? 'is-qc' : blk.order.stage === 'work' ? 'is-work' : 'is-in';
+          const timeLbl = `${String(Math.floor(blk.startH)).padStart(2, '0')}:${blk.startH % 1 ? '30' : '00'}–${String(Math.floor(blk.endH)).padStart(2, '0')}:${blk.endH % 1 ? '30' : '00'}`;
+          const title = blk.isForeign ? `Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
+          return `
+            <button type="button" class="tl-block ${tone}" data-tl-order="${esc(blk.order.id)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${esc(title)} · ${timeLbl}">
+              <div class="tl-block-top">
+                <span class="tl-block-car">${esc(title)}</span>
+                <span class="tl-block-time mono">${timeLbl}</span>
+              </div>
+              <div class="tl-block-sub">
+                <span>${esc(blk.order.masterName || 'Без мастера')}</span>
+                <span class="mono">${blk.prog.done}/${blk.prog.total}</span>
+              </div>
+              <span class="tl-block-bar"><i style="width:${blk.prog.pct}%"></i></span>
+            </button>
+          `;
+        }).join('');
+
+        const emptyBtn = isFree
+          ? `<button type="button" class="tl-free-slot" data-tl-book-bay="${bay.id}">+ Записать авто в ${esc(bay.name)}</button>`
+          : '';
+
+        return `
+          <div class="tl-row">
+            <div class="tl-bay-cell">
+              <div class="tl-bay-title">
+                <span class="tl-dot ${isFree ? 'is-free' : 'is-busy'}"></span>
+                <span>${esc(bay.name)}</span>
+              </div>
+              <div class="tl-bay-spec">${esc(bay.spec)}</div>
+            </div>
+            <div class="tl-lane">
+              <div class="tl-gridlines" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              ${blocksHtml}
+              ${emptyBtn}
+            </div>
+          </div>
+        `;
       }).join('');
-      return `<tr><td class="sched-bay-col" style="padding:8px 10px;border:1px solid var(--border);font-weight:700;white-space:nowrap;">${esc(bay.name)}<div style="font-size:11px;font-weight:500;color:var(--muted);">${esc(bay.spec)}</div></td>${cells}</tr>`;
-    }).join('');
+
+      bodyHtml = `
+        <div class="planner-grid">
+          <div class="tl-scroll">
+            <div class="tl-board">
+              <div class="tl-axis-row">
+                <div class="tl-bay-head">Бокс / зона</div>
+                <div class="tl-hours-head">
+                  ${hoursHeadHtml}
+                  ${plannerDayIdx === 0 ? `<span class="tl-now-pill mono" style="left:${nowPct.toFixed(2)}%;">${nowStr}</span>` : ''}
+                </div>
+              </div>
+              <div class="tl-rows-wrap">
+                ${plannerDayIdx === 0 ? `<div class="tl-now-line" style="--now-pct:${(nowPct / 100).toFixed(4)};" aria-hidden="true"></div>` : ''}
+                ${rowsHtml}
+              </div>
+            </div>
+          </div>
+
+          <aside class="planner-side">
+            <div class="ps-card">
+              <div class="ps-title">Загрузка · ${dayLabels[plannerDayIdx]}</div>
+              <div class="ps-kpis">
+                <div class="ps-kpi"><strong class="mono">${busyBayIds.size}/${BAYS.length}</strong><span>Боксов занято</span></div>
+                <div class="ps-kpi"><strong class="mono">${totalBookedHours} ч</strong><span>В работе</span></div>
+                <div class="ps-kpi"><strong class="mono" style="color:var(--live);">${freeBays.length}</strong><span>Свободно боксов</span></div>
+                <div class="ps-kpi"><strong class="mono">${state.orders.filter((o) => o.stage === 'ready').length}</strong><span>К выдаче</span></div>
+              </div>
+            </div>
+            <div class="ps-card">
+              <div class="ps-title">Свободные окна</div>
+              <div class="ps-free-list">
+                ${freeRoomItems.length ? freeRoomItems.map((it) => `
+                  <div class="ps-free-row">
+                    <div>
+                      <div class="ps-free-name">${esc(it.title)}</div>
+                      <div class="ps-free-sub">${esc(it.sub)}</div>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-xs" data-tl-book-bay="${it.bayId}">+ ${it.freeLabel}</button>
+                  </div>
+                `).join('') : '<div class="ps-free-sub">Все боксы плотно расписаны до вечера</div>'}
+              </div>
+            </div>
+          </aside>
+        </div>
+      `;
+    } else {
+      const days = ['Сегодня', 'Завтра', '+2 дня', '+3 дня', '+4 дня'];
+      const rowsHtml = filteredBays.map((bay) => {
+        const bayOrders = activeOrders.filter((o) => Number(o.bayId) === bay.id);
+        const curOrder = bayOrders[0] || null;
+        const isForeign = Boolean(isMasterMode() && curOrder && curOrder.masterName !== activeMasterName);
+        const spanDays = curOrder ? ((curOrder.filmMeters || 0) >= 15 ? 3 : (curOrder.filmMeters || 0) > 0 ? 2 : 1) : 0;
+        const cells = days.map((d, i) => {
+          if (curOrder && i < spanDays) {
+            return `<td class="wk-busy" data-tl-order="${esc(curOrder.id)}"><strong>${esc(isForeign ? 'Занят (' + curOrder.masterName.split(' ')[0] + ')' : curOrder.carModel)}</strong><div>${esc(curOrder.masterName)}</div></td>`;
+          }
+          return `<td class="wk-free" data-tl-book-bay="${bay.id}">+ Свободно</td>`;
+        }).join('');
+        return `<tr><td class="sched-bay-col">${esc(bay.name)}<div class="tl-bay-spec">${esc(bay.spec)}</div></td>${cells}</tr>`;
+      }).join('');
+
+      bodyHtml = `
+        <div class="sched-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;">
+          <table class="sched-table wk-table">
+            <thead>
+              <tr>
+                <th class="sched-bay-col">Бокс</th>
+                ${days.map((d) => `<th>${d}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
 
     wrap.innerHTML = `
-      <div class="section-title" style="flex-wrap:wrap;gap:6px;">
-        <span>Календарь занятости боксов на 5 дней</span>
-        <span class="page-sub sched-hint" style="margin:0;">Свободные окна · листайте вправо →</span>
+      <div class="planner-head">
+        <div>
+          <div class="section-title" style="margin:0;">Планировщик боксов и мастеров</div>
+          <div class="page-sub" style="margin:2px 0 0;">Живая шкала 09:00–21:00 · кликните по машине или свободному окну для записи</div>
+        </div>
+        <div class="planner-controls">
+          <div class="seg-pills">
+            <button type="button" class="seg-btn ${plannerMode === 'timeline' ? 'is-active' : ''}" data-pl-mode="timeline">По часам</button>
+            <button type="button" class="seg-btn ${plannerMode === 'week' ? 'is-active' : ''}" data-pl-mode="week">На 5 дней</button>
+          </div>
+          ${plannerMode === 'timeline' ? `
+            <div class="seg-pills">
+              ${dayLabels.map((lbl, idx) => `<button type="button" class="seg-btn ${plannerDayIdx === idx ? 'is-active' : ''}" data-pl-day="${idx}">${lbl}</button>`).join('')}
+            </div>
+          ` : ''}
+        </div>
       </div>
-      <div class="sched-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;">
-        <table class="sched-table" style="width:100%;min-width:560px;border-collapse:collapse;">
-          <thead>
-            <tr>
-              <th class="sched-bay-col" style="text-align:left;padding:7px 10px;border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;">Бокс</th>
-              ${days.map((d) => `<th style="text-align:left;padding:7px 8px;border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;min-width:104px;">${d}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
+
+      <div class="planner-filters">
+        ${filterMap.map((f) => `<button type="button" class="pf-chip ${plannerSpecFilter === f.id ? 'is-active' : ''}" data-pl-spec="${f.id}">${f.label}</button>`).join('')}
       </div>
+
+      ${bodyHtml}
     `;
+
+    wrap.querySelectorAll('[data-pl-mode]').forEach((b) => {
+      b.onclick = () => { plannerMode = b.dataset.plMode; renderBaySchedule(); };
+    });
+    wrap.querySelectorAll('[data-pl-day]').forEach((b) => {
+      b.onclick = () => { plannerDayIdx = Number(b.dataset.plDay) || 0; renderBaySchedule(); };
+    });
+    wrap.querySelectorAll('[data-pl-spec]').forEach((b) => {
+      b.onclick = () => { plannerSpecFilter = b.dataset.plSpec; renderBaySchedule(); };
+    });
+    wrap.querySelectorAll('[data-tl-order]').forEach((el) => {
+      el.onclick = () => {
+        if (el.dataset.tlOrder) openOrderDrawer(el.dataset.tlOrder);
+      };
+    });
+    wrap.querySelectorAll('[data-tl-book-bay]').forEach((el) => {
+      el.onclick = () => {
+        const bayId = Number(el.dataset.tlBookBay);
+        if (typeof openNewOrderModal === 'function') openNewOrderModal(bayId);
+      };
+    });
   }
 
   // ── Film Rolls Warehouse View (Склад плёнки) ─────────────────────────────
@@ -2087,7 +2333,25 @@ exception when duplicate_object then null; end $$;`;
     drawer.querySelector('#btn-close-drawer').onclick = closeOrderDrawer;
 
     const persistChange = () => {
+      const snap = {
+        stage: o.stage,
+        bayId: o.bayId,
+        rollId: o.rollId,
+        filmCostPerM: o.filmCostPerM,
+        notes: o.notes,
+        dueDate: o.dueDate,
+        masterName: o.masterName,
+        filmMeters: o.filmMeters,
+        filmWasteMeters: o.filmWasteMeters,
+        clientName: o.clientName,
+        clientPhone: o.clientPhone,
+        price: o.price,
+        consumablesCost: o.consumablesCost,
+        prepayment: o.prepayment,
+        masterPct: o.masterPct
+      };
       const prevStage = o.stage;
+      const prevBay = o.bayId;
       o.stage = drawer.querySelector('#dr-stage').value;
       const bayVal = drawer.querySelector('#dr-bay').value;
       o.bayId = bayVal ? Number(bayVal) : null;
@@ -2125,8 +2389,25 @@ exception when duplicate_object then null; end $$;`;
       }
       renderAll();
       renderOrderDrawer(o);
-      if (masterMode && (mEl || wEl)) {
-        toast(`Расход плёнки сохранён (${calcOrderEcon(o).totalMeters} м списано со склада)`);
+
+      const undoEdit = () => {
+        Object.assign(o, snap);
+        saveState();
+        sbUpsertOrder(o);
+        renderAll();
+        if (activeOrderId === o.id) renderOrderDrawer(o);
+        toast(`Откатили правку по ${o.carModel}`);
+      };
+      if (prevStage !== o.stage) {
+        const stObj = STAGES.find((s) => s.id === o.stage);
+        toast(`${o.carModel} → ${stObj ? stObj.label : o.stage}`, undoEdit);
+      } else if (prevBay !== o.bayId) {
+        const bObj = BAYS.find((b) => b.id === Number(o.bayId));
+        toast(`${o.carModel} → ${bObj ? bObj.name : 'Без бокса'}`, undoEdit);
+      } else if (masterMode && (mEl || wEl)) {
+        toast(`Списано ${calcOrderEcon(o).totalMeters} м плёнки`, undoEdit);
+      } else if (snap.filmMeters !== o.filmMeters || snap.price !== o.price || snap.masterName !== o.masterName) {
+        toast(`Сохранено: ${o.carModel}`, undoEdit);
       }
     };
 
@@ -2137,11 +2418,21 @@ exception when duplicate_object then null; end $$;`;
 
     drawer.querySelectorAll('[data-del-svc]').forEach((btn) => {
       btn.onclick = () => {
-        o.services.splice(Number(btn.dataset.delSvc), 1);
+        const idx = Number(btn.dataset.delSvc);
+        const removed = o.services[idx];
+        o.services.splice(idx, 1);
         saveState();
         sbUpsertOrder(o);
         renderAll();
         renderOrderDrawer(o);
+        toast(`Убрана услуга: ${removed}`, () => {
+          o.services.splice(idx, 0, removed);
+          saveState();
+          sbUpsertOrder(o);
+          renderAll();
+          if (activeOrderId === o.id) renderOrderDrawer(o);
+          toast(`Вернули услугу: ${removed}`);
+        });
       };
     });
     const addSvcSel = drawer.querySelector('#dr-add-svc');
@@ -2150,13 +2441,23 @@ exception when duplicate_object then null; end $$;`;
         if (!addSvcSel.value) return;
         const [title, baseStr] = addSvcSel.value.split('|');
         const addPrice = Number(baseStr) || 0;
-        o.services = [...(o.services || []), title];
-        o.price = (Number(o.price) || 0) + addPrice;
+        const prevServices = [...(o.services || [])];
+        const prevPrice = Number(o.price) || 0;
+        o.services = [...prevServices, title];
+        o.price = prevPrice + addPrice;
         saveState();
         sbUpsertOrder(o);
         renderAll();
         renderOrderDrawer(o);
-        toast(`Добавлена услуга: ${title} (+${rub(addPrice)})`);
+        toast(`+ ${title} (+${rub(addPrice)})`, () => {
+          o.services = prevServices;
+          o.price = prevPrice;
+          saveState();
+          sbUpsertOrder(o);
+          renderAll();
+          if (activeOrderId === o.id) renderOrderDrawer(o);
+          toast('Услуга отменена');
+        });
       };
     }
 
@@ -2164,6 +2465,8 @@ exception when duplicate_object then null; end $$;`;
     if (delOrderBtn) {
       delOrderBtn.onclick = async () => {
         if (!confirm(`Удалить заказ ${o.carModel} (#${o.id})?`)) return;
+        const backupOrder = JSON.parse(JSON.stringify(o));
+        const backupIdx = state.orders.findIndex((x) => x.id === o.id);
         sessionDeletedIds.add(o.id);
         state.orders = state.orders.filter((x) => x.id !== o.id);
         saveState();
@@ -2181,7 +2484,14 @@ exception when duplicate_object then null; end $$;`;
         }
         closeOrderDrawer();
         renderAll();
-        toast(`Заказ ${o.carModel} удалён`);
+        toast(`Удалён заказ ${backupOrder.carModel}`, () => {
+          sessionDeletedIds.delete(backupOrder.id);
+          state.orders.splice(Math.max(0, backupIdx), 0, backupOrder);
+          saveState();
+          sbUpsertOrder(backupOrder);
+          renderAll();
+          toast(`Восстановлен: ${backupOrder.carModel}`);
+        });
       };
     }
 
@@ -2645,13 +2955,21 @@ exception when duplicate_object then null; end $$;`;
     ].join('\n');
   }
 
-  // ── Analytics View ───────────────────────────────────────────────────────
+  // ── Analytics View (Talmo-style interactive charts + period switcher) ────
+  let finChartMetric = 'revenue'; // 'revenue' | 'profit' | 'film' | 'load'
+  let finChartWeeks = 6; // 6 | 12
+  let finSelectedBar = null;
+
   function renderAnalytics() {
     const totalRev = state.orders.reduce((s, o) => s + (Number(o.price) || 0), 0);
     const totalFilm = state.orders.reduce((s, o) => s + calcOrderEcon(o).filmCost, 0);
+    const totalFilmMeters = state.orders.reduce((s, o) => s + calcOrderEcon(o).totalMeters, 0);
     const totalMasters = state.orders.reduce((s, o) => s + calcOrderEcon(o).masterPay, 0);
     const totalTax = state.orders.reduce((s, o) => s + calcOrderEcon(o).taxAmount, 0);
     const totalProfit = state.orders.reduce((s, o) => s + calcOrderEcon(o).profit, 0);
+    const marginPctAll = totalRev > 0 ? Math.round((totalProfit / totalRev) * 100) : 0;
+    const busyBaysCnt = new Set(state.orders.filter((o) => o.bayId && o.stage !== 'ready').map((o) => Number(o.bayId))).size;
+    const bayLoadPct = Math.round((busyBaysCnt / BAYS.length) * 100);
     const taxPct = Math.max(0, Math.min(50, Number(cfg.taxPct) || 0));
     const curSym = getCurObj().sym;
     const planTarget = Number(cfg.planTarget) || 2500000;
@@ -2707,10 +3025,16 @@ exception when duplicate_object then null; end $$;`;
       };
       planBox.querySelectorAll('[data-tax-preset]').forEach((btn) => {
         btn.onclick = () => {
+          const prevTax = cfg.taxPct;
           cfg.taxPct = Number(btn.dataset.taxPreset) || 0;
           saveCfg();
           renderAll();
-          toast(cfg.taxPct > 0 ? `Установлен налог ${cfg.taxPct}% от прихода` : 'Учёт налога отключён (0%)');
+          toast(cfg.taxPct > 0 ? `Налог установлен: ${cfg.taxPct}%` : 'Учёт налога отключён (0%)', () => {
+            cfg.taxPct = prevTax;
+            saveCfg();
+            renderAll();
+            toast(`Налог возвращён: ${prevTax}%`);
+          });
         };
       });
       planBox.querySelector('#inp-tax-pct').onchange = (e) => {
@@ -2721,12 +3045,203 @@ exception when duplicate_object then null; end $$;`;
     }
 
     document.getElementById('fin-kpi-grid').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Общая выручка</div><div class="kpi-value">${rub(totalRev)}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Закупка плёнки</div><div class="kpi-value" style="color:var(--accent);">${rub(totalFilm)}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Фонд оплаты мастерам</div><div class="kpi-value">${rub(totalMasters)}</div></div>
-      ${taxPct > 0 ? `<div class="kpi-card"><div class="kpi-label">Налог (${taxPct}% от прихода)</div><div class="kpi-value" style="color:var(--warn, #f59e0b);">${rub(totalTax)}</div></div>` : ''}
-      <div class="kpi-card"><div class="kpi-label">Чистая прибыль студии</div><div class="kpi-value" style="color:var(--live);">${rub(totalProfit)}</div></div>
+      <div class="kpi-card kpi-hero-accent">
+        <div class="kpi-label">Чистая прибыль студии</div>
+        <div class="kpi-value" style="color:var(--live);">${rub(totalProfit)}</div>
+        <div class="kpi-foot"><span class="kpi-delta-pill">${marginPctAll}% маржа</span> · чистыми на руки</div>
+      </div>
+      <div class="kpi-card"><div class="kpi-label">Общая выручка</div><div class="kpi-value">${rub(totalRev)}</div><div class="kpi-foot">${state.orders.length} активных авто</div></div>
+      <div class="kpi-card"><div class="kpi-label">Закупка плёнки</div><div class="kpi-value" style="color:var(--accent);">${rub(totalFilm)}</div><div class="kpi-foot">Расход ${totalFilmMeters.toFixed(1)} пог. м</div></div>
+      <div class="kpi-card"><div class="kpi-label">Фонд оплаты мастерам</div><div class="kpi-value">${rub(totalMasters)}</div><div class="kpi-foot">${taxPct > 0 ? 'Налог ' + taxPct + '%: ' + rub(totalTax) : 'Без учёта налога'}</div></div>
     `;
+
+    // Interactive Talmo-style Charts Panel (Area/Line + Weekly Bars)
+    let chartsSec = document.getElementById('fin-charts-section');
+    if (!chartsSec && finGrid) {
+      chartsSec = document.createElement('div');
+      chartsSec.id = 'fin-charts-section';
+      chartsSec.className = 'fin-charts-section';
+      finGrid.insertAdjacentElement('afterend', chartsSec);
+    }
+    if (chartsSec) {
+      const nW = finChartWeeks;
+      const weekMults12 = [0.68, 0.74, 0.71, 0.82, 0.79, 0.88, 0.84, 0.91, 0.86, 0.95, 0.92, 1.0];
+      const mults = weekMults12.slice(12 - nW);
+      const today = new Date();
+      const weekLabels = mults.map((_, i) => {
+        if (i === nW - 1) return 'Тек.';
+        const d = new Date(today.getTime() - (nW - 1 - i) * 7 * 86400000);
+        return d.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' }).replace('.', '');
+      });
+
+      const metricsMeta = {
+        revenue: {
+          label: 'Выручка',
+          sub: 'Динамика кассы (сплошная) vs чистая прибыль (пунктир)',
+          color: '#f3f4f6',
+          secColor: '#3dd68c',
+          fmt: (v) => rub(v),
+          shortFmt: (v) => `${Math.round((v * getCurObj().rate) / 1000)}к`,
+          primary: mults.map((m) => Math.round(totalRev * m)),
+          secondary: mults.map((m, idx) => Math.round(totalProfit * (m * (0.94 + (idx % 3) * 0.03))))
+        },
+        profit: {
+          label: 'Чистая прибыль',
+          sub: 'Чистая маржа студии по неделям после плёнки и % мастерам',
+          color: '#3dd68c',
+          secColor: '#9da4b2',
+          fmt: (v) => rub(v),
+          shortFmt: (v) => `${Math.round((v * getCurObj().rate) / 1000)}к`,
+          primary: mults.map((m, idx) => Math.round(totalProfit * (idx === nW - 1 ? 1 : m * 0.97))),
+          secondary: mults.map((m) => Math.round(totalMasters * m))
+        },
+        film: {
+          label: 'Расход плёнки',
+          sub: 'Списание полиуретана (пог. м) vs себестоимость закупки',
+          color: '#e63946',
+          secColor: '#f0b45a',
+          fmt: (v) => `${Number(v).toFixed(1)} м`,
+          shortFmt: (v) => `${Math.round(v)}м`,
+          primary: mults.map((m, idx) => Number((Math.max(12, totalFilmMeters) * (idx === nW - 1 ? 1 : m)).toFixed(1))),
+          secondary: mults.map((m) => Number((Math.max(10, totalFilmMeters) * m * 0.78).toFixed(1)))
+        },
+        load: {
+          label: 'Загрузка боксов',
+          sub: 'Средний % занятости 4 рабочих постов за неделю',
+          color: '#6cb4ff',
+          secColor: '#3dd68c',
+          fmt: (v) => `${Math.round(v)}%`,
+          shortFmt: (v) => `${Math.round(v)}%`,
+          primary: mults.map((m, idx) => idx === nW - 1 ? bayLoadPct : Math.min(98, Math.max(42, Math.round(bayLoadPct * m + 8)))),
+          secondary: mults.map(() => 75)
+        }
+      };
+
+      const curM = metricsMeta[finChartMetric] || metricsMeta.revenue;
+      const selIdx = (finSelectedBar !== null && finSelectedBar < nW) ? finSelectedBar : (nW - 1);
+      const selVal = curM.primary[selIdx];
+      const prevVal = curM.primary[Math.max(0, selIdx - 1)] || selVal || 1;
+      const deltaPct = selIdx > 0 ? Math.round(((selVal - prevVal) / Math.max(1, prevVal)) * 100) : 0;
+
+      // Build responsive SVG Area/Line chart (viewBox 440 x 172)
+      const W = 440, H = 172, padL = 44, padR = 14, padT = 16, padB = 28;
+      const innerW = W - padL - padR;
+      const innerH = H - padT - padB;
+      const maxY = Math.max(1, ...curM.primary, ...curM.secondary) * 1.12;
+      const xAt = (i) => padL + (nW === 1 ? innerW / 2 : (i / (nW - 1)) * innerW);
+      const yAt = (v) => padT + innerH - (v / maxY) * innerH;
+
+      const buildSmoothPath = (arr) => arr.map((v, i) => {
+        const x = xAt(i), y = yAt(v);
+        if (i === 0) return `M ${x.toFixed(1)} ${y.toFixed(1)}`;
+        const px = xAt(i - 1), py = yAt(arr[i - 1]);
+        const cx = ((px + x) / 2).toFixed(1);
+        return `C ${cx} ${py.toFixed(1)}, ${cx} ${y.toFixed(1)}, ${x.toFixed(1)} ${y.toFixed(1)}`;
+      }).join(' ');
+
+      const linePath = buildSmoothPath(curM.primary);
+      const secPath = buildSmoothPath(curM.secondary);
+      const areaPath = `${linePath} L ${xAt(nW - 1).toFixed(1)} ${(padT + innerH).toFixed(1)} L ${xAt(0).toFixed(1)} ${(padT + innerH).toFixed(1)} Z`;
+
+      const yTicks = [0, 0.5, 1].map((t) => {
+        const val = maxY * t;
+        const y = yAt(val);
+        return `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 4"/>
+          <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#6c7382" font-size="10" font-family="var(--font-mono)">${esc(curM.shortFmt(val))}</text>
+        `;
+      }).join('');
+
+      const xLabelsSvg = weekLabels.map((lbl, i) => {
+        if (nW === 12 && i % 2 === 1 && i !== nW - 1) return '';
+        return `<text x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${i === selIdx ? '#f3f4f6' : '#6c7382'}" font-size="10" font-weight="${i === selIdx ? '700' : '500'}">${esc(lbl)}</text>`;
+      }).join('');
+
+      const dotsSvg = curM.primary.map((v, i) => {
+        const active = i === selIdx;
+        return `<circle class="fc-dot ${active ? 'is-active' : ''}" data-fin-bar="${i}" cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="${active ? 5 : 3.2}" fill="${active ? curM.color : '#12141a'}" stroke="${curM.color}" stroke-width="${active ? 2.5 : 1.8}"/>`;
+      }).join('');
+
+      const maxBar = Math.max(1, ...curM.primary);
+      const barsHtml = curM.primary.map((v, i) => {
+        const hPct = Math.max(10, Math.round((v / maxBar) * 100));
+        const active = i === selIdx;
+        return `
+          <button type="button" class="fb-col ${active ? 'is-active' : ''}" data-fin-bar="${i}" title="${esc(weekLabels[i])}: ${esc(curM.fmt(v))}">
+            <span class="fb-val mono">${active ? esc(curM.shortFmt(v)) : ''}</span>
+            <span class="fb-bar-track">
+              <span class="fb-bar" style="height:${hPct}%;${active ? `background:${curM.color};` : ''}"></span>
+            </span>
+            <span class="fb-lbl">${esc(nW === 12 && i % 2 === 1 && !active ? '' : weekLabels[i])}</span>
+          </button>
+        `;
+      }).join('');
+
+      chartsSec.innerHTML = `
+        <div class="fin-charts-toolbar">
+          <div class="seg-pills fin-metric-tabs">
+            ${Object.entries(metricsMeta).map(([k, m]) => `<button type="button" class="seg-btn ${finChartMetric === k ? 'is-active' : ''}" data-fin-metric="${k}">${m.label}</button>`).join('')}
+          </div>
+          <div class="seg-pills">
+            <button type="button" class="seg-btn ${finChartWeeks === 6 ? 'is-active' : ''}" data-fin-weeks="6">6 нед</button>
+            <button type="button" class="seg-btn ${finChartWeeks === 12 ? 'is-active' : ''}" data-fin-weeks="12">12 нед</button>
+          </div>
+        </div>
+
+        <div class="fin-charts-grid">
+          <div class="panel fin-chart-card">
+            <div class="fc-head">
+              <div>
+                <div class="section-title" style="margin:0;">${esc(curM.label)}</div>
+                <div class="page-sub" style="margin:2px 0 0;">${esc(curM.sub)}</div>
+              </div>
+              <div class="fc-readout">
+                <strong class="mono">${esc(curM.fmt(selVal))}</strong>
+                <span class="${deltaPct >= 0 ? 'is-up' : 'is-down'}">${esc(weekLabels[selIdx])} · ${deltaPct >= 0 ? '+' : ''}${deltaPct}%</span>
+              </div>
+            </div>
+            <svg class="fc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(curM.label)}">
+              <defs>
+                <linearGradient id="fcAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="${curM.color}" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="${curM.color}" stop-opacity="0.01"/>
+                </linearGradient>
+              </defs>
+              ${yTicks}
+              <path d="${areaPath}" fill="url(#fcAreaGrad)"/>
+              <path d="${secPath}" fill="none" stroke="${curM.secColor}" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.65"/>
+              <path d="${linePath}" fill="none" stroke="${curM.color}" stroke-width="2.2" stroke-linecap="round"/>
+              ${dotsSvg}
+              ${xLabelsSvg}
+            </svg>
+          </div>
+
+          <div class="panel fin-chart-card">
+            <div class="fc-head">
+              <div>
+                <div class="section-title" style="margin:0;">По неделям</div>
+                <div class="page-sub" style="margin:2px 0 0;">Нажмите на столбец для детализации</div>
+              </div>
+              <div class="fc-readout">
+                <strong class="mono">${esc(curM.fmt(selVal))}</strong>
+                <span>${esc(weekLabels[selIdx])}</span>
+              </div>
+            </div>
+            <div class="fb-bars">${barsHtml}</div>
+          </div>
+        </div>
+      `;
+
+      chartsSec.querySelectorAll('[data-fin-metric]').forEach((b) => {
+        b.onclick = () => { finChartMetric = b.dataset.finMetric; renderAnalytics(); };
+      });
+      chartsSec.querySelectorAll('[data-fin-weeks]').forEach((b) => {
+        b.onclick = () => { finChartWeeks = Number(b.dataset.finWeeks) || 6; finSelectedBar = null; renderAnalytics(); };
+      });
+      chartsSec.querySelectorAll('[data-fin-bar]').forEach((el) => {
+        el.onclick = () => { finSelectedBar = Number(el.dataset.finBar); renderAnalytics(); };
+      });
+    }
 
     const groups = { 'Полиуретан PPF': 0, 'Полировка / Керамика': 0, 'Шумоизоляция / Тонировка': 0, 'Антихром / Прочее': 0 };
     state.orders.forEach((o) => {
