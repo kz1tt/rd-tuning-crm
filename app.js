@@ -1411,8 +1411,16 @@ exception when duplicate_object then null; end $$;`;
 
     document.getElementById('nav-count-orders').textContent = visible.length;
     document.getElementById('nav-count-vip').textContent = vipDue;
+    const mobOrd = document.getElementById('mob-count-orders');
+    const mobVip = document.getElementById('mob-count-vip');
+    if (mobOrd) mobOrd.textContent = visible.length;
+    if (mobVip) { mobVip.textContent = vipDue; mobVip.style.display = vipDue > 0 ? '' : 'none'; }
     document.getElementById('side-kpi-label').textContent = isMasterMode() ? `Начислено (${activeMasterName.split(' ')[0]})` : 'Чистая маржа по активным';
     document.getElementById('side-margin').textContent = isMasterMode() ? rub(totalMasterPay) : rub(totalProfit);
+
+    const bayPct = Math.round((busyBays / Math.max(1, BAYS.length)) * 100);
+    const bayCirc = 100.53;
+    const bayOffset = (bayCirc * (1 - bayPct / 100)).toFixed(2);
 
     if (isMasterMode()) {
       const doneSteps = visible.reduce((sum, o) => sum + ensureChecklist(o).filter((x) => x.done).length, 0);
@@ -1453,10 +1461,16 @@ exception when duplicate_object then null; end $$;`;
         <div class="kpi-value" style="color:var(--live)">${rub(totalProfit)}</div>
         <div class="kpi-foot good">После плёнки и % мастерам (${avgMargin}%)</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Загрузка боксов сейчас</div>
-        <div class="kpi-value">${busyBays} / ${BAYS.length}</div>
-        <div class="kpi-foot warn">${BAYS.length - busyBays > 0 ? 'Есть свободное окно под запись' : 'Все боксы загружены'}</div>
+      <div class="kpi-card kpi-card-ring">
+        <div>
+          <div class="kpi-label">Загрузка боксов сейчас</div>
+          <div class="kpi-value">${busyBays} / ${BAYS.length}</div>
+          <div class="kpi-foot warn">${BAYS.length - busyBays > 0 ? 'Есть свободное окно под запись' : 'Все боксы загружены'}</div>
+        </div>
+        <div class="mini-ring" aria-hidden="true">
+          <svg viewBox="0 0 40 40"><circle class="mr-bg" cx="20" cy="20" r="16"/><circle class="mr-fg" cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="${bayOffset}"/></svg>
+          <span>${bayPct}%</span>
+        </div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Спящие VIP на возврат</div>
@@ -1474,11 +1488,17 @@ exception when duplicate_object then null; end $$;`;
     if (masters.includes(cur)) sel.value = cur;
   }
 
+  let mobileStageFilter = 'all';
+
   function renderKanban() {
     const q = (document.getElementById('order-search').value || '').trim().toLowerCase();
     const master = isMasterMode() ? activeMasterName : (document.getElementById('master-filter').value || 'all');
     const board = document.getElementById('kanban-board');
+    const pillsWrap = document.getElementById('stage-pills');
     board.innerHTML = '';
+
+    const stageCounts = [];
+    let totalShown = 0;
 
     STAGES.forEach((st) => {
       const colOrders = state.orders.filter((o) => {
@@ -1490,10 +1510,12 @@ exception when duplicate_object then null; end $$;`;
         }
         return true;
       });
+      totalShown += colOrders.length;
+      stageCounts.push({ id: st.id, label: st.label, color: st.color, count: colOrders.length });
       const colSum = colOrders.reduce((s, o) => s + (isMasterMode() ? calcOrderEcon(o).masterPay : (Number(o.price) || 0)), 0);
 
       const col = document.createElement('div');
-      col.className = 'col';
+      col.className = 'col' + (mobileStageFilter !== 'all' && mobileStageFilter !== st.id ? ' mob-col-hidden' : '');
       col.dataset.stage = st.id;
       col.innerHTML = `
         <div class="col-head">
@@ -1574,6 +1596,27 @@ exception when duplicate_object then null; end $$;`;
 
       board.appendChild(col);
     });
+
+    board.dataset.mobileStage = mobileStageFilter;
+    if (pillsWrap) {
+      const shortLabels = {
+        new: 'Новые',
+        intake: 'Приёмка',
+        work: 'В боксе',
+        qc: 'Контроль',
+        ready: 'Готово'
+      };
+      pillsWrap.innerHTML = [
+        `<button type="button" class="stage-pill ${mobileStageFilter === 'all' ? 'active' : ''}" data-stage-pick="all">Все <span class="sp-cnt">${totalShown}</span></button>`,
+        ...stageCounts.map((s) => `<button type="button" class="stage-pill ${mobileStageFilter === s.id ? 'active' : ''}" data-stage-pick="${esc(s.id)}"><span class="sp-dot" style="background:${s.color}"></span>${esc(shortLabels[s.id] || s.label)} <span class="sp-cnt">${s.count}</span></button>`)
+      ].join('');
+      pillsWrap.querySelectorAll('[data-stage-pick]').forEach((btn) => {
+        btn.onclick = () => {
+          mobileStageFilter = btn.dataset.stagePick || 'all';
+          renderKanban();
+        };
+      });
+    }
 
     renderBaySchedule();
   }
@@ -1751,10 +1794,18 @@ exception when duplicate_object then null; end $$;`;
       </div>
 
       <div class="drawer-hero">
+        <div class="sheet-grab" aria-hidden="true"></div>
         <img src="${esc(resolveCarImage(o.carModel, o.carImage))}" alt="${esc(o.carModel)}" />
       </div>
 
-      <div class="drawer-section">
+      <div class="drawer-jumps" aria-label="Разделы карточки">
+        <button type="button" class="dj-pill active" data-dj="status">Статус</button>
+        <button type="button" class="dj-pill" data-dj="map">Карта кузова</button>
+        <button type="button" class="dj-pill" data-dj="econ">${masterMode ? 'Плёнка' : 'Экономика'}</button>
+        <button type="button" class="dj-pill" data-dj="photos">Фото</button>
+      </div>
+
+      <div class="drawer-section" data-dr-sec="status">
         <div class="section-title">Статус, бокс и клиент</div>
         <div class="field-row">
           <div class="field">
@@ -2497,7 +2548,7 @@ exception when duplicate_object then null; end $$;`;
           ${esc(c.touchReason)}
         </div>
         <div class="ai-box" id="vip-msg-${esc(c.id)}" style="${c.lastMsg ? '' : 'display:none;'}">${esc(c.lastMsg || '')}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+        <div class="client-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
           <button type="button" class="btn btn-primary btn-sm" data-gen="${esc(c.id)}">Сообщение возврата (AI)</button>
           <button type="button" class="btn btn-live btn-sm" data-tg="${esc(c.id)}">Черновик в TG</button>
           <button type="button" class="btn btn-ghost btn-sm" data-wa="${esc(c.id)}">WhatsApp</button>
@@ -2573,6 +2624,10 @@ exception when duplicate_object then null; end $$;`;
     document.getElementById('calc-total-price').textContent = rub(total);
     document.getElementById('calc-total-margin').textContent = isMasterMode() ? 'Скрыто' : rub(margin);
     document.getElementById('calc-film-info').textContent = `Расход плёнки: ${totalMeters.toFixed(1)} пог. м · Срок работ: ${daysLabel} дн.`;
+    const stP = document.getElementById('calc-sticky-price');
+    const stM = document.getElementById('calc-sticky-margin');
+    if (stP) stP.textContent = rub(total);
+    if (stM) stM.textContent = isMasterMode() ? `${daysLabel} дн.` : `маржа +${rub(margin)}`;
 
     const carName = document.getElementById('calc-car-name').value.trim() || 'ваш автомобиль';
     const clientName = document.getElementById('calc-client-name').value.trim() || 'Добрый день';
@@ -2612,25 +2667,35 @@ exception when duplicate_object then null; end $$;`;
       finGrid.insertAdjacentElement('beforebegin', planBox);
     }
     if (planBox) {
+      const pCirc = 175.93;
+      const pOffset = (pCirc * (1 - planPct / 100)).toFixed(2);
       planBox.innerHTML = `
-        <div class="section-title" style="margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-          <span>Финансовый план месяца</span>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span class="page-sub" style="margin:0;">Цель (${esc(curSym)}):</span>
-            <input id="inp-plan-target" class="input mono" type="number" step="100000" value="${Math.round(planTarget * getCurObj().rate)}" style="width:130px;padding:5px 8px;" />
-            <span class="pill pill-ok">${planPct}%</span>
+        <div class="fin-plan-top">
+          <div class="fin-plan-ring-wrap">
+            <div class="fin-ring" aria-hidden="true">
+              <svg viewBox="0 0 64 64"><circle class="fr-bg" cx="32" cy="32" r="28"/><circle class="fr-fg" cx="32" cy="32" r="28" stroke-dasharray="175.93" stroke-dashoffset="${pOffset}"/></svg>
+              <span>${planPct}%</span>
+            </div>
+            <div>
+              <div class="section-title" style="margin-bottom:4px;">Финансовый план месяца</div>
+              <div class="fin-plan-sub">
+                <span>Выполнено: <strong class="mono">${rub(totalRev)}</strong></span>
+                <span class="fin-sep">·</span>
+                <span>Осталось: <strong class="mono">${rub(Math.max(0, planTarget - totalRev))}</strong></span>
+              </div>
+            </div>
+          </div>
+          <div class="fin-plan-goal">
+            <label for="inp-plan-target">Цель (${esc(curSym)})</label>
+            <input id="inp-plan-target" class="input mono" type="number" step="100000" value="${Math.round(planTarget * getCurObj().rate)}" />
           </div>
         </div>
-        <div class="bar-track" style="height:10px;margin-bottom:8px;"><div class="bar-fill" style="width:${planPct}%;background:var(--live);"></div></div>
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2);margin-bottom:12px;">
-          <span style="white-space:nowrap;">Выполнено: <strong class="mono">${rub(totalRev)}</strong></span>
-          <span style="white-space:nowrap;">До плана осталось: <strong class="mono">${rub(Math.max(0, planTarget - totalRev))}</strong></span>
-        </div>
-        <div style="padding-top:10px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-          <div style="font-size:12.5px;font-weight:700;">Налог с выручки (%):</div>
-          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+        <div class="bar-track" style="height:6px;margin:14px 0;"><div class="bar-fill" style="width:${planPct}%;background:var(--live);"></div></div>
+        <div class="fin-tax-row">
+          <div class="fin-tax-lbl">Налог с выручки (%)</div>
+          <div class="fin-tax-controls">
             ${[0, 6, 15, 20].map((v) => `<button type="button" class="btn btn-sm ${taxPct === v ? 'btn-primary' : 'btn-ghost'}" data-tax-preset="${v}">${v}%</button>`).join('')}
-            <input id="inp-tax-pct" class="input mono" type="number" min="0" max="50" step="1" value="${taxPct}" style="width:66px;padding:5px 8px;" />
+            <input id="inp-tax-pct" class="input mono" type="number" min="0" max="50" step="1" value="${taxPct}" aria-label="Свой процент налога" />
           </div>
         </div>
       `;
@@ -2968,11 +3033,18 @@ exception when duplicate_object then null; end $$;`;
 
   function switchView(viewId) {
     activeView = viewId;
+    document.body.dataset.activeView = viewId;
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
     const target = document.getElementById('view-' + viewId);
     if (target) target.classList.add('active');
     document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === viewId));
+    const tabViews = new Set(['pipeline', 'clients', 'calc', 'analytics']);
+    document.querySelectorAll('.mob-tab[data-mob-view]').forEach((t) => t.classList.toggle('active', t.dataset.mobView === viewId));
+    const moreTab = document.getElementById('mob-tab-more');
+    if (moreTab) moreTab.classList.toggle('active', !tabViews.has(viewId));
     document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebar-scrim')?.classList.remove('open');
+    window.scrollTo({ top: 0, behavior: 'instant' });
     if (viewId === 'rolls') renderRolls();
     if (viewId === 'analytics') renderAnalytics();
     if (viewId === 'calc') renderCalculator();
@@ -3088,14 +3160,64 @@ exception when duplicate_object then null; end $$;`;
 
   function init() {
     ensureDynamicContainers();
+    document.body.dataset.activeView = activeView;
     renderAll();
     hydrateFromCloudConfig();
+
+    const toggleMobileSidebar = (force) => {
+      const sb = document.getElementById('sidebar');
+      const sc = document.getElementById('sidebar-scrim');
+      const willOpen = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+      sb.classList.toggle('open', willOpen);
+      sc?.classList.toggle('open', willOpen);
+    };
 
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.onclick = () => switchView(btn.dataset.view);
     });
+    document.querySelectorAll('.mob-tab[data-mob-view]').forEach((btn) => {
+      btn.onclick = () => switchView(btn.dataset.mobView);
+    });
+    const moreBtn = document.getElementById('mob-tab-more');
+    if (moreBtn) moreBtn.onclick = () => toggleMobileSidebar();
+    const scrim = document.getElementById('sidebar-scrim');
+    if (scrim) scrim.onclick = () => toggleMobileSidebar(false);
+
     document.getElementById('cloud-pill').onclick = () => { if (!isMasterMode()) switchView('integrations'); };
-    document.getElementById('btn-mobile-menu').onclick = () => document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('btn-mobile-menu').onclick = () => toggleMobileSidebar();
+
+    const jumpKpBtn = document.getElementById('btn-calc-jump-kp');
+    if (jumpKpBtn) {
+      jumpKpBtn.onclick = () => {
+        document.getElementById('calc-summary-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+    }
+
+    // Drawer quick section jump pills (smooth scroll inside mobile/desktop drawer)
+    document.getElementById('order-drawer')?.addEventListener('click', (e) => {
+      const pill = e.target.closest('.dj-pill');
+      if (!pill) return;
+      const drawer = document.getElementById('order-drawer');
+      drawer.querySelectorAll('.dj-pill').forEach((p) => p.classList.toggle('active', p === pill));
+      const key = pill.dataset.dj;
+      let target = null;
+      if (key === 'status') target = drawer.querySelector('[data-dr-sec="status"]');
+      else if (key === 'map') target = drawer.querySelector('.drawer-section:has(.car-svg)');
+      else if (key === 'econ') target = drawer.querySelector('.drawer-section:has(#ec-price), .drawer-section:has(#ec-meters)');
+      else if (key === 'photos') target = drawer.querySelector('.drawer-section:has(.photo-grid), .drawer-section:has(#photo-upload)');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    // motionin.design subtle cursor-reactive titanium spotlight (desktop pointer devices)
+    if (window.matchMedia('(hover: hover)').matches) {
+      document.addEventListener('pointermove', (e) => {
+        const card = e.target.closest?.('.order-card, .bay-capsule, .panel, .kpi-card');
+        if (!card) return;
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      }, { passive: true });
+    }
 
     // Role switcher
     document.getElementById('role-owner').onclick = () => { if (roleLocked) return; currentRole = 'owner'; renderAll(); toast('Режим: Владелец студии'); };
