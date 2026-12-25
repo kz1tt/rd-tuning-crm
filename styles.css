@@ -20,8 +20,8 @@
   --danger: #ff8c78;
   --danger-soft: rgb(252 115 93 / 12%);
   --info: #8bc6ff;
-  --font-sans: "Manrope", "Segoe UI Variable", "Segoe UI", -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   --rail: clamp(226px, 16.4vw, 260px);
   --gutter: clamp(18px, 1.8vw, 38px);
   --header: 116px;
@@ -1397,6 +1397,11 @@ body:has(.drawer-backdrop.open, .modal-backdrop.open) { overflow: hidden; }
 body {
   background: var(--bg);
   color: var(--ink);
+  font-family: var(--font-sans);
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
