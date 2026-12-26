@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyChanges,changeStore} from '../crm-service.mjs';
+
+const user={role:'owner'};
+const empty=()=>({orders:[],clients:[],rolls:[],settings:[]});
+const make=(id,fields={})=>({kind:'orders',id,op:'add',values:{carModel:'Машина '+id,clientName:'Клиент',stage:'new',price:90000,...fields}});
+const edit=(o,changes)=>({kind:'orders',id:o.id,op:'patch',values:changes,was:Object.fromEntries(Object.keys(changes).map(k=>[k,o[k]??null]))});
+const commit=(s,c,u=user,at)=>applyChanges(s,[c],u,at);
+const base=()=>commit(empty(),make('one'));
+
+test('A stale manager can create a second order without replacing an advance',()=>{
+  const state=base();
+  const next=commit(state,edit(state.orders[0],{prepayment:30000}));
+  const second=commit(state,make('two'));
+  const commands=Studio.changes(state,second);
+  assert.equal(commands.length,1);
+  const merged=applyChanges(next,commands,{role:'manager'});
+  assert.equal(merged.orders.length,2);
+  assert.equal(merged.orders[1].prepayment,30000);
+});
+test('Different fields merge and concurrent edits to the same field conflict',()=>{
+  const s=base(),order=s.orders[0];
+  const next=commit(s,edit(order,{notes:'Правка 1'}));
+  const merged=commit(next,edit(order,{carPlate:'А001'}));
+  assert.equal(merged.orders[0].notes,'Правка 1');
+  assert.throws(()=>commit(merged,edit(order,{notes:'Правка 2'})),{status:409});
+  assert.equal(merged.orders[0].carPlate,'А001');
+});
+test('Only payment movements contribute to daily receipts, including adjustments',()=>{
+  const first=base();
+  const a=commit(first,edit(first.orders[0],{prepayment:30000}),user,'2026-03-10T09:00:00Z');
+  const b=commit(a,edit(a.orders[0],{prepayment:90000}),user,'2026-03-11T09:00:00Z');
+  const c=commit(b,edit(b.orders[0],{prepayment:89000}),user,'2026-03-11T10:00:00Z');
+  for(const [state,payment] of [[first,0],[a,30000],[b,90000],[c,89000]]){
+    assert.equal(Studio.due(state.orders[0]),90000-payment);
+    assert.equal(Studio.payments(state.orders[0],'2026-03-01','2026-03-31'),payment);
+  }
+  assert.equal(Studio.payments(c.orders[0],'2026-03-11','2026-03-11'),59000);
+  assert.throws(()=>commit(b,edit(b.orders[0],{prepayment:100000})),{status:422});
+  assert.throws(()=>commit(b,{kind:'orders',id:'one',op:'remove',version:b.orders[0].version}),{status:422});
+});
+test('A retry never inserts a duplicate, a failed write does not update memory',()=>{
+  const store={crmState:empty()};
+  const request={requestId:'same',changes:[make('x')]};
+  let saved=0;
+  assert.throws(()=>changeStore(store,request,user,()=>{throw Error('Disk unavailable')}));
+  assert.equal(store.crmState.orders.length,0);
+  for(let i=0;i<2;i++)changeStore(store,request,user,()=>saved++);
+  assert.equal(store.crmState.orders.length,1);
+  assert.equal(saved,1);
+});
+test('Future slots, overlap, adjacent appointments and release of a bay',()=>{
+  const day=Studio.day(new Date(),4);
+  const plan=(id,start,end,bayId=4)=>make(id,{stage:'inspect',bayId,slot:{day,start,end}});
+  const a=commit(empty(),plan('a',540,660));
+  assert.equal(Studio.active(a.orders[0]),false);
+  assert.throws(()=>commit(a,plan('b',600,690)),{status:409});
+  assert.throws(()=>commit(a,plan('b',720,720)),{status:409});
+  assert.equal(commit(a,plan('b',660,780)).orders.length,2);
+  assert.equal(commit(a,plan('b',540,660,3)).orders.length,2);
+  const released=commit(a,edit(a.orders[0],{stage:'ready'}));
+  assert.equal(commit(released,plan('b',540,660)).orders.length,2);
+});
+test('Estimate, reserve, consumption, waste and stock deficit',()=>{
+  const roll={id:'film',name:'PPF',totalM:10,baseUsedM:0,costPerM:900};
+  const s=commit({...empty(),rolls:[roll]},make('a',{rollId:'film',filmMeters:6}));
+  const b=commit(s,edit(s.orders[0],{stage:'inspect'}));
+  const c=commit(b,edit(b.orders[0],{stage:'work',filmWasteMeters:0.5}));
+  for(const [state,used,reserved,left] of [[s,0,0,10],[b,0,6,4],[c,6.5,0,3.5]]){
+    const stock=Studio.inventory(roll,state.orders);
+    assert.deepEqual([stock.used,stock.reserved,stock.left],[used,reserved,left]);
+  }
+  assert.throws(()=>commit(c,make('b',{stage:'work',filmMeters:4,rollId:'film'})),/не хватает/);
+  assert.throws(()=>commit(c,make('b',{stage:'work',filmMeters:2})),/рулон/);
+  assert.equal(commit(c,make('polish',{stage:'work'})).orders[0].filmMeters,0);
+});
+test('A role-specific view does not erase purchase prices and salary',()=>{
+  const start=commit(empty(),make('o',{consumablesCost:8000,masterPct:28}));
+  const current=start.orders[0];
+  const edited=commit(start,edit(current,{notes:'По звонку',consumablesCost:0,masterPct:0}),{role:'manager'});
+  assert.deepEqual([edited.orders[0].consumablesCost,edited.orders[0].masterPct],[8000,28]);
+});

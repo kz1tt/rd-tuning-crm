@@ -1,7 +1,6 @@
 ﻿(() => {
   'use strict';
 
-  const STORAGE_KEY = 'rd_tuning_crm_state_v3';
   const CFG_KEY = 'rd_tuning_crm_cfg_v2';
   const CURRENCIES = {
     RUB: { sym: '₽', rate: 1 },
@@ -9,7 +8,6 @@
     USD: { sym: '$', rate: 0.011 },
     KZT: { sym: '₸', rate: 5.2 },
   };
-  const sessionDeletedIds = new Set();
 
   const BAYS = [
     { id: 1, name: 'Бокс 1', spec: 'Полиуретан PPF' },
@@ -48,13 +46,6 @@
     polish: 'Полировка',
   };
 
-  const DEFAULT_ROLLS = [
-    { id: 'roll-suntek', name: 'SunTek PPF Gloss (1.52м)', brand: 'SunTek', costPerM: 4800, totalM: 45, baseUsedM: 4.5 },
-    { id: 'roll-llumar', name: 'LLumar Valor Matte (1.52м)', brand: 'LLumar', costPerM: 5400, totalM: 35, baseUsedM: 2.0 },
-    { id: 'roll-quantum', name: 'Quantum Pro Gloss (1.52м)', brand: 'Quantum', costPerM: 3900, totalM: 30, baseUsedM: 5.0 },
-    { id: 'roll-clearplex', name: 'ClearPlex Лобовое (1.22м)', brand: 'ClearPlex', costPerM: 3200, totalM: 15, baseUsedM: 1.5 },
-  ];
-
   const DEFAULT_CHECKLIST = [
     { text: 'Двухфазная мойка и очистка от битума/металлических вкраплений', done: true },
     { text: 'Осмотр ЛКП под толщиномером и заполнение карты кузова', done: true },
@@ -64,286 +55,10 @@
   ];
 
   const UPSELL_CATALOG = [
-    { key: 'лобов', title: 'Бронирование лобового стекла', price: 24000, desc: 'Защита от сколов на трассе в 1 визит — пока авто уже в боксе' },
+    { key: 'лобов', title: 'Бронирование лобового стекла', price: 24000, desc: 'Защита от сколов на трассе в 1 визит: пока авто уже в боксе' },
     { key: 'антидожд', title: 'Антидождь на все стёкла', price: 9500, desc: 'Наносится за 40 минут, маржа студии выше 80%' },
-    { key: 'шумоиз', title: 'Шумоизоляция колёсных арок', price: 28000, desc: 'Популярная допуслуга RD Tuning — комфортная тишина на трассе' },
+    { key: 'шумоиз', title: 'Шумоизоляция колёсных арок', price: 28000, desc: 'Популярная допуслуга RD Tuning: комфортная тишина на трассе' },
     { key: 'кож', title: 'Керамическая защита кожи и экранов', price: 18000, desc: 'Защита салона от окрашивания и царапин глянца' },
-  ];
-
-  const SQL_SCHEMA = `-- Безопасная SQL-схема RD Tuning CRM (Supabase -> SQL Editor -> Run)
-create table if not exists public.detailing_orders (
-  id text primary key,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now(),
-  studio_brand text default 'RD Tuning',
-  car_model text not null,
-  car_plate text default '',
-  car_vin text default '',
-  car_color text default '',
-  car_image text default '',
-  client_name text not null,
-  client_phone text default '',
-  services jsonb default '[]'::jsonb,
-  stage text not null default 'new',
-  bay_id integer,
-  master_name text default '',
-  price numeric default 0,
-  roll_id text default '',
-  film_meters numeric default 0,
-  film_waste_meters numeric default 0,
-  film_cost_per_m numeric default 4800,
-  consumables_cost numeric default 0,
-  master_pct numeric default 30,
-  due_date text default '',
-  source text default 'CRM',
-  bitrix_id text default '',
-  notes text default '',
-  defects jsonb default '{}'::jsonb,
-  checklist jsonb default '[]'::jsonb,
-  photos jsonb default '[]'::jsonb
-);
-
-create table if not exists public.film_rolls (
-  id text primary key,
-  updated_at timestamptz default now(),
-  name text not null,
-  brand text default '',
-  cost_per_m numeric default 4500,
-  total_m numeric default 30,
-  base_used_m numeric default 0
-);
-
-grant usage on schema public to anon, authenticated;
-grant all on table public.detailing_orders to anon, authenticated;
-grant all on table public.film_rolls to anon, authenticated;
-
-alter table public.detailing_orders enable row level security;
-alter table public.film_rolls enable row level security;
-
-do $$ begin
-  create policy "allow_all_orders" on public.detailing_orders for all using (true) with check (true);
-exception when duplicate_object then null; end $$;
-
-do $$ begin
-  create policy "allow_all_rolls" on public.film_rolls for all using (true) with check (true);
-exception when duplicate_object then null; end $$;`;
-
-  const DEFAULT_ORDERS = [
-    {
-      id: 'RD-2418',
-      carModel: 'BMW M4 Competition',
-      carPlate: 'М 004 КР 777',
-      carVin: 'WBS43AZ090CK84122',
-      carColor: 'Isle of Man Green',
-      carImage: 'assets/bmw-m4.jpg',
-      clientName: 'Михаил Орлов',
-      clientPhone: '+7 988 418-22-10',
-      services: ['Полировка кузова', 'Керамика 2 слоя', 'Тонировка полусферы'],
-      stage: 'work',
-      bayId: 2,
-      masterName: 'Артём Громов',
-      price: 96000,
-      rollId: '',
-      filmMeters: 0,
-      filmWasteMeters: 0,
-      filmCostPerM: 4800,
-      consumablesCost: 11500,
-      masterPct: 30,
-      dueDate: 'Завтра, 18:00',
-      source: 'CRM',
-      bitrixId: '',
-      notes: 'Убрать зимнюю паутинку на капоте и стойках.',
-      defects: { hood: 'polish', left_doors: 'scratch', front_bumper: 'chip' },
-    },
-    {
-      id: 'RD-2419',
-      carModel: 'Porsche Cayenne Coupe',
-      carPlate: 'О 711 ХК 777',
-      carVin: 'WP1ZZZ9YZPDA40219',
-      carColor: 'Chalk Grey',
-      carImage: 'assets/porsche-cayenne.jpg',
-      clientName: 'Елена Волкова',
-      clientPhone: '+7 918 771-40-90',
-      services: ['Полная оклейка PPF (SunTek)', 'Бронирование лобового'],
-      stage: 'work',
-      bayId: 1,
-      masterName: 'Денис Кравцов',
-      price: 295000,
-      rollId: 'roll-suntek',
-      filmMeters: 18.0,
-      filmWasteMeters: 0.8,
-      filmCostPerM: 4800,
-      consumablesCost: 8400,
-      masterPct: 28,
-      dueDate: 'Через 2 дня, 19:00',
-      source: 'CRM',
-      bitrixId: '',
-      notes: 'Подвороты по всем элементам, без стыков на переднем бампере.',
-      defects: { front_bumper: 'ppf', hood: 'ppf', left_fender: 'ppf', right_fender: 'ppf', windshield: 'ppf' },
-    },
-    {
-      id: 'RD-2420',
-      carModel: 'Mercedes-AMG G63',
-      carPlate: 'А 063 АА 977',
-      carVin: 'W1N4632761X421908',
-      carColor: 'Obsidian Matte Black',
-      carImage: 'assets/merc-g63.jpg',
-      clientName: 'Игорь Савельев',
-      clientPhone: '+7 918 512-09-63',
-      services: ['Матовый полиуретан LLumar', 'Антихром', 'Шумоизоляция дверей'],
-      stage: 'qc',
-      bayId: 3,
-      masterName: 'Денис Кравцов',
-      price: 360000,
-      rollId: 'roll-llumar',
-      filmMeters: 21.0,
-      filmWasteMeters: 1.0,
-      filmCostPerM: 5400,
-      consumablesCost: 12000,
-      masterPct: 28,
-      dueDate: 'Сегодня, 20:00',
-      source: 'Повторный VIP',
-      bitrixId: '',
-      notes: 'Финальный контроль под лампой Scangrip.',
-      defects: { hood: 'ppf', roof: 'ppf', left_doors: 'ppf', right_doors: 'ppf' },
-    },
-    {
-      id: 'RD-2421',
-      carModel: 'Audi RS6 Avant',
-      carPlate: 'К 888 РС 799',
-      carVin: 'WAUZZZF28PN019844',
-      carColor: 'Nardo Grey',
-      carImage: 'assets/audi-rs6.jpg',
-      clientName: 'Сергей Тихонов',
-      clientPhone: '+7 928 309-88-11',
-      services: ['Зоны риска PPF (Quantum)', 'Керамика 9H', 'Тонировка'],
-      stage: 'ready',
-      bayId: null,
-      masterName: 'Максим Лебедев',
-      price: 148000,
-      rollId: 'roll-quantum',
-      filmMeters: 7.0,
-      filmWasteMeters: 0.4,
-      filmCostPerM: 3900,
-      consumablesCost: 9200,
-      masterPct: 30,
-      dueDate: 'Готово к выдаче',
-      source: 'CRM',
-      bitrixId: '',
-      notes: 'Выдача сегодня в 19:30.',
-      defects: { front_bumper: 'ppf', hood: 'ppf', left_fender: 'ppf', right_fender: 'ppf' },
-    },
-    {
-      id: 'RD-2422',
-      carModel: 'Li Auto L9 Max',
-      carPlate: 'Т 490 ВН 777',
-      carVin: 'HLX33B12XPA712041',
-      carColor: 'Серебристый металлик',
-      carImage: 'assets/merc-g63.jpg',
-      clientName: 'Антон Белов',
-      clientPhone: '+7 989 450-17-20',
-      services: ['Зоны риска PPF (Quantum)', 'Шумоизоляция арок', 'Антихром'],
-      stage: 'inspect',
-      bayId: null,
-      masterName: 'Артём Громов',
-      price: 128000,
-      rollId: 'roll-quantum',
-      filmMeters: 6.5,
-      filmWasteMeters: 0.3,
-      filmCostPerM: 3900,
-      consumablesCost: 6500,
-      masterPct: 30,
-      dueDate: 'Через 1 день',
-      source: 'CRM',
-      bitrixId: '',
-      notes: 'Осмотр ЛКП перед заездом в бокс.',
-      defects: { front_bumper: 'ppf', hood: 'ppf' },
-    },
-    {
-      id: 'RD-2424',
-      carModel: 'BMW X5 G05',
-      carPlate: 'Новая заявка',
-      carVin: '',
-      carColor: 'Уточнить при приёмке',
-      carImage: 'assets/bmw-m4.jpg',
-      clientName: 'Дмитрий К.',
-      clientPhone: '+7 916 322-18-40',
-      services: ['Зоны риска (PPF)'],
-      stage: 'new',
-      bayId: null,
-      masterName: 'Не назначен',
-      price: 100000,
-      rollId: 'roll-suntek',
-      filmMeters: 6.5,
-      filmWasteMeters: 0.3,
-      filmCostPerM: 4800,
-      consumablesCost: 4500,
-      masterPct: 28,
-      dueDate: 'Согласовать дату',
-      source: 'Авито',
-      bitrixId: '',
-      notes: 'Запрос по оклейке зон риска из Авито',
-      defects: {},
-    },
-  ];
-
-  const DEFAULT_CLIENTS = [
-    {
-      id: 'CL-1',
-      name: 'Елена Волкова',
-      phone: '+7 918 771-40-90',
-      car: 'Porsche Cayenne Coupe',
-      plate: 'О 711 ХК 777',
-      ltv: 415000,
-      visits: 3,
-      lastService: 'Полная оклейка PPF',
-      lastVisitDate: '195 дн. назад',
-      nextTouchDays: -15,
-      touchReason: 'Плановое обслуживание PPF (6 мес)',
-      vip: true,
-    },
-    {
-      id: 'CL-2',
-      name: 'Игорь Савельев',
-      phone: '+7 918 512-09-63',
-      car: 'Mercedes-AMG G63',
-      plate: 'А 063 АА 977',
-      ltv: 680000,
-      visits: 4,
-      lastService: 'Матовый PPF + керамика',
-      lastVisitDate: '210 дн. назад',
-      nextTouchDays: -30,
-      touchReason: 'Сезонное обновление защитного слоя',
-      vip: true,
-    },
-    {
-      id: 'CL-3',
-      name: 'Михаил Орлов',
-      phone: '+7 988 418-22-10',
-      car: 'BMW M4 Competition',
-      plate: 'М 004 КР 777',
-      ltv: 184000,
-      visits: 2,
-      lastService: 'Полировка + Керамика 2 слоя',
-      lastVisitDate: '12 дн. назад',
-      nextTouchDays: 2,
-      touchReason: 'Контрольная мойка через 14 дней',
-      vip: true,
-    },
-    {
-      id: 'CL-4',
-      name: 'Дмитрий Соколов',
-      phone: '+7 925 802-11-45',
-      car: 'Range Rover Autobiography',
-      plate: 'Е 500 КХ 799',
-      ltv: 520000,
-      visits: 3,
-      lastService: 'Полный PPF + шумоизоляция',
-      lastVisitDate: '188 дн. назад',
-      nextTouchDays: -8,
-      touchReason: 'Обновление керамики и антидождя',
-      vip: true,
-    },
   ];
 
   const CALC_CLASSES = [
@@ -383,7 +98,7 @@ exception when duplicate_object then null; end $$;`;
   ];
 
   let cfg = loadCfg();
-  let state = loadState();
+  let state={orders:[],clients:[],rolls:[],settings:[]};
   let activeView = 'pipeline';
   let activeOrderId = null;
   let calcClassId = 'suv';
@@ -405,31 +120,24 @@ exception when duplicate_object then null; end $$;`;
   let draggedOrderId = null;
   let newOrderPhotoData = null;
   let activeZoneBrush = '';
-  let bitrixLogs = [
-    '11:12  Bitrix24 #4811 -> Создана карточка «Zeekr 001 FR» (Полная оклейка PPF)',
-    '10:40  Bitrix24 #4804 -> Стадия обновлена: «В боксе 1 (работа)»',
-    '09:18  Bitrix24 #4798 -> Синхронизирована сумма: 96 000 ₽',
-  ];
+  let bitrixLogs=[];
 
-  function pickCarImage(carModel) {
-    const m = String(carModel || '').toLowerCase();
-    if (/bmw|бмв|m3|m4|m5|x5|x6|x7/.test(m)) return 'assets/bmw-m4.jpg';
-    if (/merc|мерс|g63|гелик|gle|gls|li\s*auto|lixiang|l9|l7|range|land|tank/.test(m)) return 'assets/merc-g63.jpg';
-    if (/audi|ауди|rs6|rs7|q8|zeekr|taycan|911|panamera/.test(m)) return 'assets/audi-rs6.jpg';
-    if (/cayenne|macan|porsche|порш/.test(m)) return 'assets/porsche-cayenne.jpg';
-    const list = ['assets/bmw-m4.jpg', 'assets/merc-g63.jpg', 'assets/audi-rs6.jpg', 'assets/porsche-cayenne.jpg'];
-    let h = 0;
-    for (let i = 0; i < m.length; i++) h = (h * 31 + m.charCodeAt(i)) >>> 0;
-    return list[h % list.length];
-  }
-
-  function resolveCarImage(carModel, rawImg) {
-    if (rawImg && rawImg.startsWith('data:')) return rawImg;
-    if (!rawImg) return pickCarImage(carModel);
-    if (rawImg === 'assets/porsche-cayenne.jpg' && !/cayenne|macan/i.test(carModel || '')) {
-      return pickCarImage(carModel);
-    }
-    return rawImg;
+  function resolveCarImage(order) {
+    const model = String(order.carModel || '');
+    const image = order.carImage || '';
+    const photo = order.photos?.find(p => p.src && p.tag === 'До') || order.photos?.find(p => p.src);
+    if (photo) return photo.src;
+    if (image && !image.startsWith('assets/')) return image;
+    // Keep a sample photograph only if it depicts the model on the card.
+    const examples = {
+      'assets/bmw-m4.jpg': /m4/i,
+      'assets/merc-g63.jpg': /g[ -]?63/i,
+      'assets/audi-rs6.jpg': /rs[ -]?6/i,
+      'assets/porsche-cayenne.jpg': /cayenne|кайен/i,
+    };
+    if (examples[image]?.test(model)) return image;
+    return /li\s*auto|lixiang|l9|l7|tank|range|suv|gls|gle|tahoe/i.test(model)
+      ? 'assets/suv-preview.svg' : 'assets/car-preview.svg';
   }
 
   function loadCfg() {
@@ -450,9 +158,6 @@ exception when duplicate_object then null; end $$;`;
       cur,
       taxPct: urlTax !== null ? urlTax : Math.max(0, Math.min(50, Number(saved.taxPct) || 0)),
       planTarget: Number(saved.planTarget) || 2500000,
-      sbUrl: saved.sbUrl || '',
-      sbKey: saved.sbKey || '',
-      sbConnected: Boolean(saved.sbConnected && saved.sbUrl && saved.sbKey),
       tgToken: saved.tgToken || '',
       tgChat: saved.tgChat || '',
       tgConnected: Boolean(saved.tgConnected && (saved.tgToken || saved.tgServerMode) && saved.tgChat),
@@ -469,28 +174,32 @@ exception when duplicate_object then null; end $$;`;
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch {}
   }
 
-  function loadState() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (raw && Array.isArray(raw.orders) && Array.isArray(raw.clients)) {
-        if (!Array.isArray(raw.rolls) || !raw.rolls.length) raw.rolls = structuredClone(DEFAULT_ROLLS);
-        return raw;
-      }
-    } catch {}
-    return {
-      orders: structuredClone(DEFAULT_ORDERS),
-      clients: structuredClone(DEFAULT_CLIENTS),
-      rolls: structuredClone(DEFAULT_ROLLS),
-    };
-  }
-
-  let suppressServerPush = false;
-
+  function displayNumber(o){return o.number?'RD-'+String(o.number).padStart(4,'0'):o.id.length>12?'RD-'+o.id.slice(-7).toUpperCase():o.id}
   function saveState() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-    if (!suppressServerPush) {
-      window.OPS_MODULE?.scheduleServerStatePush?.(state);
+    return CrmSync.save(state);
+  }
+  function saveStudioSettings(){
+    const target=state.settings[0];
+    if(!target)return;
+    const {brand,city,taxPct,planTarget}=cfg;
+    Object.assign(target,{brand,city,taxPct,planTarget});
+    return saveState();
+  }
+  function requireValid(o){
+    const error=Studio.bookingError(o,state.orders);
+    if(error){toast(error);return false}
+    if(Number(o.prepayment||0)+Number(o.bonusRedeemed||0)>Number(o.price||0)){
+      toast('Оплата и бонусы превышают сумму заказа');return false;
     }
+    if(!o.rollId&&o.stage!=='new'&&(o.filmMeters||o.filmWasteMeters)){
+      toast('Укажите рулон для резерва или списания');return false;
+    }
+    const roll=getRoll(o.rollId);
+    if(roll){
+      const stock=Studio.inventory(roll,[o,...state.orders.filter(r=>r.id!==o.id)]);
+      if(stock.left<0){toast('На рулоне не хватает '+(-stock.left)+' м');return false}
+    }
+    return true;
   }
 
   function getCurObj() {
@@ -512,29 +221,21 @@ exception when duplicate_object then null; end $$;`;
   }
 
   function getRollUsage(rollId) {
-    const roll = getRoll(rollId);
-    if (!roll) return { used: 0, left: 0, pct: 0 };
-    const ordersUsed = state.orders
-      .filter((o) => o.rollId === rollId)
-      .reduce((sum, o) => sum + (Number(o.filmMeters) || 0) + (Number(o.filmWasteMeters) || 0), 0);
-    const used = Number(((Number(roll.baseUsedM) || 0) + ordersUsed).toFixed(1));
-    const total = Number(roll.totalM) || 30;
-    const left = Number(Math.max(0, total - used).toFixed(1));
-    const pct = Math.min(100, Math.round((left / total) * 100));
-    return { used, left, total, pct };
+    const roll=getRoll(rollId);
+    return roll?Studio.inventory(roll,state.orders):{used:0,reserved:0,left:0,pct:0};
   }
 
   function calcOrderEcon(o) {
     const price = Number(o.price) || 0;
     const roll = getRoll(o.rollId);
-    const costPerM = roll ? Number(roll.costPerM) || 0 : (Number(o.filmCostPerM) || 4800);
+    const costPerM = Number(o.filmCostPerM) || Number(roll?.costPerM) || 4800;
     const totalMeters = Number(((Number(o.filmMeters) || 0) + (Number(o.filmWasteMeters) || 0)).toFixed(1));
     const filmCost = Math.round(totalMeters * costPerM);
     const cons = Number(o.consumablesCost) || 0;
     const masterPay = Math.round(price * ((Number(o.masterPct) || 0) / 100));
     const taxPct = Math.max(0, Math.min(50, Number(cfg && cfg.taxPct) || 0));
     const taxAmount = Math.round(price * (taxPct / 100));
-    const profit = price - filmCost - cons - masterPay - taxAmount;
+    const profit = price - (Number(o.bonusRedeemed)||0) - filmCost - cons - masterPay - taxAmount;
     const marginPct = price > 0 ? Math.round((profit / price) * 100) : 0;
     return { price, costPerM, totalMeters, filmCost, cons, masterPay, taxPct, taxAmount, profit, marginPct, rollName: roll ? roll.name : 'Без плёнки' };
   }
@@ -599,7 +300,7 @@ exception when duplicate_object then null; end $$;`;
 
   function ensureChecklist(o) {
     if (!Array.isArray(o.checklist) || !o.checklist.length) {
-      o.checklist = DEFAULT_CHECKLIST.map((item) => ({ ...item }));
+      return DEFAULT_CHECKLIST.map(item=>({...item,done:false}));
     }
     return o.checklist;
   }
@@ -783,7 +484,7 @@ exception when duplicate_object then null; end $$;`;
   function exportOrdersCsv() {
     const header = [
       'ID', 'Автомобиль', 'Госномер', 'Клиент', 'Телефон', 'Услуги',
-      'Этап', 'Бокс', 'Мастер', 'Сумма (₽)', 'Предоплата (₽)', 'Остаток с клиента (₽)',
+      'Этап', 'Бокс', 'Мастер', 'Сумма (₽)', 'Оплачено (₽)', 'Остаток с клиента (₽)',
       'Рулон плёнки', 'Расход плёнки (м)', 'Закупка плёнки (₽)', 'Выплата мастеру (₽)', 'Чистая маржа (₽)',
       'Срок', 'Источник', 'Заметки',
     ];
@@ -793,7 +494,7 @@ exception when duplicate_object then null; end $$;`;
       const stObj = STAGES.find((s) => s.id === o.stage);
       const bayObj = BAYS.find((b) => b.id === Number(o.bayId));
       const prepay = Number(o.prepayment) || 0;
-      const balance = Math.max(0, (Number(o.price) || 0) - prepay);
+      const balance = Studio.due(o);
       return [
         o.id, o.carModel, o.carPlate, o.clientName, o.clientPhone, (o.services || []).join(', '),
         stObj ? stObj.label : o.stage, bayObj ? bayObj.name : '', o.masterName,
@@ -814,163 +515,6 @@ exception when duplicate_object then null; end $$;`;
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast(`Выгружено ${state.orders.length} заказов в Excel (CSV)`);
-  }
-
-  // ── Supabase REST Helpers ────────────────────────────────────────────────
-  function orderToRow(o) {
-    return {
-      id: o.id,
-      studio_brand: cfg.brand,
-      car_model: o.carModel,
-      car_plate: o.carPlate || '',
-      car_vin: o.carVin || '',
-      car_color: o.carColor || '',
-      car_image: o.carImage || '',
-      client_name: o.clientName,
-      client_phone: o.clientPhone || '',
-      services: o.services || [],
-      stage: o.stage,
-      bay_id: o.bayId || null,
-      master_name: o.masterName || '',
-      price: Number(o.price) || 0,
-      roll_id: o.rollId || '',
-      film_meters: Number(o.filmMeters) || 0,
-      film_waste_meters: Number(o.filmWasteMeters) || 0,
-      film_cost_per_m: Number(o.filmCostPerM) || 4800,
-      consumables_cost: Number(o.consumablesCost) || 0,
-      master_pct: Number(o.masterPct) || 30,
-      due_date: o.dueDate || '',
-      source: o.source || 'CRM',
-      bitrix_id: o.bitrixId || '',
-      notes: o.notes || '',
-      defects: {
-        ...(o.defects || {}),
-        ...(Number(o.prepayment) > 0 ? { _prepayment: Number(o.prepayment) } : {}),
-        ...(Number(o.bonusRedeemed) > 0 ? { _bonusRedeemed: Number(o.bonusRedeemed) } : {}),
-        ...(o.clientSignature ? { _signature: o.clientSignature } : {}),
-      },
-      checklist: o.checklist || [],
-      photos: o.photos || [],
-      updated_at: new Date().toISOString(),
-    };
-  }
-
-  function rowToOrder(r) {
-    const rawDef = (r.defects && typeof r.defects === 'object') ? { ...r.defects } : {};
-    const prepayment = Number(rawDef._prepayment) || 0;
-    const bonusRedeemed = Number(rawDef._bonusRedeemed) || 0;
-    const clientSignature = typeof rawDef._signature === 'string' ? rawDef._signature : '';
-    delete rawDef._prepayment;
-    delete rawDef._bonusRedeemed;
-    delete rawDef._signature;
-    return {
-      id: r.id,
-      carModel: r.car_model,
-      carPlate: r.car_plate || '',
-      carVin: r.car_vin || '',
-      carColor: r.car_color || '',
-      carImage: resolveCarImage(r.car_model, r.car_image),
-      clientName: r.client_name,
-      clientPhone: r.client_phone || '',
-      services: Array.isArray(r.services) ? r.services : [],
-      stage: r.stage || 'new',
-      bayId: r.bay_id || null,
-      masterName: r.master_name || 'Не назначен',
-      price: Number(r.price) || 0,
-      prepayment,
-      bonusRedeemed,
-      clientSignature,
-      rollId: r.roll_id || '',
-      filmMeters: Number(r.film_meters) || 0,
-      filmWasteMeters: Number(r.film_waste_meters) || 0,
-      filmCostPerM: Number(r.film_cost_per_m) || 4800,
-      consumablesCost: Number(r.consumables_cost) || 0,
-      masterPct: Number(r.master_pct) || 30,
-      dueDate: r.due_date || '',
-      source: r.source || 'CRM',
-      bitrixId: r.bitrix_id || '',
-      notes: r.notes || '',
-      defects: rawDef,
-      checklist: Array.isArray(r.checklist) ? r.checklist : [],
-      photos: Array.isArray(r.photos) ? r.photos : [],
-    };
-  }
-
-  async function sbUpsertOrder(order) {
-    if (!cfg.sbConnected) return;
-    try {
-      if (cfg.cloudProxy) {
-        await fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(orderToRow(order)),
-        });
-        return;
-      }
-      if (!cfg.sbUrl || !cfg.sbKey) return;
-      await fetch(`${cfg.sbUrl.replace(/\/$/, '')}/rest/v1/detailing_orders`, {
-        method: 'POST',
-        headers: {
-          apikey: cfg.sbKey,
-          Authorization: `Bearer ${cfg.sbKey}`,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates',
-        },
-        body: JSON.stringify(orderToRow(order)),
-      });
-    } catch {}
-  }
-
-  function cleanEnvPaste(val) {
-    return String(val || '')
-      .trim()
-      .replace(/^VITE_SUPABASE_(URL|ANON_KEY)\s*=\s*/i, '')
-      .replace(/^["']|["']$/g, '')
-      .trim();
-  }
-
-  async function sbConnectAndSync() {
-    const url = cleanEnvPaste(document.getElementById('sb-url').value).replace(/\/$/, '');
-    const key = cleanEnvPaste(document.getElementById('sb-key').value);
-    document.getElementById('sb-url').value = url;
-    document.getElementById('sb-key').value = key;
-    if (!url || !key) {
-      toast('Укажите Supabase URL и Anon Key');
-      return;
-    }
-    try {
-      const resp = await fetch(`${url}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
-        headers: { apikey: key, Authorization: `Bearer ${key}` },
-      });
-      if (!resp.ok) {
-        toast('Ошибка Supabase (' + resp.status + '): проверьте SQL-схему и ключи');
-        return;
-      }
-      const rows = await resp.json();
-      cfg.sbUrl = url;
-      cfg.sbKey = key;
-      cfg.sbConnected = true;
-      saveCfg();
-      if (rows.length > 0) {
-        state.orders = rows.map(rowToOrder);
-        saveState();
-      } else if (state.orders.length > 0) {
-        await fetch(`${url}/rest/v1/detailing_orders`, {
-          method: 'POST',
-          headers: {
-            apikey: key,
-            Authorization: `Bearer ${key}`,
-            'Content-Type': 'application/json',
-            Prefer: 'resolution=merge-duplicates',
-          },
-          body: JSON.stringify(state.orders.map(orderToRow)),
-        });
-      }
-      renderAll();
-      toast('Supabase подключён — Cloud Live активен');
-    } catch (e) {
-      toast('Не удалось подключиться к Supabase: ' + e.message);
-    }
   }
 
   // ── Bitrix24 Two-Way Sync Helpers ────────────────────────────────────────
@@ -1013,11 +557,11 @@ exception when duplicate_object then null; end $$;`;
     const pick = samples[Math.floor(Math.random() * samples.length)];
     const b24Id = String(4812 + Math.floor(Math.random() * 80));
     const order = {
-      id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
+      id: 'RD-'+CrmSync.uid(),
       carModel: pick.car,
       carPlate: 'Из Битрикс24',
       carColor: 'Уточнить при приёмке',
-      carImage: pickCarImage(pick.car),
+      carImage: '',
       clientName: pick.client,
       clientPhone: pick.phone,
       services: [pick.svc],
@@ -1025,7 +569,7 @@ exception when duplicate_object then null; end $$;`;
       bayId: null,
       masterName: 'Не назначен',
       price: pick.price,
-      rollId: pick.roll,
+      rollId: state.rolls.some(r=>r.id===pick.roll)?pick.roll:'',
       filmMeters: pick.m,
       filmWasteMeters: 0,
       filmCostPerM: (getRoll(pick.roll) || {}).costPerM || 4800,
@@ -1039,7 +583,7 @@ exception when duplicate_object then null; end $$;`;
     };
     state.orders.unshift(order);
     saveState();
-    sbUpsertOrder(order);
+
     logBitrix(`Bitrix24 #${b24Id} -> Импортирована сделка: ${pick.car} (${rub(pick.price)})`);
     renderAll();
     toast(`Сделка #${b24Id} из Битрикс24 добавлена в воронку`);
@@ -1047,15 +591,16 @@ exception when duplicate_object then null; end $$;`;
 
   async function connectBitrix24() {
     const url = (document.getElementById('b24-url').value || '').trim().replace(/\/$/, '');
+    if(document.body.dataset.demo==='true'){toast('Интеграции доступны в рабочей базе');return}
     if (!url) {
-      simulateBitrixPull();
+      toast('Укажите адрес подключения Битрикс24');
       return;
     }
     try {
       const resp = await fetch(`${url}/crm.deal.list.json?ORDER[ID]=DESC&FILTER[CLOSED]=N&SELECT[]=ID&SELECT[]=TITLE&SELECT[]=OPPORTUNITY`);
       const data = await resp.json();
       if (!resp.ok || !data.result) {
-        toast('Битрикс24 не ответил — проверьте права вебхука (crm)');
+        toast('Битрикс24 не ответил: проверьте права вебхука (crm)');
         return;
       }
       cfg.b24Webhook = url;
@@ -1069,7 +614,7 @@ exception when duplicate_object then null; end $$;`;
           carModel: d.TITLE || 'Сделка #' + d.ID,
           carPlate: 'Bitrix24 #' + d.ID,
           carColor: 'Из Битрикс24',
-          carImage: pickCarImage(d.TITLE || ''),
+          carImage: '',
           clientName: 'Клиент Битрикс24',
           clientPhone: '',
           services: ['Из Битрикс24'],
@@ -1077,7 +622,7 @@ exception when duplicate_object then null; end $$;`;
           bayId: null,
           masterName: 'Не назначен',
           price: Number(d.OPPORTUNITY) || 0,
-          rollId: 'roll-suntek',
+          rollId: '',
           filmMeters: 0,
           filmWasteMeters: 0,
           filmCostPerM: 4800,
@@ -1102,6 +647,7 @@ exception when duplicate_object then null; end $$;`;
 
   // ── Telegram Bot Helpers (Real API + Netlify Proxy + Live Preview Modal) ─
   async function sendTelegram(text) {
+    if(document.body.dataset.demo==='true')return {ok:false,demo:true};
     // 1. Direct Bot API if user provided token + chatId
     if (cfg.tgToken && cfg.tgChat) {
       try {
@@ -1133,22 +679,31 @@ exception when duplicate_object then null; end $$;`;
     return { ok: false, demo: true };
   }
 
+  function cashFor(from,to){
+    return state.orders.reduce((s,o)=>s+Studio.payments(o,from,to),0);
+  }
+  function period(from,to){
+    const done=state.orders.filter(o=>o.completedAt&&Studio.finished(o)&&Studio.day(new Date(o.completedAt))>=from&&Studio.day(new Date(o.completedAt))<=to);
+    const sum=k=>done.reduce((s,o)=>s+calcOrderEcon(o)[k],0);
+    const booked=state.orders.reduce((s,o)=>s+(o.bayId&&o.slot?.day>=from&&o.slot.day<=to?o.slot.end-o.slot.start:0),0);
+    const days=(Date.parse(to)-Date.parse(from))/86400000+1;
+    return {cash:cashFor(from,to),count:done.length,sales:sum('price'),film:sum('filmCost'),meters:sum('totalMeters'),tax:sum('taxAmount'),
+      profit:sum('profit'),masters:sum('masterPay'),load:Math.round(booked/(BAYS.length*12*60*days)*100),
+      waste:done.reduce((s,o)=>s+Number(o.filmWasteMeters||0),0)};
+  }
   function buildDailyReportText() {
-    const totalRev = state.orders.reduce((s, o) => s + (Number(o.price) || 0), 0);
-    const totalProfit = state.orders.reduce((s, o) => s + calcOrderEcon(o).profit, 0);
-    const totalFilmRub = state.orders.reduce((s, o) => s + calcOrderEcon(o).filmCost, 0);
-    const totalTax = state.orders.reduce((s, o) => s + calcOrderEcon(o).taxAmount, 0);
-    const busyBays = BAYS.filter((b) => state.orders.some((o) => Number(o.bayId) === b.id && o.stage !== 'ready')).length;
+    const {cash:totalRev,profit:totalProfit,film:totalFilmRub,tax:totalTax}=period(Studio.day(),Studio.day());
+    const busyBays=BAYS.filter(b=>state.orders.some(o=>+o.bayId===b.id&&Studio.active(o))).length;
     const rollsSummary = (state.rolls || [])
       .map((r) => `• ${r.brand}: осталось ${getRollUsage(r.id).left} м`)
       .join('\n');
     return [
-      `📊 Отчёт дня — ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
+      `📊 Отчёт дня: ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
       `Машин в работе: ${state.orders.length} (занято боксов: ${busyBays}/${BAYS.length})`,
-      `Касса по активным: ${rub(totalRev)}`,
+      'Поступления сегодня: '+rub(totalRev),
       `Расход плёнки (закупка): ${rub(totalFilmRub)}`,
       ...(Number(cfg.taxPct) > 0 ? [`Налог (${cfg.taxPct}%): ${rub(totalTax)}`] : []),
-      `Чистая маржа студии: ${rub(totalProfit)}`,
+      'Маржа завершённых сегодня заказов: '+rub(totalProfit),
       '',
       'Остатки плёнки на складе:',
       rollsSummary,
@@ -1161,16 +716,16 @@ exception when duplicate_object then null; end $$;`;
     body.innerHTML = `
       <div class="drawer-head" style="margin-bottom:10px;">
         <div>
-          <div class="page-sub" style="margin:0;">Так сообщение приходит владельцу в Telegram</div>
+          <div class="page-sub" style="margin:0;">Предпросмотр сообщения</div>
           <h2 class="page-title" style="font-size:18px;margin-top:3px;">${esc(title)}</h2>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-tg-prev">Закрыть</button>
       </div>
       <div style="background:#17212b;border:1px solid rgba(96,165,250,0.35);border-radius:12px;padding:14px;font-size:13px;line-height:1.55;white-space:pre-wrap;color:#e6eef8;margin:10px 0;">${esc(text)}</div>
-      <p class="page-sub" style="margin-bottom:12px;">Чтобы это сообщение реально прилетало вам в Telegram — введите Bot Token и Chat ID во вкладке «Интеграции» (занимает 2 минуты).</p>
+      <p class="page-sub" style="margin-bottom:12px;">Сообщение можно скопировать. Для отправки подключите канал в рабочей базе.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
         <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-tg-prev">Скопировать текст</button>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-goto-tg-int">Подключить мой Telegram</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-goto-tg-int">К интеграциям</button>
       </div>
     `;
     body.querySelector('#btn-close-tg-prev').onclick = () => document.getElementById('tg-preview-modal').classList.remove('open');
@@ -1196,12 +751,12 @@ exception when duplicate_object then null; end $$;`;
       toast('Ошибка Telegram: ' + r.desc);
       return;
     }
-    showTelegramPreviewModal(`${cfg.brand} Bot · Ежедневная сводка`, report);
+    showTelegramPreviewModal(`${cfg.brand} · Ежедневная сводка`, report);
   }
 
   // ── Gemini AI Helpers ────────────────────────────────────────────────────
   async function callGemini(prompt, fallbackText) {
-    if (!cfg.aiKey) return fallbackText;
+    if (document.body.dataset.demo==='true'||!cfg.aiKey) return fallbackText;
     try {
       const model = cfg.aiModel || 'gemini-2.5-flash';
       const resp = await fetch(
@@ -1227,20 +782,11 @@ exception when duplicate_object then null; end $$;`;
     document.getElementById('brand-city').textContent = cfg.city ? `${cfg.city} · Операционная CRM` : 'Операционная CRM студии';
     const initials = cfg.brand.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
     document.getElementById('brand-initials').textContent = initials || 'DS';
-    document.title = `${cfg.brand} — CRM`;
+    document.title = `${cfg.brand} | CRM`;
     const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (metaTitle) metaTitle.setAttribute('content', cfg.brand);
 
-    const pill = document.getElementById('cloud-pill');
-    const txt = document.getElementById('cloud-status-text');
-    if (cfg.sbConnected) {
-      pill.classList.add('is-live');
-      txt.textContent = 'Онлайн';
-    } else {
-      pill.classList.remove('is-live');
-      txt.textContent = 'Локально';
-    }
-    const activeInts = [cfg.sbConnected, cfg.tgConnected, cfg.aiConnected, cfg.b24Connected].filter(Boolean).length;
+    const activeInts = [true, cfg.tgConnected, cfg.aiConnected, cfg.b24Connected].filter(Boolean).length;
     const opsIntCount = window.OPS_MODULE?.getConnectedApiCount?.() || 0;
     document.getElementById('nav-int-badge').textContent = `${activeInts + opsIntCount}/8`;
     const rc = document.getElementById('nav-count-rolls');
@@ -1289,7 +835,7 @@ exception when duplicate_object then null; end $$;`;
       <div class="drawer-head" style="margin-bottom:12px;">
         <div>
           <h2 class="page-title" style="font-size:18px;">Удобные ссылки для мастеров</h2>
-          <p class="page-sub">Мастер добавляет авто за 15 секунд с телефона — по ссылке на сайте или прямо в Telegram-боте @rd_tuningbot.</p>
+          <p class="page-sub">Мастер добавляет авто за 15 секунд с телефона: по ссылке на сайте или прямо в Telegram-боте @rd_tuningbot.</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-mlm">Закрыть</button>
       </div>
@@ -1311,7 +857,7 @@ exception when duplicate_object then null; end $$;`;
     body.querySelectorAll('[data-copy-url]').forEach((btn) => {
       btn.onclick = async () => {
         await copyToClipboard(btn.dataset.copyUrl);
-        toast('Ссылка для мастера скопирована — можно переслать в WhatsApp/TG');
+        toast('Ссылка для мастера скопирована: можно переслать в WhatsApp/TG');
       };
     });
     document.getElementById('master-links-modal').classList.add('open');
@@ -1364,7 +910,7 @@ exception when duplicate_object then null; end $$;`;
                 <strong style="font-size:15px;">${esc(activeMasterName)}</strong>
                 ${roleLocked ? '<span class="pill pill-vip">Личная ссылка</span>' : ''}
               </div>
-              <div class="page-sub" style="margin:4px 0 0;">Принять машину в бокс, списать плёнку и загрузить фото «До/После» — всё сразу видно владельцу.</div>
+              <div class="page-sub" style="margin:4px 0 0;">Принять машину в бокс, списать плёнку и загрузить фото «До/После»: всё сразу видно владельцу.</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary" id="btn-master-quick-add">+ Принять авто в бокс</button>
@@ -1402,7 +948,6 @@ exception when duplicate_object then null; end $$;`;
   }
 
   function calcOrderProgress(o) {
-    if (o.stage === 'ready') return { done: 5, total: 5, pct: 100 };
     const list = ensureChecklist(o);
     const done = list.filter((x) => x.done).length;
     const total = Math.max(1, list.length);
@@ -1414,7 +959,7 @@ exception when duplicate_object then null; end $$;`;
     strip.innerHTML = '';
     const masterMode = isMasterMode();
     BAYS.forEach((bay) => {
-      const order = state.orders.find((o) => Number(o.bayId) === bay.id && o.stage !== 'ready');
+      const order=state.orders.find(o=>Number(o.bayId)===bay.id&&Studio.active(o));
       const isForeign = Boolean(masterMode && order && order.masterName !== activeMasterName);
       const prog = order ? calcOrderProgress(order) : null;
       const btn = document.createElement('button');
@@ -1437,7 +982,7 @@ exception when duplicate_object then null; end $$;`;
       btn.onclick = () => {
         if (order) {
           if (isForeign) {
-            toast(`В ${bay.name} машина другого мастера (${order.masterName}) — доступ ограничен`);
+            toast(`В ${bay.name} машина другого мастера (${order.masterName}): доступ ограничен`);
             return;
           }
           openOrderDrawer(order.id);
@@ -1453,10 +998,10 @@ exception when duplicate_object then null; end $$;`;
     const visible = getVisibleOrders();
     const totalRev = visible.reduce((s, o) => s + (Number(o.price) || 0), 0);
     const totalProfit = visible.reduce((s, o) => s + calcOrderEcon(o).profit, 0);
-    const totalFilmM = visible.reduce((s, o) => s + calcOrderEcon(o).totalMeters, 0);
+    const totalFilmM = visible.filter(o=>Studio.mode(o)==='used').reduce((s, o) => s + calcOrderEcon(o).totalMeters, 0);
     const totalMasterPay = visible.reduce((s, o) => s + calcOrderEcon(o).masterPay, 0);
     const avgMargin = totalRev > 0 ? Math.round((totalProfit / totalRev) * 100) : 0;
-    const busyBays = BAYS.filter((b) => state.orders.some((o) => Number(o.bayId) === b.id && o.stage !== 'ready')).length;
+    const busyBays=BAYS.filter(b=>state.orders.some(o=>+o.bayId===b.id&&Studio.active(o))).length;
     const vipDue = state.clients.filter((c) => c.nextTouchDays <= 0).length;
 
     document.getElementById('nav-count-orders').textContent = visible.length;
@@ -1489,7 +1034,7 @@ exception when duplicate_object then null; end $$;`;
         <div class="kpi-card">
           <div class="kpi-label">Расход плёнки</div>
           <div class="kpi-value">${totalFilmM.toFixed(1)} пог. м</div>
-          <div class="kpi-foot">Списано по заказам</div>
+          <div class="kpi-foot">Метраж по заказам</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Чек-лист</div>
@@ -1536,12 +1081,12 @@ exception when duplicate_object then null; end $$;`;
 
     document.getElementById('kpi-grid').innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Касса по активным заказам</div>
-        <div class="kpi-value">${rub(totalRev)}</div>
-        <div class="kpi-foot">${state.orders.length} авто · расход плёнки ${totalFilmM.toFixed(1)} м</div>
+        <div class="kpi-label">Поступило сегодня</div>
+        <div class="kpi-value">${rub(cashFor(Studio.day(),Studio.day()))}</div>
+        <div class="kpi-foot">К оплате по заказам ${rub(state.orders.reduce((s,o)=>s+Studio.due(o),0))}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Чистая маржа студии</div>
+        <div class="kpi-label">Плановая маржа заказов</div>
         <div class="kpi-value" style="color:var(--live)">${rub(totalProfit)}</div>
         <div class="kpi-foot good">После плёнки и % мастерам (${avgMargin}%)</div>
       </div>
@@ -1620,7 +1165,7 @@ exception when duplicate_object then null; end $$;`;
         if (o.stage !== st.id) return false;
         if (master !== 'all' && o.masterName !== master) return false;
         if (q) {
-          const hay = [o.id, o.carModel, o.carPlate, o.clientName, o.masterName, o.source, ...(o.services || [])].join(' ').toLowerCase();
+          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, o.clientName, o.masterName, o.source, ...(o.services || [])].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1651,17 +1196,13 @@ exception when duplicate_object then null; end $$;`;
         if (!target || target.stage === st.id) return;
         const prevStage = target.stage;
         target.stage = st.id;
-        saveState();
-        sbUpsertOrder(target);
-        syncStageToBitrix(target, st.label);
-        if (st.id === 'ready' && prevStage !== 'ready') {
-          window.OPS_MODULE?.onOrderCompleted?.(target);
-        }
+        if(!requireValid(target)){target.stage=prevStage;return}
+        saveState().then(ok=>{if(ok)syncStageToBitrix(target,st.label)});
         renderAll();
         toast(`${target.carModel} → ${st.label}`, () => {
           target.stage = prevStage;
           saveState();
-          sbUpsertOrder(target);
+
           renderAll();
           toast(`Возвращено: ${target.carModel}`);
         });
@@ -1698,19 +1239,20 @@ exception when duplicate_object then null; end $$;`;
         card.ondragend = () => { draggedOrderId = null; card.classList.remove('dragging'); };
         card.innerHTML = `
           <div class="order-thumb">
-            <img src="${esc(resolveCarImage(o.carModel, o.carImage))}" alt="${esc(o.carModel)}" loading="lazy" />
+            <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" loading="lazy" />
             <div class="order-thumb-grad"></div>
-            <span class="order-plate">${esc(o.carPlate || o.id)}</span>
+            <span class="order-plate">${esc(o.carPlate || displayNumber(o))}</span>
             <span class="order-source ${srcClass}">${esc(o.bitrixId ? 'Bitrix24 #' + o.bitrixId : (o.source || 'CRM'))}</span>
           </div>
           <div class="order-body">
             <div class="order-car">${esc(o.carModel)}</div>
             <div class="order-client">${esc(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName)} · ${esc(o.masterName || 'Без мастера')}</div>
             <div class="tag-row">
+              ${o.slot && o.bayId && !Studio.finished(o)?'<span class="tag">'+esc(o.slot.day.slice(5).split('-').reverse().join('.'))+' · '+Studio.clock(o.slot.start)+'</span>':''}
               ${bayObj ? `<span class="tag bay">${esc(bayObj.name)}</span>` : ''}
               <span class="tag" title="Прогресс чек-листа">✓ ${prog.done}/${prog.total}</span>
               ${econ.totalMeters > 0 ? `<span class="tag">${econ.totalMeters} м</span>` : ''}
-              ${!isMasterMode() && prepay > 0 ? `<span class="tag">Аванс ${Math.round(prepay / 1000)}к</span>` : ''}
+              ${!isMasterMode() && prepay > 0 ? `<span class="tag">Оплачено ${Math.round(prepay / 1000)}к</span>` : ''}
               ${(o.services || []).slice(0, 1).map((s) => `<span class="tag">${esc(s)}</span>`).join('')}
             </div>
             <div class="bar-track" style="height:4px;margin:2px 0 0;"><div class="bar-fill" style="width:${prog.pct}%;background:var(--live);"></div></div>
@@ -1764,6 +1306,27 @@ exception when duplicate_object then null; end $$;`;
   let plannerDayIdx = 0; // 0 = Сегодня, 1 = Завтра, 2 = Послезавтра
   let plannerSpecFilter = 'all'; // 'all' | 'ppf' | 'polish' | 'noise'
 
+  function slotFields(s){
+    return `<div class="slot-fields">
+      <label class="field">День записи<input class="input" type="date" name="slotDay" value="${esc(s.day)}"></label>
+      <label class="field">Начало<input class="input" type="time" min="09:00" max="20:59" name="slotStart" value="${Studio.clock(s.start)}"></label>
+      <label class="field">Окончание<input class="input" type="time" min="09:01" max="21:00" name="slotEnd" value="${Studio.clock(s.end)}"></label>
+    </div>`;
+  }
+  function readSlot(root){
+    const val=name=>root.querySelector('[name="'+name+'"]').value;
+    return {day:val('slotDay'),start:Studio.minutes(val('slotStart')),end:Studio.minutes(val('slotEnd'))};
+  }
+  function freeIntervals(orders){
+    const intervals=[];
+    let next=540;
+    for(const s of orders.map(Studio.slot).sort((a,b)=>a.start-b.start)){
+      if(next<s.start)intervals.push([next,s.start]);
+      next=Math.max(next,s.end);
+    }
+    if(next<1260)intervals.push([next,1260]);
+    return intervals;
+  }
   function renderBaySchedule() {
     const view = document.getElementById('view-pipeline');
     if (!view) return;
@@ -1793,71 +1356,30 @@ exception when duplicate_object then null; end $$;`;
     };
 
     const filteredBays = BAYS.filter(matchSpec);
-    const activeOrders = state.orders.filter((o) => o.stage !== 'ready');
+    const selectedDay=Studio.day(new Date(),plannerDayIdx);
+    const activeOrders=state.orders.filter(o=>Studio.occupied(o,selectedDay));
     const busyBayIds = new Set(activeOrders.filter((o) => o.bayId).map((o) => Number(o.bayId)));
     const freeBays = BAYS.filter((b) => !busyBayIds.has(b.id));
 
-    // Real current time position on 09:00 - 21:00 axis (12 hours)
-    const now = new Date();
-    const realH = now.getHours() + now.getMinutes() / 60;
-    const clampedH = Math.max(9.2, Math.min(20.6, realH < 9 || realH > 21 ? 13.5 : realH));
-    const nowPct = ((clampedH - 9) / 12) * 100;
-    const nowStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const nowMin=Studio.nowMinutes();
+    const nowPct=Math.max(0,Math.min(100,(nowMin-540)/7.2));
+    const nowStr=Studio.clock(nowMin);
 
     const hours = [9, 11, 13, 15, 17, 19, 21];
     const hoursHeadHtml = hours.map((h) => `<span>${String(h).padStart(2, '0')}:00</span>`).join('');
 
-    // Build deterministic realistic work blocks for each bay based on actual state.orders
-    let totalBookedHours = 0;
-    const baySlots = filteredBays.map((bay, bIdx) => {
-      const bayOrders = activeOrders.filter((o) => Number(o.bayId) === bay.id);
-      const curOrder = bayOrders[0] || null;
-      const isForeign = Boolean(isMasterMode() && curOrder && curOrder.masterName !== activeMasterName);
-      const spanDays = curOrder ? ((curOrder.filmMeters || 0) >= 15 ? 3 : (curOrder.filmMeters || 0) > 0 ? 2 : 1) : 0;
-
-      // Determine blocks for selected day
-      const blocks = [];
-      if (curOrder && plannerDayIdx < spanDays) {
-        const startH = plannerDayIdx === 0 ? (9.5 + (bIdx % 2) * 0.5) : 9.5;
-        const durH = (curOrder.filmMeters || 0) >= 15 ? 8.5 : (curOrder.filmMeters || 0) > 0 ? 6.5 : 4.5;
-        const endH = Math.min(20.5, startH + durH);
-        totalBookedHours += Math.round(endH - startH);
-        blocks.push({
-          order: curOrder,
-          startH,
-          endH,
-          isForeign,
-          prog: calcOrderProgress(curOrder)
-        });
-      }
-      return { bay, curOrder, isForeign, spanDays, blocks };
+    const totalBookedHours=Number((activeOrders.reduce((sum,o)=>sum+Studio.slot(o).end-Studio.slot(o).start,0)/60).toFixed(1));
+    const freeRoomItems=[];
+    const baySlots=filteredBays.map(bay=>{
+      const bookings=activeOrders.filter(o=>+o.bayId===bay.id);
+      for(const [start,end] of freeIntervals(bookings))freeRoomItems.push({
+        title:bay.name,sub:Studio.clock(start)+'–'+Studio.clock(end),bayId:bay.id,start,end,freeLabel:'Записать'
+      });
+      return {bay,blocks:bookings.map(order=>({
+        order,startH:Studio.slot(order).start/60,endH:Studio.slot(order).end/60,
+        isForeign:isMasterMode()&&order.masterName!==activeMasterName,prog:calcOrderProgress(order)
+      }))};
     });
-
-    const mastersBusy = new Map();
-    activeOrders.forEach((o) => {
-      if (o.masterName && o.masterName !== 'Не назначен') {
-        mastersBusy.set(o.masterName, (mastersBusy.get(o.masterName) || 0) + 1);
-      }
-    });
-    const freeRoomItems = [
-      ...freeBays.map((b) => ({
-        title: b.name,
-        sub: `${b.spec} · свободен весь день`,
-        bayId: b.id,
-        freeLabel: '12 ч'
-      })),
-      ...baySlots
-        .filter((s) => s.blocks.length && s.blocks[0].endH <= 18)
-        .map((s) => {
-          const fromH = Math.ceil(s.blocks[0].endH);
-          return {
-            title: s.bay.name,
-            sub: `Окно после ${String(fromH).padStart(2, '0')}:00`,
-            bayId: s.bay.id,
-            freeLabel: `${21 - fromH} ч`
-          };
-        })
-    ].slice(0, 4);
 
     let bodyHtml = '';
     if (plannerMode === 'timeline') {
@@ -1867,7 +1389,7 @@ exception when duplicate_object then null; end $$;`;
           const leftPct = ((blk.startH - 9) / 12) * 100;
           const widthPct = ((blk.endH - blk.startH) / 12) * 100;
           const tone = blk.order.stage === 'qc' ? 'is-qc' : blk.order.stage === 'work' ? 'is-work' : 'is-in';
-          const timeLbl = `${String(Math.floor(blk.startH)).padStart(2, '0')}:${blk.startH % 1 ? '30' : '00'}–${String(Math.floor(blk.endH)).padStart(2, '0')}:${blk.endH % 1 ? '30' : '00'}`;
+          const timeLbl=Studio.clock(Studio.slot(blk.order).start)+'–'+Studio.clock(Studio.slot(blk.order).end);
           const title = blk.isForeign ? `Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
           return `
             <button type="button" class="tl-block ${tone}" data-tl-order="${esc(blk.order.id)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${esc(title)} · ${timeLbl}">
@@ -1943,7 +1465,7 @@ exception when duplicate_object then null; end $$;`;
                       <div class="ps-free-name">${esc(it.title)}</div>
                       <div class="ps-free-sub">${esc(it.sub)}</div>
                     </div>
-                    <button type="button" class="btn btn-ghost btn-xs" data-tl-book-bay="${it.bayId}">+ ${it.freeLabel}</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-tl-book-bay="${it.bayId}" data-start="${it.start}" data-end="${it.end}">+ ${it.freeLabel}</button>
                   </div>
                 `).join('') : '<div class="ps-free-sub">Все боксы плотно расписаны до вечера</div>'}
               </div>
@@ -1954,15 +1476,13 @@ exception when duplicate_object then null; end $$;`;
     } else {
       const days = ['Сегодня', 'Завтра', '+2 дня', '+3 дня', '+4 дня'];
       const rowsHtml = filteredBays.map((bay) => {
-        const bayOrders = activeOrders.filter((o) => Number(o.bayId) === bay.id);
-        const curOrder = bayOrders[0] || null;
-        const isForeign = Boolean(isMasterMode() && curOrder && curOrder.masterName !== activeMasterName);
-        const spanDays = curOrder ? ((curOrder.filmMeters || 0) >= 15 ? 3 : (curOrder.filmMeters || 0) > 0 ? 2 : 1) : 0;
-        const cells = days.map((d, i) => {
-          if (curOrder && i < spanDays) {
-            return `<td class="wk-busy" data-tl-order="${esc(curOrder.id)}"><strong>${esc(isForeign ? 'Занят (' + curOrder.masterName.split(' ')[0] + ')' : curOrder.carModel)}</strong><div>${esc(curOrder.masterName)}</div></td>`;
-          }
-          return `<td class="wk-free" data-tl-book-bay="${bay.id}">+ Свободно</td>`;
+        const cells=days.map((label,i)=>{
+          const day=Studio.day(new Date(),i);
+          const bookings=state.orders.filter(o=>+o.bayId===bay.id&&Studio.occupied(o,day)).sort((a,b)=>Studio.slot(a).start-Studio.slot(b).start);
+          const items=bookings.map(o=>`<button class="wk-entry" data-tl-order="${esc(o.id)}"><span>${Studio.clock(Studio.slot(o).start)}–${Studio.clock(Studio.slot(o).end)}</span>${esc(o.carModel)}</button>`).join('');
+          const free=freeIntervals(bookings);
+          const add=free.length?`<button class="wk-add" data-tl-book-bay="${bay.id}" data-offset="${i}" data-start="${free[0][0]}" data-end="${free[0][1]}">+ Свободно</button>`:'';
+          return `<td class="${bookings.length?'wk-busy':'wk-free'}">${items}${add}</td>`;
         }).join('');
         return `<tr><td class="sched-bay-col">${esc(bay.name)}<div class="tl-bay-spec">${esc(bay.spec)}</div></td>${cells}</tr>`;
       }).join('');
@@ -2025,7 +1545,9 @@ exception when duplicate_object then null; end $$;`;
     wrap.querySelectorAll('[data-tl-book-bay]').forEach((el) => {
       el.onclick = () => {
         const bayId = Number(el.dataset.tlBookBay);
-        if (typeof openNewOrderModal === 'function') openNewOrderModal(bayId);
+        const start=Number(el.dataset.start)||540;
+        const day=Studio.day(new Date(),Number(el.dataset.offset??plannerDayIdx));
+        openNewOrderModal(bayId,{day,start,end:Math.min(start+120,Number(el.dataset.end)||1260)});
       };
     });
   }
@@ -2066,7 +1588,7 @@ exception when duplicate_object then null; end $$;`;
         <div class="client-top">
           <div>
             <div class="client-name">${esc(r.name)}</div>
-            <div class="client-car">Остаток: <strong class="mono" style="color:${isLow ? 'var(--danger)' : 'var(--live)'};">${u.left} м</strong> из ${u.total} м (списано ${u.used} м)</div>
+            <div class="client-car">Доступно <strong class="mono">${u.left} м</strong> из ${u.total} м · резерв ${u.reserved} м · списано ${u.used} м</div>
           </div>
           <span class="pill ${isLow ? 'pill-due' : 'pill-ok'}">${u.pct}%</span>
         </div>
@@ -2116,6 +1638,7 @@ exception when duplicate_object then null; end $$;`;
   function closeOrderDrawer() {
     activeOrderId = null;
     document.getElementById('order-drawer-backdrop').classList.remove('open');
+    CrmSync.pull();
   }
 
   function renderOrderDrawer(o) {
@@ -2137,7 +1660,7 @@ exception when duplicate_object then null; end $$;`;
         const u = getRollUsage(r.id);
         const label = !ownerMode
           ? `${r.name} (остаток ${u.left} м)`
-          : `${r.name} — ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
+          : `${r.name}: ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
         return `<option value="${esc(r.id)}" ${o.rollId === r.id ? 'selected' : ''}>${esc(label)}</option>`;
       }).join('');
 
@@ -2145,7 +1668,7 @@ exception when duplicate_object then null; end $$;`;
       <div class="drawer-head">
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="mono" style="color:var(--accent);font-weight:700;">#${esc(o.id)}</span>
+            <span class="mono" style="color:var(--accent);font-weight:700;">#${esc(displayNumber(o))}</span>
             <span class="pill pill-ok">${esc(o.dueDate || 'В работе')}</span>
             ${o.bitrixId ? `<span class="pill pill-vip">Bitrix24 #${esc(o.bitrixId)}</span>` : ''}
             ${masterMode ? '<span class="pill pill-vip">Режим мастера</span>' : ''}
@@ -2159,7 +1682,7 @@ exception when duplicate_object then null; end $$;`;
 
       <div class="drawer-hero">
         <div class="sheet-grab" aria-hidden="true"></div>
-        <img src="${esc(resolveCarImage(o.carModel, o.carImage))}" alt="${esc(o.carModel)}" />
+        <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" />
       </div>
 
       <div class="drawer-jumps" aria-label="Разделы карточки">
@@ -2186,6 +1709,7 @@ exception when duplicate_object then null; end $$;`;
             </select>
           </div>
         </div>
+        ${slotFields(Studio.slot(o))}<p class="page-sub">Время учитывается при выборе бокса. Часы работы 09:00–21:00.</p>
         <div class="field-row">
           <div class="field">
             <label>Ответственный мастер</label>
@@ -2244,6 +1768,11 @@ exception when duplicate_object then null; end $$;`;
         </div>
       </div>
 
+      ${masterMode?'':`<div class="drawer-section payments-row">
+        <div><span class="page-sub">Осталось оплатить</span><strong class="mono">${rub(Studio.due(o))}</strong></div>
+        <button type="button" class="btn btn-primary btn-sm" id="pay-remainder" ${Studio.due(o)?'':'disabled'}>${Studio.due(o)?'Внести остаток':'Оплачено'}</button>
+        ${o.payments?.length?`<details><summary>История платежей</summary>${o.payments.map(p=>'<p>'+new Date(p.at).toLocaleString('ru-RU')+' · '+rub(p.amount)+'</p>').join('')}</details>`:''}
+      </div>`}
       ${masterMode ? '' : '<div id="dr-ops-comms"></div>'}
 
       ${masterMode ? `
@@ -2268,7 +1797,7 @@ exception when duplicate_object then null; end $$;`;
           </div>
           <div class="econ-summary" style="margin-top:10px;">
             <div>
-              <div style="font-size:12.5px;color:var(--ink-2);">Итого списано: <strong class="mono">${econ.totalMeters} пог. м</strong></div>
+              <div style="font-size:12.5px;color:var(--ink-2);">Расход по карточке: <strong class="mono">${econ.totalMeters} пог. м</strong></div>
               <div style="font-size:12px;color:var(--muted);">Закупочная цена и прибыль студии видны только владельцу</div>
             </div>
             <div style="text-align:right;">
@@ -2283,19 +1812,27 @@ exception when duplicate_object then null; end $$;`;
             <span>Оплата клиента и бонусы</span>
             <span class="pill pill-vip">Закупка и маржа скрыты</span>
           </div>
+          <div class="field">
+            <label for="ec-roll">Рулон для оклейки</label>
+            <select id="ec-roll" class="input">${rollOptions}</select>
+          </div>
+          <div class="field">
+            <label for="ec-meters">Плёнка (пог. м)</label>
+            <input id="ec-meters" class="input mono" type="number" step="0.1" min="0" value="${o.filmMeters || 0}" />
+          </div>
           <div class="field-row" style="margin-bottom:10px;">
             <div class="field" style="margin:0;">
               <label>Сумма клиенту (₽)</label>
               <input id="ec-price" class="input mono" type="number" value="${o.price}" />
             </div>
             <div class="field" style="margin:0;">
-              <label>Предоплата внесена (₽)</label>
+              <label>Всего оплачено (₽)</label>
               <input id="ec-prepay" class="input mono" type="number" value="${o.prepayment || 0}" />
             </div>
           </div>
           <div class="econ-summary">
             <div>
-              <div style="font-size:12px;color:var(--ink-2);">Предоплата: <strong class="mono">${rub(o.prepayment || 0)}</strong>${Number(o.bonusRedeemed) > 0 ? ` · Бонусы: <strong class="mono" style="color:var(--live);">−${rub(o.bonusRedeemed)}</strong>` : ''}</div>
+              <div style="font-size:12px;color:var(--ink-2);">Оплачено: <strong class="mono">${rub(o.prepayment || 0)}</strong>${Number(o.bonusRedeemed) > 0 ? ` · Бонусы: <strong class="mono" style="color:var(--live);">−${rub(o.bonusRedeemed)}</strong>` : ''}</div>
               <div style="font-size:12px;color:var(--muted);">Себестоимость плёнки и чистая прибыль доступны только владельцу</div>
             </div>
             <div style="text-align:right;">
@@ -2339,7 +1876,7 @@ exception when duplicate_object then null; end $$;`;
               <input id="ec-cons" class="input mono" type="number" value="${o.consumablesCost || 0}" />
             </div>
             <div class="field" style="margin:0;">
-              <label>Предоплата внесена (₽)</label>
+              <label>Всего оплачено (₽)</label>
               <input id="ec-prepay" class="input mono" type="number" value="${o.prepayment || 0}" />
             </div>
           </div>
@@ -2405,7 +1942,7 @@ exception when duplicate_object then null; end $$;`;
                 <button type="button" class="photo-del" data-del-photo="${i}" title="Удалить">×</button>
               </div>
             `).join('')}</div>`
-          : '<div class="page-sub">Загрузите фото до/после прямо с телефона мастера — они привяжутся к карточке автомобиля.</div>'}
+          : '<div class="page-sub">Загрузите фото до/после прямо с телефона мастера: они привяжутся к карточке автомобиля.</div>'}
       </div>
 
       <div class="drawer-section">
@@ -2455,7 +1992,7 @@ exception when duplicate_object then null; end $$;`;
             <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-sig">Очистить</button>
           </div>
           <canvas id="sig-canvas" class="sig-canvas" width="520" height="140"></canvas>
-          <div class="page-sub" style="margin:6px 0 0;">Клиент расписывается пальцем на экране — подпись сразу встанет в PDF Акт приёмки.</div>
+          <div class="page-sub" style="margin:6px 0 0;">Клиент расписывается пальцем на экране: подпись сразу встанет в PDF Акт приёмки.</div>
         </div>
       </div>
 
@@ -2482,10 +2019,12 @@ exception when duplicate_object then null; end $$;`;
 
     drawer.querySelector('#btn-close-drawer').onclick = closeOrderDrawer;
 
-    const persistChange = () => {
+    const persistChange = (ev) => {
+      if(ev?.target?.id==='ec-roll'&&!ev.target.value){for(const id of ['#ec-meters','#ec-waste']){const field=drawer.querySelector(id);if(field)field.value=0}}
       const snap = {
         stage: o.stage,
         bayId: o.bayId,
+        slot:o.slot,
         rollId: o.rollId,
         filmCostPerM: o.filmCostPerM,
         notes: o.notes,
@@ -2505,6 +2044,7 @@ exception when duplicate_object then null; end $$;`;
       o.stage = drawer.querySelector('#dr-stage').value;
       const bayVal = drawer.querySelector('#dr-bay').value;
       o.bayId = bayVal ? Number(bayVal) : null;
+      o.slot=o.bayId?readSlot(drawer):null;
       const rollSel = drawer.querySelector('#ec-roll');
       if (rollSel) {
         o.rollId = rollSel.value;
@@ -2536,14 +2076,11 @@ exception when duplicate_object then null; end $$;`;
         if (prepayEl) o.prepayment = Number(prepayEl.value) || 0;
         if (pctEl) o.masterPct = Number(pctEl.value) || 0;
       }
+      if(!requireValid(o)){Object.assign(o,snap);renderOrderDrawer(o);return}
       saveState();
-      sbUpsertOrder(o);
       if (prevStage !== o.stage) {
         const stObj = STAGES.find((s) => s.id === o.stage);
-        if (stObj) syncStageToBitrix(o, stObj.label);
-        if (o.stage === 'ready') {
-          window.OPS_MODULE?.onOrderCompleted?.(o);
-        }
+        if(stObj)CrmSync.confirmed().then(ok=>{if(ok)syncStageToBitrix(o,stObj.label)});
       }
       renderAll();
       renderOrderDrawer(o);
@@ -2551,7 +2088,7 @@ exception when duplicate_object then null; end $$;`;
       const undoEdit = () => {
         Object.assign(o, snap);
         saveState();
-        sbUpsertOrder(o);
+
         renderAll();
         if (activeOrderId === o.id) renderOrderDrawer(o);
         toast(`Откатили правку по ${o.carModel}`);
@@ -2565,7 +2102,7 @@ exception when duplicate_object then null; end $$;`;
       } else if (masterMode && (mEl || wEl)) {
         toast(`Списано ${calcOrderEcon(o).totalMeters} м плёнки`, undoEdit);
       } else if (snap.filmMeters !== o.filmMeters || snap.price !== o.price || snap.masterName !== o.masterName) {
-        toast(`Сохранено: ${o.carModel}`, undoEdit);
+        CrmSync.confirmed().then(ok=>{if(ok)toast(`Сохранено: ${o.carModel}`,undoEdit)});
       }
     };
 
@@ -2573,6 +2110,14 @@ exception when duplicate_object then null; end $$;`;
       const el = drawer.querySelector(sel);
       if (el) el.onchange = persistChange;
     });
+    drawer.querySelectorAll('.slot-fields input').forEach(el=>{
+      el.onchange=()=>{if(o.bayId)persistChange()};
+    });
+    const finalPay=drawer.querySelector('#pay-remainder');
+    if(finalPay)finalPay.onclick=()=>{
+      drawer.querySelector('#ec-prepay').value=Number(o.prepayment||0)+Studio.due(o);
+      persistChange();
+    };
 
     drawer.querySelectorAll('[data-del-svc]').forEach((btn) => {
       btn.onclick = () => {
@@ -2580,13 +2125,13 @@ exception when duplicate_object then null; end $$;`;
         const removed = o.services[idx];
         o.services.splice(idx, 1);
         saveState();
-        sbUpsertOrder(o);
+
         renderAll();
         renderOrderDrawer(o);
         toast(`Убрана услуга: ${removed}`, () => {
           o.services.splice(idx, 0, removed);
           saveState();
-          sbUpsertOrder(o);
+
           renderAll();
           if (activeOrderId === o.id) renderOrderDrawer(o);
           toast(`Вернули услугу: ${removed}`);
@@ -2604,14 +2149,14 @@ exception when duplicate_object then null; end $$;`;
         o.services = [...prevServices, title];
         o.price = prevPrice + addPrice;
         saveState();
-        sbUpsertOrder(o);
+
         renderAll();
         renderOrderDrawer(o);
         toast(`+ ${title} (+${rub(addPrice)})`, () => {
           o.services = prevServices;
           o.price = prevPrice;
           saveState();
-          sbUpsertOrder(o);
+
           renderAll();
           if (activeOrderId === o.id) renderOrderDrawer(o);
           toast('Услуга отменена');
@@ -2622,31 +2167,18 @@ exception when duplicate_object then null; end $$;`;
     const delOrderBtn = drawer.querySelector('#btn-delete-order');
     if (delOrderBtn) {
       delOrderBtn.onclick = async () => {
+        if(o.prepayment||o.payments?.length||o.bonusRedeemed){toast('У заказа есть история платежей. Удаление недоступно.');return}
         if (!confirm(`Удалить заказ ${o.carModel} (#${o.id})?`)) return;
         const backupOrder = JSON.parse(JSON.stringify(o));
         const backupIdx = state.orders.findIndex((x) => x.id === o.id);
-        sessionDeletedIds.add(o.id);
         state.orders = state.orders.filter((x) => x.id !== o.id);
         saveState();
-        if (cfg.sbConnected) {
-          try {
-            if (cfg.cloudProxy) {
-              await fetch(`/api/orders?id=${encodeURIComponent(o.id)}`, { method: 'DELETE' });
-            } else if (cfg.sbUrl && cfg.sbKey) {
-              await fetch(`${cfg.sbUrl.replace(/\/$/, '')}/rest/v1/detailing_orders?id=eq.${encodeURIComponent(o.id)}`, {
-                method: 'DELETE',
-                headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
-              });
-            }
-          } catch {}
-        }
         closeOrderDrawer();
         renderAll();
         toast(`Удалён заказ ${backupOrder.carModel}`, () => {
-          sessionDeletedIds.delete(backupOrder.id);
           state.orders.splice(Math.max(0, backupIdx), 0, backupOrder);
           saveState();
-          sbUpsertOrder(backupOrder);
+
           renderAll();
           toast(`Восстановлен: ${backupOrder.carModel}`);
         });
@@ -2658,7 +2190,7 @@ exception when duplicate_object then null; end $$;`;
         checklist[Number(cb.dataset.checkIdx)].done = cb.checked;
         o.checklist = checklist;
         saveState();
-        sbUpsertOrder(o);
+
         renderBayStrip();
         renderKpis();
         renderKanban();
@@ -2680,7 +2212,7 @@ exception when duplicate_object then null; end $$;`;
           o.photos = Array.isArray(o.photos) ? o.photos : [];
           o.photos.push({ tag, src: c.toDataURL('image/jpeg', 0.78) });
           saveState();
-          sbUpsertOrder(o);
+
           renderOrderDrawer(o);
           toast(`Фото «${tag}» добавлено`);
         };
@@ -2695,9 +2227,10 @@ exception when duplicate_object then null; end $$;`;
 
     drawer.querySelectorAll('[data-del-photo]').forEach((btn) => {
       btn.onclick = () => {
-        o.photos.splice(Number(btn.dataset.delPhoto), 1);
+        const [removed] = o.photos.splice(Number(btn.dataset.delPhoto), 1);
+        if (removed?.src === o.carImage) o.carImage = '';
         saveState();
-        sbUpsertOrder(o);
+
         renderOrderDrawer(o);
       };
     });
@@ -2709,7 +2242,7 @@ exception when duplicate_object then null; end $$;`;
         o.services = [...(o.services || []), u.title];
         o.price = (Number(o.price) || 0) + u.price;
         saveState();
-        sbUpsertOrder(o);
+
         renderAll();
         renderOrderDrawer(o);
         toast(`Добавлено в заказ: ${u.title} (+${rub(u.price)})`);
@@ -2733,7 +2266,7 @@ exception when duplicate_object then null; end $$;`;
       if (next) o.defects[zId] = next;
       else delete o.defects[zId];
       saveState();
-      sbUpsertOrder(o);
+
       renderOrderDrawer(o);
     };
 
@@ -2746,7 +2279,7 @@ exception when duplicate_object then null; end $$;`;
       aiBtn.onclick = async () => {
         const box = drawer.querySelector('#dr-ai-output');
         box.textContent = 'Генерируем живой отчёт по автомобилю...';
-        const fallback = `${o.clientName.split(' ')[0]}, добрый день! На связи ${cfg.brand}.\n\nПо вашему ${o.carModel} (${o.carColor || 'кузов'}) работы идут по графику: сейчас этап «${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}» (${(o.services || []).join(', ')}). Сделали фото под студийным светом — кромки и глянец выглядят идеально.\n\nОриентир по выдаче: ${o.dueDate || 'завтра вечером'}. Как закончим финальный контроль, сразу напишем!`;
+        const fallback = `${o.clientName.split(' ')[0]}, добрый день! На связи ${cfg.brand}.\n\nПо вашему ${o.carModel} (${o.carColor || 'кузов'}) работы идут по графику: сейчас этап «${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}» (${(o.services || []).join(', ')}). Сделали фото под студийным светом: кромки и глянец выглядят идеально.\n\nОриентир по выдаче: ${o.dueDate || 'завтра вечером'}. Как закончим финальный контроль, сразу напишем!`;
         const prompt = `Напиши короткое, вежливое, живое сообщение от управляющего студии "${cfg.brand}"${cfg.city ? ' (' + cfg.city + ')' : ''} клиенту ${o.clientName} о ходе работ с ${o.carModel}. Услуги: ${(o.services || []).join(', ')}. Этап: ${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}. Срок: ${o.dueDate}. 3 предложения.`;
         const text = await callGemini(prompt, fallback);
         o.lastAiReport = text;
@@ -2829,7 +2362,7 @@ exception when duplicate_object then null; end $$;`;
         drawing = false;
         o.clientSignature = sigCanvas.toDataURL('image/png');
         saveState();
-        sbUpsertOrder(o);
+
       };
       sigCanvas.addEventListener('mousedown', startDraw);
       sigCanvas.addEventListener('mousemove', moveDraw);
@@ -2843,7 +2376,7 @@ exception when duplicate_object then null; end $$;`;
           ctx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
           o.clientSignature = '';
           saveState();
-          sbUpsertOrder(o);
+
           toast('Подпись очищена');
         };
       }
@@ -2859,7 +2392,7 @@ exception when duplicate_object then null; end $$;`;
 
   function openReviewModal(o) {
     const firstName = (o.clientName || 'Добрый день').split(' ')[0];
-    const msg = `${firstName}, добрый день! На связи ${cfg.brand}.\n\nКак вам результат по вашему ${o.carModel}? Если всё на 5 из 5 — будем очень благодарны за пару слов на Яндекс.Картах или в 2ГИС, это сильно помогает нашей студии!\n\nА если вдруг заметили хоть малейшее замечание — напишите сразу сюда, всё оперативно проверим и поправим без вопросов.`;
+    const msg = `${firstName}, добрый день! На связи ${cfg.brand}.\n\nКак вам результат по вашему ${o.carModel}? Если всё на 5 из 5: будем очень благодарны за пару слов на Яндекс.Картах или в 2ГИС, это сильно помогает нашей студии!\n\nА если вдруг заметили хоть малейшее замечание: напишите сразу сюда, всё оперативно проверим и поправим без вопросов.`;
     const digits = String(o.clientPhone || '').replace(/\D/g, '');
     const waUrl = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
     const body = document.getElementById('tg-preview-body');
@@ -2896,12 +2429,12 @@ exception when duplicate_object then null; end $$;`;
       <div class="drawer-head" style="margin-bottom:12px;">
         <div>
           <div class="page-sub" style="margin:0;">Так клиент видит статус своей машины с телефона</div>
-          <h2 class="page-title" style="font-size:18px;margin-top:3px;">${esc(cfg.brand)} · Трекер #${esc(o.id)}</h2>
+          <h2 class="page-title" style="font-size:18px;margin-top:3px;">${esc(cfg.brand)} · Трекер #${esc(displayNumber(o))}</h2>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-tracker">Закрыть</button>
       </div>
       <div class="tracker-card">
-        <img src="${esc(resolveCarImage(o.carModel, o.carImage))}" alt="${esc(o.carModel)}" style="width:100%;height:170px;object-fit:cover;" />
+        <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" style="width:100%;height:170px;object-fit:cover;" />
         <div style="padding:14px;">
           <div style="font-size:16px;font-weight:700;">${esc(o.carModel)}</div>
           <div class="page-sub">${esc(o.carPlate || '')} · ${(o.services || []).map(esc).join(', ')}</div>
@@ -2931,11 +2464,11 @@ exception when duplicate_object then null; end $$;`;
       .map((z) => `<tr><td style="border:1px solid #bbb;padding:6px;">${esc(z.label)}</td><td style="border:1px solid #bbb;padding:6px;">${esc(MARK_LABELS[defects[z.id]])}</td></tr>`)
       .join('');
     document.getElementById('print-act').innerHTML = `
-      <h2 style="margin:0 0 6px;">АКТ ПРИЁМКИ-ПЕРЕДАЧИ АВТОМОБИЛЯ #${esc(o.id)}</h2>
+      <h2 style="margin:0 0 6px;">АКТ ПРИЁМКИ-ПЕРЕДАЧИ АВТОМОБИЛЯ #${esc(displayNumber(o))}</h2>
       <p style="margin:0 0 14px;color:#444;">Студия: <strong>${esc(cfg.brand)}</strong>${cfg.city ? ' (' + esc(cfg.city) + ')' : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Автомобиль</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carModel)} (${esc(o.carColor)})</td></tr>
-        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Госномер / VIN</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carPlate)} / ${esc(o.carVin || '—')}</td></tr>
+        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Госномер / VIN</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carPlate)} / ${esc(o.carVin || '-')}</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Клиент</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.clientName)}, ${esc(o.clientPhone)}</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Согласованные работы</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc((o.services || []).join(', '))}</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Стоимость</strong></td><td style="border:1px solid #bbb;padding:6px;"><strong>${rub(o.price)}</strong></td></tr>
@@ -2969,13 +2502,15 @@ exception when duplicate_object then null; end $$;`;
     });
     state.orders.forEach((o) => {
       if (!o.clientName || o.clientName.startsWith('Заявка')) return;
-      const key = (o.clientPhone || o.clientName).replace(/\D/g, '') || o.clientName.toLowerCase();
+      const key = String(o.clientPhone||'').replace(/\D/g,'').replace(/^8(\d{10})$/,'7$1') || o.clientName.toLowerCase();
       const carLabel = o.carModel + (o.carPlate ? ' · ' + o.carPlate : '');
       if (byKey.has(key)) {
         const entry = byKey.get(key);
+        entry.ltv=(Number(entry.ltv)||0)+(Number(o.prepayment)||0);
+        if(o.completedAt)entry.visits=(entry.visits||0)+1;
         if (!entry.cars.some((x) => x.startsWith(o.carModel))) {
           entry.cars.push(carLabel);
-          entry.visits = Math.max(entry.visits, entry.cars.length);
+
         }
       } else {
         byKey.set(key, {
@@ -2985,10 +2520,10 @@ exception when duplicate_object then null; end $$;`;
           car: o.carModel,
           plate: o.carPlate || '',
           cars: [carLabel],
-          ltv: Number(o.price) || 0,
-          visits: 1,
+          ltv: Number(o.prepayment) || 0,
+          visits: o.completedAt?1:0,
           lastService: (o.services || [])[0] || 'Детейлинг',
-          lastVisitDate: 'Активный заказ',
+          lastVisitDate: o.completedAt?new Date(o.completedAt).toLocaleDateString('ru-RU'):'Активный заказ',
           nextTouchDays: 14,
           touchReason: 'Контрольный осмотр через 14 дней после выдачи авто',
           vip: (Number(o.price) || 0) >= 150000,
@@ -3029,7 +2564,7 @@ exception when duplicate_object then null; end $$;`;
         const box = card.querySelector(`#vip-msg-${c.id}`);
         box.style.display = 'block';
         box.textContent = 'Подбираем деликатное сообщение для VIP-клиента...';
-        const fallback = `${c.name.split(' ')[0]}, добрый день! С вами управляющий ${cfg.brand}.\n\nПосмотрели по истории обслуживания: на вашем ${c.car} делали «${c.lastService}» уже ${c.lastVisitDate}. Чтобы покрытие дальше держало сильный гидрофоб, рекомендуем заехать на плановую профилактику — для постоянных клиентов делаем комплексную мойку и обновление топа за 3 часа.\n\nПодсказать свободное окно на этой неделе?`;
+        const fallback = `${c.name.split(' ')[0]}, добрый день! С вами управляющий ${cfg.brand}.\n\nПосмотрели по истории обслуживания: на вашем ${c.car} делали «${c.lastService}» уже ${c.lastVisitDate}. Чтобы покрытие дальше держало сильный гидрофоб, рекомендуем заехать на плановую профилактику: для постоянных клиентов делаем комплексную мойку и обновление топа за 3 часа.\n\nПодсказать свободное окно на этой неделе?`;
         const msg = await callGemini(`Напиши деликатное сообщение возврата от "${cfg.brand}" клиенту ${c.name} (${c.car}, ${c.lastService} ${c.lastVisitDate}). 3 предложения.`, fallback);
         c.lastMsg = msg;
         saveState();
@@ -3037,7 +2572,7 @@ exception when duplicate_object then null; end $$;`;
         toast('Сообщение возврата готово');
       };
       card.querySelector('[data-tg]').onclick = async () => {
-        const txt = c.lastMsg || `Напоминание по VIP: ${c.name} (${c.car}) — ${c.touchReason}`;
+        const txt = c.lastMsg || `Напоминание по VIP: ${c.name} (${c.car}): ${c.touchReason}`;
         const r = await sendTelegram(`Возврат VIP (${c.name}, ${c.phone}):\n\n${txt}`);
         if (r.ok) toast('Отправлено в Telegram');
         else showTelegramPreviewModal(`Возврат VIP · ${c.name}`, txt);
@@ -3112,7 +2647,7 @@ exception when duplicate_object then null; end $$;`;
 
     const carName = document.getElementById('calc-car-name').value.trim() || 'ваш автомобиль';
     const clientName = document.getElementById('calc-client-name').value.trim() || 'Добрый день';
-    const lines = picked.map((p, i) => `${i + 1}. ${p.title} — ${rub(p.price)}`);
+    const lines = picked.map((p, i) => `${i + 1}. ${p.title}: ${rub(p.price)}`);
     document.getElementById('calc-kp-text').textContent = [
       `${clientName}, подготовили расчёт для ${carName} в ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}:`,
       '',
@@ -3132,15 +2667,11 @@ exception when duplicate_object then null; end $$;`;
   let finSelectedBar = null;
 
   function renderAnalytics() {
-    const totalRev = state.orders.reduce((s, o) => s + (Number(o.price) || 0), 0);
-    const totalFilm = state.orders.reduce((s, o) => s + calcOrderEcon(o).filmCost, 0);
-    const totalFilmMeters = state.orders.reduce((s, o) => s + calcOrderEcon(o).totalMeters, 0);
-    const totalMasters = state.orders.reduce((s, o) => s + calcOrderEcon(o).masterPay, 0);
-    const totalTax = state.orders.reduce((s, o) => s + calcOrderEcon(o).taxAmount, 0);
-    const totalProfit = state.orders.reduce((s, o) => s + calcOrderEcon(o).profit, 0);
-    const marginPctAll = totalRev > 0 ? Math.round((totalProfit / totalRev) * 100) : 0;
-    const busyBaysCnt = new Set(state.orders.filter((o) => o.bayId && o.stage !== 'ready').map((o) => Number(o.bayId))).size;
-    const bayLoadPct = Math.round((busyBaysCnt / BAYS.length) * 100);
+    const today=Studio.day();
+    const month=period(today.slice(0,8)+'01',today);
+    const {cash:totalRev,film:totalFilm,meters:totalFilmMeters,masters:totalMasters,tax:totalTax,profit:totalProfit}=month;
+    const due=state.orders.reduce((sum,o)=>sum+Studio.due(o),0);
+    const marginPctAll=month.sales?Math.round(totalProfit/month.sales*100):0;
     const taxPct = Math.max(0, Math.min(50, Number(cfg.taxPct) || 0));
     const curSym = getCurObj().sym;
     const planTarget = Number(cfg.planTarget) || 2500000;
@@ -3191,18 +2722,18 @@ exception when duplicate_object then null; end $$;`;
       planBox.querySelector('#inp-plan-target').onchange = (e) => {
         const entered = Number(e.target.value) || 0;
         cfg.planTarget = Math.max(100000, Math.round(entered / getCurObj().rate) || 2500000);
-        saveCfg();
+        saveCfg();saveStudioSettings();
         renderAnalytics();
       };
       planBox.querySelectorAll('[data-tax-preset]').forEach((btn) => {
         btn.onclick = () => {
           const prevTax = cfg.taxPct;
           cfg.taxPct = Number(btn.dataset.taxPreset) || 0;
-          saveCfg();
+        saveCfg();saveStudioSettings();
           renderAll();
           toast(cfg.taxPct > 0 ? `Налог установлен: ${cfg.taxPct}%` : 'Учёт налога отключён (0%)', () => {
             cfg.taxPct = prevTax;
-            saveCfg();
+        saveCfg();saveStudioSettings();
             renderAll();
             toast(`Налог возвращён: ${prevTax}%`);
           });
@@ -3210,18 +2741,24 @@ exception when duplicate_object then null; end $$;`;
       });
       planBox.querySelector('#inp-tax-pct').onchange = (e) => {
         cfg.taxPct = Math.max(0, Math.min(50, Number(e.target.value) || 0));
-        saveCfg();
+        saveCfg();saveStudioSettings();
         renderAll();
       };
     }
 
+    const ordWord = (n) => {
+      const m10 = n % 10, m100 = n % 100;
+      if (m10 === 1 && m100 !== 11) return 'заказ';
+      if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'заказа';
+      return 'заказов';
+    };
     document.getElementById('fin-kpi-grid').innerHTML = `
       <div class="kpi-card kpi-hero-accent">
-        <div class="kpi-label">Чистая прибыль студии</div>
+        <div class="kpi-label">Маржа за месяц</div>
         <div class="kpi-value" style="color:var(--live);">${rub(totalProfit)}</div>
-        <div class="kpi-foot"><span class="kpi-delta-pill">${marginPctAll}% маржа</span> · чистыми на руки</div>
+        <div class="kpi-foot">${marginPctAll}% · завершено ${month.count} ${ordWord(month.count)}</div>
       </div>
-      <div class="kpi-card"><div class="kpi-label">Общая выручка</div><div class="kpi-value">${rub(totalRev)}</div><div class="kpi-foot">${state.orders.length} активных авто</div></div>
+      <div class="kpi-card"><div class="kpi-label">Поступления за месяц</div><div class="kpi-value">${rub(totalRev)}</div><div class="kpi-foot">Остаток по заказам ${rub(due)}</div></div>
       <div class="kpi-card"><div class="kpi-label">Закупка плёнки</div><div class="kpi-value" style="color:var(--accent);">${rub(totalFilm)}</div><div class="kpi-foot">Расход ${totalFilmMeters.toFixed(1)} пог. м</div></div>
       <div class="kpi-card"><div class="kpi-label">Фонд оплаты мастерам</div><div class="kpi-value">${rub(totalMasters)}</div><div class="kpi-foot">${taxPct > 0 ? 'Налог ' + taxPct + '%: ' + rub(totalTax) : 'Без учёта налога'}</div></div>
     `;
@@ -3236,69 +2773,59 @@ exception when duplicate_object then null; end $$;`;
     }
     if (chartsSec) {
       const nW = finChartWeeks;
-      const weekMults12 = [0.68, 0.74, 0.71, 0.82, 0.79, 0.88, 0.84, 0.91, 0.86, 0.95, 0.92, 1.0];
-      const mults = weekMults12.slice(12 - nW);
-      const today = new Date();
-      const weekLabels = mults.map((_, i) => {
-        if (i === nW - 1) return 'Тек.';
-        const d = new Date(today.getTime() - (nW - 1 - i) * 7 * 86400000);
-        return d.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' }).replace('.', '');
-      });
-
+      const mondayOffset=(new Date(today).getUTCDay()+6)%7;
+      const starts=Array.from({length:nW},(_,i)=>Studio.day(new Date(),-mondayOffset-(nW-1-i)*7));
+      const weeks=starts.map((from,i)=>period(from,i===nW-1?today:Studio.day(new Date(),-mondayOffset-(nW-1-i)*7+6)));
+      const weekLabels=starts.map((day,i)=>i===nW-1?'Тек.':new Date(day).toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}));
       const metricsMeta = {
         revenue: {
-          label: 'Выручка',
-          sub: 'Динамика кассы (сплошная) vs чистая прибыль (пунктир)',
+          label:'Поступления',sub:'Получено за неделю · пунктиром показана маржа завершённых заказов',
           color: '#f3f4f6',
           secColor: '#3dd68c',
           fmt: (v) => rub(v),
           shortFmt: (v) => `${Math.round((v * getCurObj().rate) / 1000)}к`,
-          primary: mults.map((m) => Math.round(totalRev * m)),
-          secondary: mults.map((m, idx) => Math.round(totalProfit * (m * (0.94 + (idx % 3) * 0.03))))
+          primary:weeks.map(w=>w.cash),secondary:weeks.map(w=>w.profit)
         },
         profit: {
-          label: 'Чистая прибыль',
-          sub: 'Чистая маржа студии по неделям после плёнки и % мастерам',
+          label:'Маржа',sub:'По завершённым заказам · пунктиром показаны выплаты мастерам',
           color: '#3dd68c',
           secColor: '#9da4b2',
           fmt: (v) => rub(v),
           shortFmt: (v) => `${Math.round((v * getCurObj().rate) / 1000)}к`,
-          primary: mults.map((m, idx) => Math.round(totalProfit * (idx === nW - 1 ? 1 : m * 0.97))),
-          secondary: mults.map((m) => Math.round(totalMasters * m))
+          primary:weeks.map(w=>w.profit),secondary:weeks.map(w=>w.masters)
         },
         film: {
           label: 'Расход плёнки',
-          sub: 'Списание полиуретана (пог. м) vs себестоимость закупки',
+          sub:'Плёнка по завершённым заказам · пунктиром показаны обрезки',
           color: '#e63946',
           secColor: '#f0b45a',
           fmt: (v) => `${Number(v).toFixed(1)} м`,
           shortFmt: (v) => `${Math.round(v)}м`,
-          primary: mults.map((m, idx) => Number((Math.max(12, totalFilmMeters) * (idx === nW - 1 ? 1 : m)).toFixed(1))),
-          secondary: mults.map((m) => Number((Math.max(10, totalFilmMeters) * m * 0.78).toFixed(1)))
+          primary:weeks.map(w=>w.meters),secondary:weeks.map(w=>w.waste)
         },
         load: {
           label: 'Загрузка боксов',
-          sub: 'Средний % занятости 4 рабочих постов за неделю',
+          sub:'Доля забронированных часов по записям · предыдущая неделя показана пунктиром',
           color: '#6cb4ff',
           secColor: '#3dd68c',
           fmt: (v) => `${Math.round(v)}%`,
           shortFmt: (v) => `${Math.round(v)}%`,
-          primary: mults.map((m, idx) => idx === nW - 1 ? bayLoadPct : Math.min(98, Math.max(42, Math.round(bayLoadPct * m + 8)))),
-          secondary: mults.map(() => 75)
+          primary:weeks.map(w=>w.load),secondary:weeks.map((_,i)=>weeks[i-1]?.load||0)
         }
       };
 
       const curM = metricsMeta[finChartMetric] || metricsMeta.revenue;
       const selIdx = (finSelectedBar !== null && finSelectedBar < nW) ? finSelectedBar : (nW - 1);
       const selVal = curM.primary[selIdx];
-      const prevVal = curM.primary[Math.max(0, selIdx - 1)] || selVal || 1;
-      const deltaPct = selIdx > 0 ? Math.round(((selVal - prevVal) / Math.max(1, prevVal)) * 100) : 0;
+      const prevVal=curM.primary[Math.max(0,selIdx-1)];
+      const deltaPct=selIdx&&prevVal?Math.round((selVal-prevVal)/Math.abs(prevVal)*100):0;
 
       // Distortion-free hybrid chart: HTML axes & round dots + non-scaling-stroke SVG paths
       const W = 1000, H = 400;
       const maxY = Math.max(1, ...curM.primary, ...curM.secondary) * 1.12;
       const xPctAt = (i) => (nW === 1 ? 50 : 3.5 + (i / (nW - 1)) * 93);
-      const yPctAt = (v) => 8 + (1 - Math.max(0, v) / maxY) * 84;
+      const minY=Math.min(0,...curM.primary,...curM.secondary);
+      const yPctAt=v=>8+(1-(v-minY)/(maxY-minY))*84;
       const xSvg = (i) => (xPctAt(i) / 100) * W;
       const ySvg = (v) => (yPctAt(v) / 100) * H;
 
@@ -3338,7 +2865,7 @@ exception when duplicate_object then null; end $$;`;
 
       const maxBar = Math.max(1, ...curM.primary);
       const barsHtml = curM.primary.map((v, i) => {
-        const hPct = Math.max(10, Math.round((v / maxBar) * 100));
+        const hPct=Math.min(100,Math.round(Math.abs(v)/maxBar*100));
         const active = i === selIdx;
         return `
           <button type="button" class="fb-col ${active ? 'is-active' : ''}" data-fin-bar="${i}" title="${esc(weekLabels[i])}: ${esc(curM.fmt(v))}">
@@ -3454,9 +2981,6 @@ exception when duplicate_object then null; end $$;`;
 
   // ── Integrations View ────────────────────────────────────────────────────
   function renderIntegrations() {
-    document.getElementById('sql-preview').textContent = SQL_SCHEMA;
-    document.getElementById('sb-url').value = cfg.sbUrl;
-    document.getElementById('sb-key').value = cfg.sbKey;
     document.getElementById('tg-token').value = cfg.tgToken;
     document.getElementById('tg-chat').value = cfg.tgChat;
     document.getElementById('ai-key').value = cfg.aiKey;
@@ -3477,9 +3001,6 @@ exception when duplicate_object then null; end $$;`;
       b24Log.style.display = bitrixLogs.length ? '' : 'none';
     }
 
-    const sbB = document.getElementById('sb-badge');
-    sbB.textContent = cfg.sbConnected ? 'Онлайн' : 'Локально';
-    sbB.className = 'pill ' + (cfg.sbConnected ? 'pill-ok' : 'pill-vip');
 
     const tgB = document.getElementById('tg-badge');
     tgB.textContent = cfg.tgConnected ? 'Подключён' : 'Не подключён';
@@ -3490,7 +3011,7 @@ exception when duplicate_object then null; end $$;`;
     aiB.className = 'pill ' + (cfg.aiConnected ? 'pill-ok' : 'pill-vip');
   }
 
-  function openNewOrderModal(preselectBay) {
+  function openNewOrderModal(preselectBay,booking={day:Studio.day(),start:540,end:660}) {
     const masterMode = isMasterMode();
     newOrderPhotoData = null;
     const modal = document.querySelector('#new-order-modal .modal');
@@ -3498,13 +3019,13 @@ exception when duplicate_object then null; end $$;`;
     const rollOpts = '<option value="">Без плёнки (полировка / шумка)</option>' +
       (state.rolls || []).map((r) => {
         const u = getRollUsage(r.id);
-        const lbl = masterMode ? `${r.name} (остаток ${u.left} м)` : `${r.name} — ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
+        const lbl = !isOwnerMode() ? `${r.name} (остаток ${u.left} м)` : `${r.name}: ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
         return `<option value="${esc(r.id)}">${esc(lbl)}</option>`;
       }).join('');
     const bayOpts = '<option value="">Без бокса (в очередь / приёмка)</option>' +
       BAYS.map((b) => {
-        const busy = state.orders.find((o) => Number(o.bayId) === b.id && o.stage !== 'ready');
-        const statusTxt = busy ? ` — занят (${busy.carModel})` : ' — СВОБОДЕН';
+        const busy=state.orders.find(o=>+o.bayId===b.id&&Studio.occupied(o,booking.day)&&Studio.slot(o).start<booking.end&&Studio.slot(o).end>booking.start);
+        const statusTxt = busy ? `: занят (${busy.carModel})` : ': СВОБОДЕН';
         return `<option value="${b.id}" ${Number(preselectBay) === b.id ? 'selected' : ''}>${esc(b.name)} · ${esc(b.spec)}${esc(statusTxt)}</option>`;
       }).join('');
 
@@ -3512,7 +3033,7 @@ exception when duplicate_object then null; end $$;`;
       <div class="drawer-head" style="margin-bottom:12px;">
         <div>
           <h2 class="page-title" style="font-size:18px;">${masterMode ? `Принять авто в работу (${esc(activeMasterName)})` : 'Принять автомобиль в работу'}</h2>
-          <p class="page-sub">${masterMode ? 'Быстрая приёмка с телефона: авто сразу закрепится за вами и появится у владельца в CRM и Telegram.' : 'Машина сразу попадёт в воронку и при необходимости займёт выбранный бокс.'}</p>
+          <p class="page-sub">${masterMode ? 'После приёмки автомобиль закрепится за вами и появится в воронке владельца.' : 'Машина сразу попадёт в воронку и при необходимости займёт выбранный бокс.'}</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-new-modal">Закрыть</button>
       </div>
@@ -3564,7 +3085,7 @@ exception when duplicate_object then null; end $$;`;
           </div>
           <div class="field">
             <label>Расход плёнки (пог. м)</label>
-            <input name="filmMeters" class="input mono" type="number" step="0.5" value="${masterMode ? '0' : '16'}" />
+            <input name="filmMeters" class="input mono" type="number" step="0.5" value="0" min="0" />
           </div>
         </div>
         ${masterMode ? `
@@ -3588,7 +3109,7 @@ exception when duplicate_object then null; end $$;`;
           <div class="field-row">
             <div class="field">
               <label>Сумма клиенту (₽)</label>
-              <input name="price" class="input mono" type="number" value="240000" />
+              <input name="price" class="input mono" type="number" min="0" value="${document.body.dataset.demo==='true'?240000:0}" />
             </div>
             <div class="field">
               <label>Рабочий бокс</label>
@@ -3609,6 +3130,7 @@ exception when duplicate_object then null; end $$;`;
             </div>
           </div>
         `}
+        ${slotFields(booking)}<p class="page-sub">Время учитывается только для заявок с боксом.</p>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
           <button type="button" class="btn btn-ghost" id="btn-cancel-new-modal">Отмена</button>
           <button type="submit" class="btn btn-primary">${masterMode ? 'Принять в работу' : 'Добавить в воронку'}</button>
@@ -3662,7 +3184,11 @@ exception when duplicate_object then null; end $$;`;
       };
     }
 
-    modal.querySelector('#new-order-form').onsubmit = handleNewOrderSubmit;
+    const form=modal.querySelector('#new-order-form');
+    form.elements.rollId.onchange=()=>{if(!form.elements.rollId.value)form.elements.filmMeters.value='0'};
+    form.onsubmit=handleNewOrderSubmit;
+    const updateTime=()=>{const el=form.querySelector('.slot-fields');el.hidden=!form.elements.bayId.value;el.style.display=el.hidden?'none':'';el.nextElementSibling.hidden=el.hidden};
+    form.elements.bayId.onchange=updateTime; updateTime();
     document.getElementById('new-order-modal').classList.add('open');
   }
 
@@ -3671,27 +3197,27 @@ exception when duplicate_object then null; end $$;`;
     const masterMode = isMasterMode();
     const fd = new FormData(e.target);
     const bayId = fd.get('bayId') ? Number(fd.get('bayId')) : null;
-    const imgs = ['assets/bmw-m4.jpg', 'assets/porsche-cayenne.jpg', 'assets/merc-g63.jpg', 'assets/audi-rs6.jpg'];
     const rollId = String(fd.get('rollId') || '').trim();
     const rollObj = getRoll(rollId);
     const meters = Number(fd.get('filmMeters')) || 0;
     const svcs = String(fd.get('services') || '').split(',').map((s) => s.trim()).filter(Boolean);
     const assignedMaster = masterMode ? activeMasterName : String(fd.get('masterName') || 'Не назначен').trim();
     const newOrder = {
-      id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
+      id: 'RD-'+CrmSync.uid(),
       carModel: String(fd.get('carModel') || '').trim(),
       carPlate: String(fd.get('carPlate') || '').trim(),
       carColor: 'Уточнить при приёмке',
-      carImage: newOrderPhotoData || pickCarImage(String(fd.get('carModel') || '').trim()),
+      carImage: newOrderPhotoData || '',
       clientName: String(fd.get('clientName') || '').trim() || (masterMode ? 'Клиент (приёмка мастера)' : 'Клиент'),
       clientPhone: masterMode ? '' : String(fd.get('clientPhone') || '').trim(),
       services: svcs.length ? svcs : ['Приёмка / уточнить услуги'],
-      stage: bayId ? 'work' : (masterMode ? 'inspect' : 'new'),
+      stage:bayId?(readSlot(e.target).day>Studio.day()||readSlot(e.target).start>Studio.nowMinutes()?'inspect':'work'):(masterMode?'inspect':'new'),
+      slot:bayId?readSlot(e.target):null,
       bayId,
       masterName: assignedMaster,
       price: masterMode ? 0 : (Number(fd.get('price')) || 0),
       prepayment: 0,
-      rollId: rollId || (meters > 0 ? 'roll-suntek' : ''),
+      rollId,
       filmMeters: meters,
       filmWasteMeters: 0,
       filmCostPerM: rollObj ? rollObj.costPerM : 4800,
@@ -3705,12 +3231,13 @@ exception when duplicate_object then null; end $$;`;
       checklist: DEFAULT_CHECKLIST.map((item, idx) => ({ ...item, done: idx === 0 && Boolean(bayId) })),
       photos: newOrderPhotoData ? [{ tag: 'До', src: newOrderPhotoData }] : [],
     };
+    if(!rollId&&meters>0){toast('Выберите рулон или укажите нулевой расход');return}
+    if(!requireValid(newOrder))return;
     state.orders.unshift(newOrder);
-    saveState();
-    sbUpsertOrder(newOrder);
+    const accepted=saveState();
     closeNewOrderModal();
     renderAll();
-    toast(`Авто ${newOrder.carModel} добавлено в работу`);
+    accepted.then(ok=>{if(ok)toast('Добавлено: '+newOrder.carModel)});
 
     if (masterMode && (cfg.tgConnected || cfg.tgServerMode)) {
       const bayObj = BAYS.find((b) => b.id === bayId);
@@ -3719,7 +3246,7 @@ exception when duplicate_object then null; end $$;`;
         `🚗 ${newOrder.carModel}${newOrder.carPlate ? ' · ' + newOrder.carPlate : ''}`,
         `📦 ${bayObj ? bayObj.name + ' (' + bayObj.spec + ')' : 'Приёмка и осмотр'}`,
         `🔧 ${newOrder.services.join(', ')}`,
-        meters > 0 ? `🎞 Плёнка: ${rollObj ? rollObj.name : 'PPF'} — ${meters} м` : null,
+        meters > 0 ? `🎞 Плёнка: ${rollObj ? rollObj.name : 'PPF'}: ${meters} м` : null,
         newOrder.notes ? `📝 ${newOrder.notes}` : null,
         '💰 Укажите сумму клиенту в карточке CRM.',
       ].filter(Boolean).join('\n'));
@@ -3766,109 +3293,22 @@ exception when duplicate_object then null; end $$;`;
     renderIntegrations();
   }
 
-  async function pollCloudOrders() {
-    if (!cfg.sbConnected || document.hidden) return;
-    if (activeOrderId) return; // don't clobber open drawer while user is editing
-    try {
-      const r = cfg.cloudProxy
-        ? await fetch('/api/orders', { cache: 'no-store' })
-        : await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
-            headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
-          });
-      if (!r.ok) return;
-      const rows = await r.json();
-      if (!Array.isArray(rows) || !rows.length) return;
-      const prevIds = state.orders.map((o) => [o.id, o.stage, o.price, o.filmMeters, o.masterName, o.bayId, o.prepayment || 0, (o.checklist || []).filter((c) => c.done).length].join(':')).join('|');
-      const nextOrders = rows.map(rowToOrder).filter((o) => !sessionDeletedIds.has(o.id));
-      const nextIds = nextOrders.map((o) => [o.id, o.stage, o.price, o.filmMeters, o.masterName, o.bayId, o.prepayment || 0, (o.checklist || []).filter((c) => c.done).length].join(':')).join('|');
-      if (prevIds !== nextIds) {
-        const added = nextOrders.find((n) => !state.orders.some((o) => o.id === n.id));
-        state.orders = nextOrders;
-        saveState();
-        renderAll();
-        if (added) {
-          toast(`Прилетела новая заявка: ${added.carModel} (${added.source || 'Cloud'})`);
-        }
+  async function loadChannels(){
+    try{
+      const data=await (await fetch('/api/config',{cache:'no-store'})).json();
+      if(data.tgServerMode){
+        cfg.tgServerMode=true;
+        if(!cfg.tgChat)cfg.tgChat=data.tgChat||'';
+        cfg.tgConnected=!!cfg.tgChat;
       }
-    } catch {}
-  }
-
-  async function hydrateFromCloudConfig() {
-    if (!window.location.protocol.startsWith('http') || window.location.hostname.endsWith('github.io')) return;
-    try {
-      const resp = await fetch('/api/config', { cache: 'no-store' });
-      if (!resp.ok) return;
-      const data = await resp.json();
-      let changed = false;
-      if (data.sbProxy || (data.sbUrl && data.sbKey)) {
-        if (data.sbProxy) {
-          cfg.sbUrl = '';
-          cfg.sbKey = '';
-        } else {
-          cfg.sbUrl = data.sbUrl;
-          cfg.sbKey = data.sbKey;
-        }
-        cfg.sbConnected = true;
-        cfg.cloudProxy = true;
-        changed = true;
-      }
-      if (data.tgServerMode) {
-        cfg.tgServerMode = true;
-        if (data.tgChat && !cfg.tgChat) cfg.tgChat = data.tgChat;
-        if (cfg.tgChat) cfg.tgConnected = true;
-        changed = true;
-        const hintEl = document.getElementById('tg-webhook-hint');
-        if (hintEl) {
-          hintEl.innerHTML = 'Бот <strong>@rd_tuningbot</strong> уже подключён на сервере! Откройте <a href="https://t.me/rd_tuningbot" target="_blank" rel="noopener" style="color:var(--accent);">t.me/rd_tuningbot</a>, нажмите /start, вставьте ваш Chat ID выше и нажмите «Проверить связь» — сообщение сразу прилетит (Bot Token вводить не нужно).';
-        }
-      }
-      if (changed) saveCfg();
-      if (cfg.sbConnected) {
-        const r = cfg.cloudProxy
-          ? await fetch('/api/orders', { cache: 'no-store' })
-          : await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
-              headers: { apikey: cfg.sbKey, Authorization: `Bearer ${cfg.sbKey}` },
-            });
-        if (r.ok) {
-          const rows = await r.json();
-          if (rows.length > 0) {
-            state.orders = rows.map(rowToOrder);
-            saveState();
-            window.OPS_MODULE?.reapplyAutoLeads?.();
-          } else if (state.orders.length > 0) {
-            if (cfg.cloudProxy) {
-              await fetch('/api/orders', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(state.orders.map(orderToRow)),
-              });
-            } else {
-              await fetch(`${cfg.sbUrl}/rest/v1/detailing_orders`, {
-                method: 'POST',
-                headers: {
-                  apikey: cfg.sbKey,
-                  Authorization: `Bearer ${cfg.sbKey}`,
-                  'Content-Type': 'application/json',
-                  Prefer: 'resolution=merge-duplicates',
-                },
-                body: JSON.stringify(state.orders.map(orderToRow)),
-              });
-            }
-          }
-        }
-      }
-      renderAll();
-      if (!window.__cloudPollTimer) {
-        window.__cloudPollTimer = setInterval(pollCloudOrders, 5000);
-      }
-    } catch {}
+    }catch{}
   }
 
   function init() {
     ensureDynamicContainers();
     document.body.dataset.activeView = activeView;
     renderAll();
-    hydrateFromCloudConfig();
+    loadChannels();
 
     const toggleMobileSidebar = (force) => {
       const sb = document.getElementById('sidebar');
@@ -3910,7 +3350,7 @@ exception when duplicate_object then null; end $$;`;
       if (key === 'status') target = drawer.querySelector('[data-dr-sec="status"]');
       else if (key === 'map') target = drawer.querySelector('.drawer-section:has(.car-svg)');
       else if (key === 'econ') target = drawer.querySelector('.drawer-section:has(#ec-price), .drawer-section:has(#ec-meters)');
-      else if (key === 'photos') target = drawer.querySelector('.drawer-section:has(.photo-grid), .drawer-section:has(#photo-upload)');
+      else if (key === 'photos') target = drawer.querySelector('.drawer-section:has(#inp-photo-before)');
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
@@ -3925,7 +3365,7 @@ exception when duplicate_object then null; end $$;`;
       }, { passive: true });
     }
 
-    // Role switcher (Владелец / Менеджер / Мастер) — strictly disabled when logged in as staff!
+    // Role switcher (Владелец / Менеджер / Мастер): strictly disabled when logged in as staff!
     document.getElementById('role-owner').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'owner'; renderAll(); toast('Режим: Владелец студии'); };
     const roleMgrBtn = document.getElementById('role-manager');
     if (roleMgrBtn) {
@@ -3933,7 +3373,7 @@ exception when duplicate_object then null; end $$;`;
         if (isRoleSwitchLocked()) return;
         currentRole = 'manager';
         renderAll();
-        toast('Режим менеджера — без маржи, ключей API, удаления и выгрузки базы');
+        toast('Режим менеджера: без маржи, ключей API, удаления и выгрузки базы');
       };
     }
     const mgrSelect = document.getElementById('active-manager-select');
@@ -3946,7 +3386,7 @@ exception when duplicate_object then null; end $$;`;
         renderAll();
       };
     }
-    document.getElementById('role-master').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'master'; renderAll(); toast(`Режим мастера (${activeMasterName}) — цены закупки и телефоны скрыты`); };
+    document.getElementById('role-master').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'master'; renderAll(); toast(`Режим мастера (${activeMasterName}): цены закупки и телефоны скрыты`); };
     document.getElementById('active-master-select').value = activeMasterName;
     document.getElementById('active-master-select').onchange = (e) => {
       if (masterNameLocked || isRoleSwitchLocked()) return;
@@ -3983,18 +3423,18 @@ exception when duplicate_object then null; end $$;`;
         const fd = new FormData(e.target);
         const name = String(fd.get('name') || '').trim();
         state.rolls.push({
-          id: 'roll-' + Date.now(),
+          id: 'roll-'+CrmSync.uid(),
           name,
           brand: name.split(/\s+/)[0] || 'PPF',
           costPerM: Number(fd.get('costPerM')) || 4500,
           totalM: Number(fd.get('totalM')) || 15,
           baseUsedM: 0,
         });
-        saveState();
+        const accepted=saveState();
         closeRoll();
         rollForm.reset();
         renderAll();
-        toast(`Рулон «${name}» добавлен на склад`);
+        accepted.then(ok=>{if(ok)toast('Рулон добавлен на склад')});
       };
     }
 
@@ -4016,7 +3456,7 @@ exception when duplicate_object then null; end $$;`;
     if (simTgBtnEl) {
       simTgBtnEl.onclick = () => {
         const sample = {
-          id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
+          id: 'RD-'+CrmSync.uid(),
           carModel: 'Audi RS6 Performance',
           carPlate: 'Новая заявка',
           carColor: 'Nardo Grey',
@@ -4028,7 +3468,7 @@ exception when duplicate_object then null; end $$;`;
           bayId: null,
           masterName: 'Не назначен',
           price: 280000,
-          rollId: 'roll-suntek',
+          rollId: '',
           filmMeters: 16.5,
           filmWasteMeters: 0,
           filmCostPerM: 4800,
@@ -4042,7 +3482,7 @@ exception when duplicate_object then null; end $$;`;
         };
         state.orders.unshift(sample);
         saveState();
-        sbUpsertOrder(sample);
+
         renderAll();
         toast('Новая заявка добавлена в воронку');
       };
@@ -4058,14 +3498,15 @@ exception when duplicate_object then null; end $$;`;
     document.getElementById('btn-calc-to-order').onclick = () => {
       const cl = CALC_CLASSES.find((x) => x.id === calcClassId) || CALC_CLASSES[0];
       const picked = CALC_SERVICES.filter((s) => calcSelected.has(s.id));
+      if(!picked.length){toast('Выберите хотя бы одну услугу');return}
       const total = picked.reduce((sum, s) => sum + Math.round((s.base * cl.mult) / 1000) * 1000, 0);
       const meters = picked.reduce((sum, s) => sum + s.meters * (cl.mult > 1.15 ? 1.1 : 1), 0);
       const order = {
-        id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
+        id: 'RD-'+CrmSync.uid(),
         carModel: document.getElementById('calc-car-name').value.trim() || 'Авто из калькулятора',
         carPlate: 'Расчёт КП',
         carColor: cl.label,
-        carImage: 'assets/bmw-m4.jpg',
+        carImage: '',
         clientName: document.getElementById('calc-client-name').value.trim() || 'Клиент',
         clientPhone: '',
         services: picked.map((p) => p.title),
@@ -4073,7 +3514,7 @@ exception when duplicate_object then null; end $$;`;
         bayId: null,
         masterName: 'Не назначен',
         price: total,
-        rollId: meters > 0 ? 'roll-suntek' : '',
+        rollId: '',
         filmMeters: Number(meters.toFixed(1)),
         filmWasteMeters: 0,
         filmCostPerM: 4800,
@@ -4086,16 +3527,12 @@ exception when duplicate_object then null; end $$;`;
         defects: {},
       };
       state.orders.unshift(order);
-      saveState();
-      sbUpsertOrder(order);
+      const accepted=saveState();
       renderAll();
       switchView('pipeline');
-      toast('Заявка из калькулятора добавлена в воронку');
+      accepted.then(ok=>{if(ok)toast('Заявка из калькулятора добавлена в воронку')});
     };
 
-    document.getElementById('btn-copy-sql').onclick = async () => { await copyToClipboard(SQL_SCHEMA); toast('SQL-схема скопирована'); };
-    document.getElementById('btn-sb-connect').onclick = sbConnectAndSync;
-    document.getElementById('btn-sb-disconnect').onclick = () => { cfg.sbConnected = false; saveCfg(); renderAll(); toast('Локальный режим'); };
 
     document.getElementById('btn-tg-test').onclick = async () => {
       cfg.tgToken = document.getElementById('tg-token').value.trim();
@@ -4111,7 +3548,7 @@ exception when duplicate_object then null; end $$;`;
         cfg.tgServerMode = Boolean(r.server);
         saveCfg();
         renderAll();
-        toast('Telegram-бот подключён — сообщение пришло вам в чат!');
+        toast('Telegram-бот подключён: сообщение пришло вам в чат!');
       } else {
         toast('Ошибка Telegram: ' + (r.desc || 'проверьте Bot Token и нажмите /start в боте'));
       }
@@ -4148,40 +3585,17 @@ exception when duplicate_object then null; end $$;`;
     document.getElementById('btn-save-brand').onclick = () => {
       cfg.brand = document.getElementById('cfg-brand').value.trim() || 'Detailing Studio';
       cfg.city = document.getElementById('cfg-city').value.trim() || '';
-      saveCfg();
-      renderAll();
-      toast(`Сохранено: ${cfg.brand}`);
+      saveCfg();renderAll();
+      saveStudioSettings()?.then(ok=>{if(ok)toast('Сохранено: '+cfg.brand)});
     };
     document.getElementById('btn-copy-brand-url').onclick = copyBrandUrl;
     document.getElementById('btn-share-brand').onclick = copyBrandUrl;
-
-    document.getElementById('btn-clear-demo').onclick = () => {
-      state.orders = [];
-      state.clients = [];
-      saveState();
-      renderAll();
-      toast('Список заказов очищен');
-    };
-    document.getElementById('btn-restore-demo').onclick = () => {
-      state = {
-        orders: structuredClone(DEFAULT_ORDERS),
-        clients: structuredClone(DEFAULT_CLIENTS),
-        rolls: structuredClone(DEFAULT_ROLLS),
-      };
-      saveState();
-      renderAll();
-      toast('Данные сброшены по умолчанию');
-    };
 
     document.getElementById('order-drawer-backdrop').onclick = (e) => { if (e.target.id === 'order-drawer-backdrop') closeOrderDrawer(); };
     document.getElementById('new-order-modal').onclick = (e) => { if (e.target.id === 'new-order-modal') closeNewOrderModal(); };
     document.getElementById('tracker-modal').onclick = (e) => { if (e.target.id === 'tracker-modal') document.getElementById('tracker-modal').classList.remove('open'); };
 
-    const trackId = new URLSearchParams(window.location.search).get('track');
-    if (trackId) {
-      const target = state.orders.find((o) => o.id === trackId);
-      if (target) openTrackerModal(target);
-    }
+    let trackId=new URLSearchParams(location.search).get('track');
 
     // Bridge for ops-module.js (Avito/MAX/WABA chats, Megafon VATS, Loyalty, Security)
     window.CRM_BRIDGE = {
@@ -4227,10 +3641,6 @@ exception when duplicate_object then null; end $$;`;
         if (patch.dueDate != null) target.dueDate = String(patch.dueDate);
         if (patch.notes != null) target.notes = String(patch.notes);
         saveState();
-        sbUpsertOrder(target);
-        if (target.stage === 'ready' && prevStage !== 'ready') {
-          window.OPS_MODULE?.onOrderCompleted?.(target);
-        }
         renderAll();
         return target;
       },
@@ -4238,15 +3648,46 @@ exception when duplicate_object then null; end $$;`;
         sessionRoleLocked = Boolean(locked);
         renderRoleUi();
       },
-      applyServerCrmState: (srv) => {
-        if (!srv || !Array.isArray(srv.orders)) return;
-        suppressServerPush = true;
-        state.orders = srv.orders;
-        if (Array.isArray(srv.clients) && srv.clients.length) state.clients = srv.clients;
-        if (Array.isArray(srv.rolls) && srv.rolls.length) state.rolls = srv.rolls;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-        suppressServerPush = false;
+      getMaster:()=>activeMasterName,
+      setTeam(staff,demo){
+        document.querySelectorAll('#btn-daily-tg-top,#btn-daily-tg-fin,#btn-daily-tg-side').forEach(button=>{
+          button.textContent=cfg.tgConnected&&!demo?'Отчёт в Telegram':'Отчёт дня';
+        });
+        if(demo){cfg.aiConnected=false;cfg.b24Connected=false;cfg.tgConnected=false;cfg.tgServerMode=false;cfg.tgToken='';cfg.b24Webhook='';cfg.aiKey=''}else{
+          MASTERS_LIST.splice(0,MASTERS_LIST.length,...staff.filter(s=>s.role==='master'&&s.active).map(s=>s.name));
+        }
+      },
+      editing:()=>!!activeOrderId||!!document.querySelector('.modal-backdrop.open, #new-order-modal.open, #new-roll-modal.open')||
+        !!document.activeElement?.matches('input,textarea,select'),
+      clearState(){
+        state={orders:[],clients:[],rolls:[],settings:[]};
+        if(activeOrderId)closeOrderDrawer();
         renderAll();
+      },
+      applyServerCrmState(srv,force){
+        for(const kind of Studio.keys){
+          const existing=new Map(state[kind].map(row=>[row.id,row]));
+          state[kind]=(srv[kind]||[]).map(row=>{
+            const target=existing.get(row.id);
+            if(!target)return row;
+            for(const k of Object.keys(target))if(!(k in row))delete target[k];
+            return Object.assign(target,row);
+          });
+        }
+        const options=state.settings[0];
+        if(options){
+          cfg.brand=initUrlParams.get('brand')||options.brand||'Detailing Studio';
+          cfg.city=initUrlParams.get('city')||options.city||'';
+          cfg.planTarget=Number(options.planTarget)||2500000;
+          cfg.taxPct=Number(options.taxPct)||0;
+        }
+        renderAll();
+        if(trackId){const tracked=state.orders.find(o=>o.id===trackId);if(tracked)openTrackerModal(tracked);trackId=null}
+        if(activeOrderId){
+          const current=state.orders.find(o=>o.id===activeOrderId);
+          if(!current)closeOrderDrawer();
+          else if(force||!document.activeElement?.matches('input,textarea,select'))renderOrderDrawer(current);
+        }
       },
       toast,
       rub,
@@ -4258,11 +3699,11 @@ exception when duplicate_object then null; end $$;`;
       renderBrand,
       createOrderFromChannel: ({ id, carModel, clientName, clientPhone, services, price, source, notes }) => {
         const order = {
-          id: id || ('RD-' + String(Math.floor(2500 + Math.random() * 7000))),
+          id: id || ('RD-'+CrmSync.uid()),
           carModel: String(carModel || 'Новый автомобиль').trim(),
           carPlate: source || 'Заявка',
           carColor: 'Уточнить при приёмке',
-          carImage: pickCarImage(carModel || ''),
+          carImage: '',
           clientName: String(clientName || 'Клиент').trim(),
           clientPhone: String(clientPhone || '').trim(),
           services: Array.isArray(services) && services.length ? services : ['Уточнить услуги'],
@@ -4286,62 +3727,9 @@ exception when duplicate_object then null; end $$;`;
         };
         state.orders.unshift(order);
         saveState();
-        sbUpsertOrder(order);
+
         renderAll();
         return order;
-      },
-      ingestAutoLeads: (leads) => {
-        if (!Array.isArray(leads) || !leads.length) return 0;
-        const addedOrders = [];
-        leads.forEach((ld) => {
-          if (!ld || !ld.id || sessionDeletedIds.has(ld.id)) return;
-          if (state.orders.some((o) => o.id === ld.id)) return;
-          const newOrd = {
-            id: ld.id,
-            carModel: String(ld.carModel || 'Новая заявка').trim(),
-            carPlate: ld.source || 'Автозаявка',
-            carColor: 'Уточнить при приёмке',
-            carImage: pickCarImage(ld.carModel || ''),
-            clientName: String(ld.clientName || 'Клиент').trim(),
-            clientPhone: String(ld.clientPhone || '').trim(),
-            services: Array.isArray(ld.services) && ld.services.length ? ld.services : ['Заявка из ' + (ld.source || 'чата')],
-            stage: 'new',
-            bayId: null,
-            masterName: 'Не назначен',
-            price: Number(ld.price) || 0,
-            prepayment: 0,
-            bonusRedeemed: 0,
-            rollId: '',
-            filmMeters: 0,
-            filmWasteMeters: 0,
-            filmCostPerM: 4800,
-            consumablesCost: 0,
-            masterPct: 28,
-            dueDate: 'Обработать заявку',
-            source: ld.source || 'Чат',
-            bitrixId: '',
-            notes: String(ld.notes || '').trim(),
-            defects: {},
-          };
-          state.orders.unshift(newOrd);
-          addedOrders.push(newOrd);
-        });
-        if (addedOrders.length > 0) {
-          saveState();
-          addedOrders.forEach((ord) => sbUpsertOrder(ord));
-          renderAll();
-        }
-        return addedOrders.length;
-      },
-      applyOrderBonus: (orderId, redeemedDelta) => {
-        const target = state.orders.find((x) => x.id === orderId);
-        if (!target) return null;
-        target.bonusRedeemed = (Number(target.bonusRedeemed) || 0) + Math.abs(Number(redeemedDelta) || 0);
-        saveState();
-        sbUpsertOrder(target);
-        renderAll();
-        if (activeOrderId === target.id) renderOrderDrawer(target);
-        return target;
       },
     };
   }

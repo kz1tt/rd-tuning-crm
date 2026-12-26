@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, 'data');
-const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
-const BACKUPS_DIR = path.join(DATA_DIR, 'backups');
-const DB_PATH = path.join(DATA_DIR, 'ops-db.json');
+
+import { openStore, dataDir as DATA_DIR, mediaDir as UPLOADS_DIR, backupDir as BACKUPS_DIR, demo, exportSnapshot,filename } from './storage.mjs';
+import { changeStore } from './crm-service.mjs';
+import { demoState } from './demo-seed.mjs';
+export const timeZone = process.env.CRM_TIMEZONE || 'Europe/Moscow';
+globalThis.Studio.setZone(timeZone);
 const SESSIONS_PATH = path.join(DATA_DIR, 'ops-sessions.json');
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -135,8 +135,8 @@ function defaultOpsDb() {
     security: {
       requireLogin: false, // Turn ON in production on VPS; kept OFF in public demo + testable via Login Modal
       webhookSecret,
-      backupNote: 'Ежедневный автобэкап в 03:00 МСК (хранение 30 дней)',
-      lastBackupAt: nowIso(-210),
+      backupNote: 'Копирование каждые 24 часа, последние 30 копий',
+      lastBackupAt: null,
     },
     staff: [
       {
@@ -305,7 +305,8 @@ function defaultOpsDb() {
 }
 
 let db = null;
-let dbRev = 1;
+let dbRev = Date.now();
+let storage;
 const sessions = new Map(); // sid -> { staffId, tokenVersion, createdAt }
 let activeIncomingCall = null; // { phone, clientName, carHint, ext, at }
 
@@ -377,10 +378,11 @@ function listBackupFiles() {
 
 function runDatabaseBackup(reason = 'auto') {
   const store = loadOpsDb();
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = `ops-db-${stamp}.json`;
   const dest = path.join(BACKUPS_DIR, file);
-  fs.writeFileSync(dest, JSON.stringify(store, null, 2), 'utf8');
+  fs.writeFileSync(dest+'.tmp', exportSnapshot(store), {mode:0o600});
+  fs.renameSync(dest+'.tmp',dest);
   store.security.lastBackupAt = new Date().toISOString();
   // Keep latest 30 backups
   const all = listBackupFiles();
@@ -394,59 +396,110 @@ function runDatabaseBackup(reason = 'auto') {
   return { file, backups: listBackupFiles() };
 }
 
-function loadOpsDb() {
-  if (db) return db;
-  if (fs.existsSync(DB_PATH)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
-      const def = defaultOpsDb();
-      if (Number(parsed?.seedVersion) >= 2) {
-        db = parsed;
-        db.security = { ...def.security, ...(db.security || {}) };
-        if (!db.security.mediaSecret) db.security.mediaSecret = crypto.randomBytes(16).toString('hex');
-        db.integrations = {
-          avito: { ...def.integrations.avito, ...(db.integrations?.avito || {}) },
-          max: { ...def.integrations.max, ...(db.integrations?.max || {}) },
-          megafon: { ...def.integrations.megafon, ...(db.integrations?.megafon || {}) },
-          whatsapp: { ...def.integrations.whatsapp, ...(db.integrations?.whatsapp || {}) },
-        };
-        db.loyalty = {
-          rules: { ...def.loyalty.rules, ...(db.loyalty?.rules || {}) },
-          balances: db.loyalty?.balances || def.loyalty.balances,
-          creditedOrderIds: db.loyalty?.creditedOrderIds || def.loyalty.creditedOrderIds,
-          ledger: db.loyalty?.ledger || def.loyalty.ledger,
-        };
-        db.staff = db.staff || def.staff;
-        db.chats = db.chats || def.chats;
-        db.calls = db.calls || def.calls;
-        db.auditLogs = db.auditLogs || def.auditLogs;
-        db.crmState = db.crmState || null;
-        db.autoLeads = Array.isArray(db.autoLeads) ? db.autoLeads : def.autoLeads;
-        return db;
-      }
-    } catch {}
+function newStudio(){
+  const init=defaultOpsDb();
+  if(demo) init.crmState=demoState();
+  else {
+    init.security.requireLogin=true;
+    const owner=init.staff.find(u=>u.role==='owner');
+    owner.passHash=hashPassword(process.env.CRM_OWNER_PASSWORD.trim());
+    owner.lastLoginAt='';
+    init.staff=[owner];
+    init.crmState={orders:[],clients:[],rolls:[]};
+    init.auditLogs=[];init.chats=[];init.calls=[];init.autoLeads=[];
+    Object.assign(init.loyalty,{balances:{},ledger:[],creditedOrderIds:[]});
   }
-  db = defaultOpsDb();
-  db.security.mediaSecret = crypto.randomBytes(16).toString('hex');
-  db.crmState = null;
+  return init;
+}
+export function loadOpsDb(){
+  if(db)return db;
+  if(!demo&&!fs.existsSync(filename)&&!fs.existsSync(path.join(DATA_DIR,'ops-db.json'))&&!process.env.CRM_OWNER_PASSWORD?.trim())
+    throw Error('Для первого запуска рабочей базы задайте CRM_OWNER_PASSWORD.');
+  storage=openStore();
+  db=storage.snapshot || newStudio();
+  db.instanceId ||= crypto.randomUUID();
+  db.security.mediaSecret ||= crypto.randomBytes(16).toString('hex');
+  db.security.backupNote='Копирование каждые 24 часа, последние 30 копий';
+  db.crmState ||= {orders:[],rolls:[],clients:[]};
+  db.crmState.settings ||= [{id:'studio',brand:'Detailing Studio',city:'',taxPct:0,planTarget:2500000}];
+  db.autoLeads ||= [];
+  for(const o of db.crmState.orders){
+    o.version ||= 1;
+    o.payments ||= [];
+    if(o.bayId&&!o.slot&&!Studio.finished(o))o.slot=Studio.slot(o);
+  }
   saveOpsDb();
-  if (listBackupFiles().length === 0) {
-    try { runDatabaseBackup('boot'); } catch {}
-  }
+  if(!listBackupFiles().length)runDatabaseBackup('boot');
   return db;
 }
 
-// Daily real automatic backup scheduler
-setInterval(() => {
-  try { runDatabaseBackup('scheduled'); } catch {}
-}, 24 * 60 * 60 * 1000).unref();
+setInterval(()=>{
+  try{runDatabaseBackup('scheduled')}catch(e){console.error('Не удалось создать резервную копию',e.message)}
+},86400000).unref();
 
-function saveOpsDb() {
-  if (!db) return;
-  dbRev += 1;
-  const tmp = DB_PATH + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmp, DB_PATH);
+function saveOpsDb(next=db){
+  storage.commit(next);
+  dbRev++;
+}
+// Store photo bytes once. Order records and future updates contain only URLs.
+function storeOrderImages(record){
+  const paths=new Map();
+  function storeOne(src){
+    if(typeof src!=='string'||!src.startsWith('data:image/'))return src;
+    if(paths.has(src))return paths.get(src);
+    const stored=saveChatImageDataUrl(src);
+    if(!stored)throw Object.assign(Error('Фото не сохранено. Выберите изображение до 3,5 МБ.'),{status:422});
+    paths.set(src,stored.url);
+    return stored.url;
+  }
+  if(record.carImage)record.carImage=storeOne(record.carImage);
+  if(record.clientSignature)record.clientSignature=storeOne(record.clientSignature);
+  if(record.photos?.length)record.photos=record.photos.map(p=>({...p,src:storeOne(p.src)}));
+}
+
+function commitChanges(store,next){
+  const current=new Map(store.crmState.orders.map(o=>[o.id,o]));
+  const loyalty=structuredClone(store.loyalty);
+  next.lastNumber=store.lastNumber??Math.max(0,...store.crmState.orders.map(o=>o.number||(/^RD-\d{1,8}$/.test(o.id)?Number(o.id.slice(3)):0)));
+  const rules=loyalty.rules;
+  for(const order of next.crmState.orders){
+    const was=current.get(order.id);
+    if(order===was)continue;
+    if(!was)order.number=++next.lastNumber;
+    storeOrderImages(order);
+    if(!Studio.finished(order)||was?.stage==='ready'||!rules.enabled||!rules.autoCreditOnReady)continue;
+    if(loyalty.creditedOrderIds.includes(order.id)||order.price<rules.minOrderSum)continue;
+    const bonus=Math.round(order.price*rules.cashbackPct/100);
+    const key=normPhone(order.clientPhone)||order.clientName.trim().toLowerCase();
+    if(!bonus||!key)continue;
+    const welcome=Number(rules.welcomeBonus)||0;
+    const account=loyalty.balances[key]??={name:order.clientName,phone:order.clientPhone||'',balance:welcome,totalEarned:welcome,totalSpent:0};
+    account.balance+=bonus;
+    account.totalEarned+=bonus;
+    loyalty.creditedOrderIds.push(order.id);
+    loyalty.ledger.unshift({id:crypto.randomUUID(),at:nowIso(),orderId:order.id,phone:account.phone,clientName:account.name,
+      type:'credit',amount:bonus,note:'Завершён заказ '+order.carModel,by:'Система лояльности'});
+  }
+  next.loyalty=loyalty;
+  saveOpsDb(next);
+}
+
+export function submitChanges(body,user){
+  const store=loadOpsDb();
+  changeStore(store,body,user,next=>commitChanges(store,next));
+  return dbRev;
+}
+export function currentRolls(){return loadOpsDb().crmState.rolls}
+export function integrationOrders(){
+  return loadOpsDb().crmState.orders.map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k.replace(/[A-Z]/g,c=>'_'+c.toLowerCase()),v])));
+}
+export function integrationWrite({id,...fields},op){
+  const camel=obj=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase()),v]));
+  try {
+    const current=loadOpsDb().crmState.orders.find(o=>o.id===id);
+    submitChanges({requestId:crypto.randomUUID(),changes:[{kind:'orders',id,op,values:camel(fields),was:Object.fromEntries(Object.keys(camel(fields)).map(k=>[k,current?.[k]??null]))}]},{role:'owner'});
+    return true;
+  }catch(e){console.error('Ошибка записи из канала',e.message);return false}
 }
 
 function addAudit(actor, role, action) {
@@ -500,7 +553,7 @@ function getSessionUser(req) {
 function isRequireLoginActive(store) {
   const envVal = String(process.env.CRM_REQUIRE_LOGIN || '').trim().toLowerCase();
   if (envVal === '1' || envVal === 'true' || envVal === 'yes') return true;
-  return Boolean(store?.security?.requireLogin);
+  return !demo || Boolean(store?.security?.requireLogin);
 }
 
 export function checkOpsAccess(req) {
@@ -540,9 +593,11 @@ function sanitizeCrmStateForRole(crmState, user) {
   if (role === 'master') {
     const mName = user?.name || '';
     return {
-      orders: rawOrders
-        .filter((o) => !mName || o.masterName === mName)
-        .map((o) => ({
+      settings: crmState.settings,
+      orders: rawOrders.map(o=>o.masterName!==mName ? {
+          id:o.id, stage:o.stage, slot:o.slot, bayId:o.bayId, masterName:'Другой мастер',
+          carModel:'Занят', clientName:'', rollId:o.rollId, filmMeters:o.filmMeters, filmWasteMeters:o.filmWasteMeters,
+        } : ({
           ...o,
           clientPhone: '',
           filmCostPerM: 0,
@@ -554,6 +609,7 @@ function sanitizeCrmStateForRole(crmState, user) {
   }
   // Manager: full orders/clients visibility, ZERO purchase cost / consumables / master %
   return {
+    settings: crmState.settings,
     orders: rawOrders.map((o) => ({
       ...o,
       filmCostPerM: 0,
@@ -862,10 +918,9 @@ function createAutoPipelineLead(store, { source, clientName, clientPhone, carMod
   if (pNorm) {
     const existingOrder = (store.crmState?.orders || []).find((o) => normPhone(o.clientPhone) === pNorm && o.stage !== 'ready');
     if (existingOrder) return existingOrder.id;
-    const existingLead = store.autoLeads.find((l) => normPhone(l.clientPhone) === pNorm);
-    if (existingLead) return existingLead.id;
+
   }
-  const id = 'RD-' + String(Math.floor(2600 + Math.random() * 6900));
+  const id = 'RD-'+crypto.randomUUID();
   const lead = {
     id,
     source: source || 'Чат',
@@ -920,11 +975,11 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
   if (pathname === '/api/ops/auth/status' && req.method === 'GET') {
     const sess = getSessionUser(req);
     if (sess && sess.blocked) {
-      return jsonOut(res, 403, { ok: false, blocked: true, requireLogin: !!store.security.requireLogin, error: `Доступ сотрудника «${sess.user?.name || ''}» заблокирован владельцем` });
+      return jsonOut(res, 403, { ok: false, blocked: true, requireLogin: isRequireLoginActive(store), error: `Доступ сотрудника «${sess.user?.name || ''}» заблокирован владельцем` });
     }
     return jsonOut(res, 200, {
       ok: true,
-      requireLogin: !!store.security.requireLogin,
+      requireLogin: isRequireLoginActive(store),
       sessionUser: sess && sess.user ? { id: sess.user.id, name: sess.user.name, login: sess.user.login, role: sess.user.role, ext: sess.user.ext } : null,
     });
   }
@@ -946,7 +1001,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     if (!user || !verifyPassword(pass, user.passHash)) {
       const nextCnt = (rl && rl.resetAt > now ? rl.count : 0) + 1;
       loginAttempts.set(rlKey, { count: nextCnt, resetAt: now + LOGIN_WINDOW_MS });
-      addAudit('Авторизация', 'system', `Неудачный вход: «${login || '—'}» (${device} · IP ${ip})`);
+      addAudit('Авторизация', 'system', `Неудачный вход: «${login || '-'}» (${device} · IP ${ip})`);
       return jsonOut(res, 401, { ok: false, error: 'Неверный логин или пароль' });
     }
     if (!user.active) {
@@ -1258,7 +1313,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       durationSec,
       recordingUrl: String(body.link || ''),
       at: new Date().toISOString(),
-      note: String(body.note || (status === 'missed' ? 'Пропущенный вызов МегаФон ВАТС — автозаявка создана в воронке' : 'Запись звонка МегаФон ВАТС')),
+      note: String(body.note || (status === 'missed' ? 'Пропущенный вызов МегаФон ВАТС: автозаявка создана в воронке' : 'Запись звонка МегаФон ВАТС')),
     };
     activeIncomingCall = null;
     store.calls.unshift(callRec);
@@ -1312,6 +1367,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
         }
       } catch {}
     }
+    if(!demo)return jsonOut(res,404,{ok:false,error:'Запись звонка недоступна'});
     const seed = call.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
     const wav = buildDemoCallWav(seed, 7);
     res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=300' });
@@ -1334,6 +1390,8 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
 
   const isOwner = actor.user?.role === 'owner';
 
+  if(demo&&pathname.startsWith('/api/ops/integrations'))return jsonOut(res,409,{ok:false,error:'Внешние подключения выключены в деморежиме.'});
+
   // Bootstrap all ops data (supports lightweight ?rev=N polling!)
   if (pathname === '/api/ops/bootstrap' && req.method === 'GET') {
     const clientRev = Number(urlObj.searchParams.get('rev') || 0);
@@ -1349,6 +1407,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res, 200, {
       ok: true,
       rev: dbRev,
+      demo, instanceId:store.instanceId, timeZone,
       sessionUser: sess && !sess.blocked ? { id: sess.user.id, name: sess.user.name, login: sess.user.login, role: sess.user.role, ext: sess.user.ext } : null,
       security: {
         requireLogin: isRequireLoginActive(store),
@@ -1368,56 +1427,32 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     });
   }
 
-  // Unified multi-device CRM state sync (orders / clients / rolls) with server-side role stripping!
-  if (pathname === '/api/ops/crm-state' && req.method === 'GET') {
-    return jsonOut(res, 200, {
-      ok: true,
-      hasState: Boolean(store.crmState),
-      state: sanitizeCrmStateForRole(store.crmState, actor.user),
-    });
+  if(pathname==='/api/ops/crm-state'){
+    const view=()=>sanitizeCrmStateForRole(store.crmState,actor.user);
+    if(req.method==='GET'){
+      if(Number(urlObj.searchParams.get('rev'))===dbRev)return jsonOut(res,200,{ok:true,unchanged:true,rev:dbRev});
+      return jsonOut(res,200,{ok:true,rev:dbRev,state:view()});
+    }
+    if(req.method==='PATCH'){
+      try{
+        submitChanges(body,actor.user);
+        return jsonOut(res,200,{ok:true,rev:dbRev,state:view(),loyalty:computeLoyaltyWithExpiry(store.loyalty)});
+      }catch(e){
+        if(!e.status)throw e;
+        return jsonOut(res,e.status,{ok:false,error:e.message,state:view(),rev:dbRev});
+      }
+    }
+    return jsonOut(res,405,{ok:false,error:'Обновите вкладку CRM.'});
   }
-
-  if (pathname === '/api/ops/crm-state' && req.method === 'POST') {
-    if (!body || !Array.isArray(body.orders)) {
-      return jsonOut(res, 400, { ok: false, error: 'Некорректный формат состояния CRM' });
-    }
-    if (!store.crmState || isOwner) {
-      store.crmState = {
-        orders: body.orders,
-        clients: Array.isArray(body.clients) ? body.clients : (store.crmState?.clients || []),
-        rolls: Array.isArray(body.rolls) ? body.rolls : (store.crmState?.rolls || []),
-      };
-    } else {
-      // Non-owners CANNOT delete existing orders or overwrite studio purchase costs!
-      const prevOrders = store.crmState.orders || [];
-      const prevById = new Map(prevOrders.map((o) => [o.id, o]));
-      const incomingById = new Map(body.orders.map((o) => [o.id, o]));
-      const merged = [];
-      for (const inc of body.orders) {
-        const old = prevById.get(inc.id);
-        if (old) {
-          merged.push({
-            ...inc,
-            filmCostPerM: old.filmCostPerM,
-            consumablesCost: old.consumablesCost,
-            masterPct: old.masterPct,
-            clientPhone: actor.user?.role === 'master' ? old.clientPhone : inc.clientPhone,
-          });
-        } else {
-          merged.push(inc);
-        }
-      }
-      // Re-attach any existing orders missing from incoming payload (anti-deletion protection for Manager/Master!)
-      for (const old of prevOrders) {
-        if (!incomingById.has(old.id)) merged.push(old);
-      }
-      store.crmState.orders = merged;
-      if (actor.user?.role === 'manager' && Array.isArray(body.clients)) {
-        store.crmState.clients = body.clients;
-      }
-    }
-    saveOpsDb();
-    return jsonOut(res, 200, { ok: true, rev: dbRev });
+  if(pathname==='/api/ops/reset-demo'&&req.method==='POST'&&demo&&isOwner){
+    const fresh=newStudio();
+    fresh.instanceId=crypto.randomUUID();
+    fresh.security.mediaSecret=store.security.mediaSecret;
+    fresh.crmState.settings=[{id:'studio',brand:'Detailing Studio',city:'',planTarget:2500000,taxPct:0}];
+    fresh.recentChanges=[];fresh.lastNumber=2424;
+    saveOpsDb(fresh);
+    Object.assign(store,fresh);
+    return jsonOut(res,200,{ok:true});
   }
 
   // Real manual backup trigger (Owner only)
@@ -1441,7 +1476,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res, 200, { ok: true, chat });
   }
 
-  // Chats: send reply (text and/or photos — NEVER allows deleting messages!)
+  // Chats: send reply (text and/or photos: NEVER allows deleting messages!)
   const replyMatch = pathname.match(/^\/api\/ops\/chats\/([^/]+)\/reply$/);
   if (replyMatch && req.method === 'POST') {
     const chatId = decodeURIComponent(replyMatch[1]);
@@ -1467,7 +1502,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     }
 
     if (chat.channel === 'whatsapp' && chat.wabaWindowUntil && new Date(chat.wabaWindowUntil).getTime() < Date.now() && !body.asTemplate) {
-      return jsonOut(res, 409, { ok: false, wabaExpired: true, error: '24-часовое окно WhatsApp закрыто — отправьте одобренный шаблон WABA' });
+      return jsonOut(res, 409, { ok: false, wabaExpired: true, error: '24-часовое окно WhatsApp закрыто: отправьте одобренный шаблон WABA' });
     }
 
     const proto = req.headers['x-forwarded-proto'] || 'http';
@@ -1475,6 +1510,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const publicOrigin = (process.env.RENDER_EXTERNAL_URL || (host ? `${proto}://${host}` : '')).replace(/\/$/, '');
 
     let delivery = { live: false, mode: 'demo' };
+    if(!demo){
     if (chat.channel === 'avito') delivery = await dispatchAvitoReply(chat, text, savedImages);
     else if (chat.channel === 'max') delivery = await dispatchMaxReply(chat, text, savedImages);
     else if (chat.channel === 'whatsapp') {
@@ -1485,6 +1521,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       });
     }
 
+    }
     const senderName = String(body.senderName || actor.user?.name || 'Менеджер');
     const senderRole = String(body.senderRole || actor.user?.role || 'manager');
     if (!chat.assignedTo) {
@@ -1499,7 +1536,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       at: new Date().toISOString(),
       sender: senderName,
       senderRole,
-      status: delivery.live ? 'delivered' : 'sent',
+      status: delivery.live ? 'sent' : 'saved',
       template: Boolean(body.asTemplate),
       delivery: delivery.live ? delivery.mode : 'saved',
       ...(publicAttachments.length ? { attachments: publicAttachments } : {}),
@@ -1538,21 +1575,22 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const phone = String(body.phone || '').trim();
     if (!phone) return jsonOut(res, 400, { ok: false, error: 'Не указан номер телефона' });
     const ext = String(body.ext || actor.user?.ext || '101');
-    const dispatch = await dispatchMegafonMakeCall(ext, phone);
+    const dispatch = demo?{live:false,mode:'demo'}:await dispatchMegafonMakeCall(ext, phone);
+    if(!dispatch.live&&!demo)return jsonOut(res,422,{ok:false,error:'Технический вызов не состоялся. Проверьте подключение ВАТС.'});
     const callRec = {
       id: 'call-' + Date.now(),
       direction: 'out',
-      status: 'answered',
+      status: dispatch.live ? 'initiated' : 'demo',
       phone,
       clientName: String(body.clientName || 'Клиент'),
       carHint: String(body.carHint || ''),
       orderId: String(body.orderId || ''),
       managerName: String(body.managerName || actor.user?.name || 'Менеджер'),
       ext,
-      durationSec: 47,
+      durationSec: 0,
       recordingUrl: '',
       at: new Date().toISOString(),
-      note: dispatch.live ? 'Исходящий вызов через МегаФон ВАТС API' : 'Тестовый исходящий звонок (демо ВАТС) · запись готова',
+      note: dispatch.live ? 'Исходящий вызов через МегаФон ВАТС API' : 'Демонстрация исходящего вызова. Вызов клиенту не отправлялся.',
     };
     store.calls.unshift(callRec);
     store.calls = store.calls.slice(0, 80);
@@ -1591,6 +1629,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       return jsonOut(res, 403, { ok: false, error: 'Ручная корректировка бонусов доступна только владельцу' });
     }
 
+    const loyaltyBefore=structuredClone(store.loyalty);
     if (!store.loyalty.balances[key]) {
       store.loyalty.balances[key] = {
         name: String(body.clientName || 'Клиент'),
@@ -1603,6 +1642,17 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const acct = store.loyalty.balances[key];
     let delta = Math.round(Number(body.amount) || 0);
     if (type === 'redeem') {
+      const order=store.crmState.orders.find(o=>o.id===orderId);
+      if(orderId){
+        const limit=order?Math.min(Studio.due(order),Math.round(order.price*store.loyalty.rules.maxRedeemPct/100)-(order.bonusRedeemed||0)):0;
+        if(!order||!store.loyalty.rules.enabled||Math.abs(delta)>limit||Math.abs(delta)>acct.balance||!delta){
+          store.loyalty=loyaltyBefore;
+          return jsonOut(res,409,{ok:false,error:'Проверьте доступный остаток и лимит бонусов.'});
+        }
+        order.bonusRedeemed=(order.bonusRedeemed||0)+Math.abs(delta);
+        order.version=(order.version||0)+1;
+        order.updatedAt=nowIso();
+      }
       delta = -Math.min(acct.balance, Math.abs(delta));
       if (delta === 0) return jsonOut(res, 400, { ok: false, error: 'Недостаточно бонусов для списания' });
     }
@@ -1625,7 +1675,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       by: String(body.by || actor.user?.name || 'Система'),
     };
     store.loyalty.ledger.unshift(tx);
-    store.loyalty.ledger = store.loyalty.ledger.slice(0, 80);
+
     saveOpsDb();
     addAudit(tx.by, actor.user?.role || 'system', `${delta >= 0 ? 'Начислил +' : 'Списал '}${delta} бонусов (${acct.name})`);
     return jsonOut(res, 200, { ok: true, tx, balance: acct.balance, loyalty: store.loyalty });
@@ -1636,7 +1686,8 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     if (!isOwner) return jsonOut(res, 403, { ok: false, error: 'Только владелец может добавлять сотрудников' });
     const name = String(body.name || '').trim();
     const login = String(body.login || '').trim().toLowerCase();
-    const password = String(body.password || '1234').trim();
+    const password=String(body.password||'').trim();
+    if(!password)return jsonOut(res,400,{ok:false,error:'Введите пароль сотрудника'});
     const role = ['owner', 'manager', 'master'].includes(body.role) ? body.role : 'manager';
     const ext = String(body.ext || '').trim();
     if (!name || !login) return jsonOut(res, 400, { ok: false, error: 'Укажите имя и логин сотрудника' });
@@ -1679,7 +1730,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     }
     if (body.ext !== undefined && String(body.ext).trim() !== String(u.ext || '')) {
       u.ext = String(body.ext).trim();
-      addAudit(actor.user?.name, 'owner', `Обновил доб. номер (${u.ext || '—'}): ${u.name}`);
+      addAudit(actor.user?.name, 'owner', `Обновил доб. номер (${u.ext || '-'}): ${u.name}`);
     }
     if (body.password && String(body.password).trim()) {
       u.passHash = hashPassword(String(body.password).trim());
@@ -1705,7 +1756,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res, 200, { ok: true, security: store.security });
   }
 
-  // Integrations config save (Owner only — secrets stay strictly server-side!)
+  // Integrations config save (Owner only: secrets stay strictly server-side!)
   if (pathname === '/api/ops/integrations' && req.method === 'PATCH') {
     if (!isOwner) return jsonOut(res, 403, { ok: false, error: 'Ключи API доступны только владельцу' });
     const ch = String(body.channel || '');
@@ -1761,7 +1812,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       });
       const tj = await tr.json();
       if (!tr.ok || !tj.access_token) {
-        return jsonOut(res, 400, { ok: false, error: tj.error_description || 'Ошибка OAuth Авито — проверьте ключи' });
+        return jsonOut(res, 400, { ok: false, error: tj.error_description || 'Ошибка OAuth Авито: проверьте ключи' });
       }
       cfg.oauthToken = tj.access_token;
       cfg.oauthExpiresAt = Date.now() + (Number(tj.expires_in) || 86400) * 1000;

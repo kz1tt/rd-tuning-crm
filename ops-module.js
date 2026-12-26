@@ -9,13 +9,13 @@
 
   const WABA_TEMPLATES = [
     { id: 'ready', label: 'Авто готов к выдаче', text: 'Здравствуйте! Работы по вашему автомобилю завершены, контроль качества пройден. Подскажите, в какое время вам удобно забрать машину?' },
-    { id: 'remind', label: 'Напоминание о записи', text: 'Добрый день! Напоминаем о записи в нашу детейлинг-студию. Бокс зарезервирован за вами — ждём вас!' },
+    { id: 'remind', label: 'Напоминание о записи', text: 'Добрый день! Напоминаем о записи в нашу детейлинг-студию. Бокс зарезервирован за вами: ждём вас!' },
     { id: 'bonus', label: 'Бонусы начислены', text: 'Здравствуйте! На ваш бонусный счёт студии начислен кэшбэк за последний визит. Бонусами можно оплатить следующий визит или мойку.' },
   ];
 
   const QUICK_REPLIES = [
     'Есть свободное окно в боксе на завтра в 10:00.',
-    'Стоимость зон риска PPF — от 85 000 ₽, полная оклейка — от 240 000 ₽.',
+    'Стоимость зон риска PPF: от 85 000 ₽, полная оклейка: от 240 000 ₽.',
     'Записал вас! Пришлите, пожалуйста, марку, год и удобное время.',
     'Передал мастеру, фотоотчёт отправим сразу после осмотра.',
   ];
@@ -51,7 +51,6 @@
     rev: 0,
     incomingCall: null,
     lastNotifiedCallId: '',
-    crmStateSynced: false,
     blockedInfo: null,
   };
 
@@ -268,7 +267,7 @@
       const mgrId = B().getActiveManagerId ? B().getActiveManagerId() : '';
       if (mgrId) h['X-CRM-Staff-Id'] = mgrId;
     } else if (role === 'master') {
-      const mst = ops.staff.find((u) => u.role === 'master');
+      const mst = ops.staff.find((u) => u.role === 'master'&&u.name===B().getMaster?.());
       if (mst) h['X-CRM-Staff-Id'] = mst.id;
     } else {
       const own = ops.staff.find((u) => u.role === 'owner');
@@ -280,7 +279,9 @@
   async function apiJson(url, options = {}) {
     const headers = buildHeaders(options.headers || {});
     if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-    const resp = await fetch(url, { ...options, headers, cache: 'no-store' });
+    let resp;
+    try{resp=await fetch(url,{...options,headers,cache:'no-store'})}
+    catch{return {ok:false,status:503,data:{error:'Нет связи с сервером'}}}
     let data = {};
     try { data = await resp.json(); } catch {}
     if (resp.status === 403 && data.blocked) {
@@ -289,6 +290,7 @@
     }
     if (resp.status === 401 && data.authRequired) {
       ops.security.requireLogin = true;
+      CrmSync.reset();
       ops.sessionUser = null;
       openAuthModal(true);
       return { ok: false, authRequired: true, status: 401, data };
@@ -297,48 +299,17 @@
   }
 
   function applySessionRoleLock() {
-    if (ops.sessionUser && ops.sessionUser.role !== 'owner') {
+    if (ops.sessionUser) {
       const targetRole = ops.sessionUser.role;
       const curRole = B().getRole ? B().getRole() : 'owner';
-      if (curRole !== targetRole) {
-        if (targetRole === 'manager') B().setRole?.('manager', { managerId: ops.sessionUser.id });
+      if (curRole !== targetRole || targetRole==='master'&&B().getMaster?.()!==ops.sessionUser.name) {
+        if(targetRole==='owner')B().setRole?.('owner');
+        else if (targetRole === 'manager') B().setRole?.('manager', { managerId: ops.sessionUser.id });
         else if (targetRole === 'master') B().setRole?.('master', { masterName: ops.sessionUser.name });
       }
       B().setSessionLock?.(true);
     } else {
       B().setSessionLock?.(false);
-    }
-  }
-
-  let pushStateTimer = null;
-  function scheduleServerStatePush(crmState) {
-    if (!ops.loaded || !crmState || !window.location.protocol.startsWith('http')) return;
-    clearTimeout(pushStateTimer);
-    pushStateTimer = setTimeout(() => {
-      apiJson('/api/ops/crm-state', {
-        method: 'POST',
-        body: JSON.stringify({
-          orders: crmState.orders || [],
-          clients: crmState.clients || [],
-          rolls: crmState.rolls || [],
-        }),
-      }).catch(() => {});
-    }, 350);
-  }
-
-  async function syncServerCrmState() {
-    if (!ops.loaded || ops.crmStateSynced) return;
-    ops.crmStateSynced = true;
-    const res = await apiJson('/api/ops/crm-state');
-    if (!res.ok || !res.data?.ok) return;
-    if (res.data.hasState && res.data.state && Array.isArray(res.data.state.orders) && res.data.state.orders.length) {
-      B().applyServerCrmState?.(res.data.state);
-      if (ops.autoLeads.length) B().ingestAutoLeads?.(ops.autoLeads);
-    } else {
-      const local = B().getState?.();
-      if (local && Array.isArray(local.orders) && local.orders.length) {
-        scheduleServerStatePush(local);
-      }
     }
   }
 
@@ -375,7 +346,7 @@
     const pKey = normPhone(phone);
     if (pKey && balances[pKey]) return { key: pKey, ...balances[pKey] };
     const lowName = String(name || '').trim().toLowerCase();
-    if (lowName) {
+    if (!pKey && lowName) {
       for (const [k, v] of Object.entries(balances)) {
         if (String(v.name || '').trim().toLowerCase() === lowName) {
           return { key: k, ...v };
@@ -453,6 +424,7 @@
     const res = await apiJson(url);
     if (res.blocked || res.authRequired) return false;
     if (!res.ok || !res.data?.ok) {
+      CrmSync.offline();
       if (!silent) toast(res.data?.error || 'Не удалось загрузить серверный модуль');
       return false;
     }
@@ -477,10 +449,7 @@
     ops.calls = Array.isArray(d.calls) ? d.calls : [];
     ops.auditLogs = Array.isArray(d.auditLogs) ? d.auditLogs : [];
     ops.incomingCall = (d.incomingCall && d.incomingCall.id !== ops.dismissedCallId) ? d.incomingCall : null;
-    if (Array.isArray(d.autoLeads)) {
-      ops.autoLeads = d.autoLeads;
-      if (d.autoLeads.length) B().ingestAutoLeads?.(d.autoLeads);
-    }
+    B().setTeam?.(ops.staff,d.demo);
 
     if (!ops.activeChatId && ops.chats.length) {
       ops.activeChatId = ops.chats[0].id;
@@ -510,7 +479,7 @@
       openAuthModal(true);
     }
 
-    syncServerCrmState();
+    await CrmSync.connect(d);
     renderCurrentViewIfOps();
 
     if (wasInReply) {
@@ -586,7 +555,7 @@
     const firstName = (chat?.clientName || 'Добрый день').split(' ')[0];
     const carName = chat?.carHint || 'ваш автомобиль';
     const brand = B().getBrand?.() || 'Detailing Studio';
-    const lines = picked.map((p, i) => `${i + 1}. ${p.title} — ${rub(p.price)}`);
+    const lines = picked.map((p, i) => `${i + 1}. ${p.title}: ${rub(p.price)}`);
     const text = [
       `${firstName}, подготовили расчёт для ${carName} в ${brand}:`,
       '',
@@ -1373,7 +1342,7 @@
         clientName: 'Кирилл Денисов',
         clientPhone: '+7 926 710-44-31',
         carHint: 'Li Auto L7 Ultra',
-        text: 'Здравствуйте! Пишу через MAX — нужна полная оклейка матовым полиуретаном и шумоизоляция арок.',
+        text: 'Здравствуйте! Пишу через MAX: нужна полная оклейка матовым полиуретаном и шумоизоляция арок.',
       },
       whatsapp: {
         clientName: 'Игорь Савельев',
@@ -1456,7 +1425,7 @@
                   ${c.note ? `<div class="call-row-note">${esc(c.note)}</div>` : ''}
                 </div>
                 <div class="call-row-controls">
-                  ${!isMissed ? `<audio class="call-audio" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : '<span class="page-sub" style="margin:0;">Без записи</span>'}
+                  ${!isMissed && (c.recordingUrl||document.body.dataset.demo==='true') ? `<audio class="call-audio" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : '<span class="page-sub" style="margin:0;">Без записи</span>'}
                   <div class="call-row-btns">
                     <button type="button" class="btn btn-live btn-sm" data-call-back="${esc(c.id)}">Позвонить</button>
                     ${c.orderId
@@ -1805,7 +1774,7 @@
                       <span class="mono" style="margin-left:auto;font-size:11px;color:var(--muted);">${fmtDuration(c.durationSec)} · ${esc(fmtTime(c.at))}</span>
                     </div>
                     ${c.note ? `<div class="page-sub" style="margin:4px 0;">${esc(c.note)}</div>` : ''}
-                    ${c.status !== 'missed' ? `<audio class="call-audio" style="width:100%;height:34px;margin-top:4px;" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : ''}
+                    ${c.status !== 'missed' && (c.recordingUrl||document.body.dataset.demo==='true') ? `<audio class="call-audio" style="width:100%;height:34px;margin-top:4px;" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : ''}
                   </div>
                 `).join('')}
               </div>
@@ -1835,7 +1804,7 @@
       const rules = ops.loyalty?.rules || {};
       const acct = findClientBalance(order.clientPhone, order.clientName);
       const price = Number(order.price) || 0;
-      const maxAllowed = Math.min(acct.balance, Math.round(price * ((Number(rules.maxRedeemPct) || 25) / 100)));
+      const maxAllowed=rules.enabled?Math.max(0,Math.min(Studio.due(order),acct.balance,Math.round(price*Number(rules.maxRedeemPct||0)/100)-Number(order.bonusRedeemed||0))):0;
       const estCashback = rules.enabled && price >= (Number(rules.minOrderSum) || 0)
         ? Math.round(price * ((Number(rules.cashbackPct) || 5) / 100))
         : 0;
@@ -1876,7 +1845,7 @@
           });
           if (res.ok && res.data?.ok) {
             ops.loyalty = res.data.loyalty;
-            B().applyOrderBonus?.(order.id, maxAllowed);
+            await CrmSync.pull(true);
             toast(`Списано ${rub(maxAllowed)} бонусов в счёт заказа #${order.id}`);
           } else if (!res.blocked) {
             toast(res.data?.error || 'Не удалось списать бонусы');
@@ -1886,38 +1855,6 @@
     }
   }
 
-  async function onOrderCompleted(order) {
-    if (!order || !ops.loyalty?.rules?.enabled || !ops.loyalty?.rules?.autoCreditOnReady) return;
-    const price = Number(order.price) || 0;
-    const minSum = Number(ops.loyalty.rules.minOrderSum) || 0;
-    const pct = Number(ops.loyalty.rules.cashbackPct) || 0;
-    if (price < minSum || pct <= 0) return;
-    const bonus = Math.round((price * pct) / 100);
-    if (bonus <= 0) return;
-
-    const acct = findClientBalance(order.clientPhone, order.clientName);
-    const res = await apiJson('/api/ops/loyalty/tx', {
-      method: 'POST',
-      body: JSON.stringify({
-        type: 'credit',
-        auto: true,
-        phone: acct.phone || order.clientPhone,
-        clientName: acct.name || order.clientName,
-        amount: bonus,
-        orderId: order.id,
-        note: `${pct}% кэшбэк за ${order.carModel} (заказ завершён)`,
-        by: 'Система лояльности',
-      }),
-    });
-    if (res.ok && res.data?.ok && !res.data.skippedDuplicate) {
-      ops.loyalty = res.data.loyalty;
-      if (B().getActiveView?.() === 'clients') {
-        renderLoyaltyPanel();
-        enhanceClientCards();
-      }
-      toast(`Начислено +${rub(bonus)} бонусов клиенту ${order.clientName}`);
-    }
-  }
 
   // ── 3. TEAM, ROLES & 1-CLICK BLOCK (#view-security) ────────────────────────
   function renderSecurityView() {
@@ -1958,7 +1895,7 @@
                 </div>
                 ${ops.editingStaffId === u.id ? `
                   <form class="staff-edit-inline" data-save-staff-form="${esc(u.id)}" style="width:100%;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                    <input name="password" type="password" class="input mono" placeholder="Новый пароль (пусто — не менять)" style="flex:1;min-width:190px;" />
+                    <input name="password" type="password" class="input mono" placeholder="Новый пароль (пусто: не менять)" style="flex:1;min-width:190px;" />
                     <input name="ext" type="text" class="input mono" value="${esc(u.ext || '')}" placeholder="Доб. (101)" style="width:110px;" />
                     <button type="submit" class="btn btn-primary btn-sm">Сохранить</button>
                     <button type="button" class="btn btn-ghost btn-sm" data-cancel-edit-staff="1">Отмена</button>
@@ -2057,7 +1994,7 @@
           const st = ops.staff.find((x) => x.id === id);
           toast(nextActive
             ? `Доступ разблокирован: ${st?.name || ''}`
-            : `Сотрудник «${st?.name || ''}» заблокирован — все его сессии сброшены`);
+            : `Сотрудник «${st?.name || ''}» заблокирован: все его сессии сброшены`);
         } else if (!res.blocked) {
           toast(res.data?.error || 'Не удалось изменить доступ');
         }
@@ -2084,7 +2021,7 @@
           addForm.reset();
           await refreshBootstrap();
           renderSecurityView();
-          toast('Сотрудник добавлен — можно входить по его логину и паролю');
+          toast('Сотрудник добавлен: можно входить по его логину и паролю');
         } else if (!res.blocked) {
           toast(res.data?.error || 'Не удалось добавить сотрудника');
         }
@@ -2407,7 +2344,6 @@
           B().setRole?.('owner');
         }
         ops.rev = 0;
-        ops.crmStateSynced = false;
         await refreshBootstrap();
         toast(`Выполнен вход: ${data.user.name}`);
       };
@@ -2453,10 +2389,8 @@
 
   window.OPS_MODULE = {
     refreshBootstrap,
-    reapplyAutoLeads: () => {
-      if (ops.autoLeads.length) B().ingestAutoLeads?.(ops.autoLeads);
-    },
-    scheduleServerStatePush,
+    apiJson,
+    updateLoyalty: data=>{ops.loyalty=data},
     getConnectedApiCount,
     renderView: (viewId) => {
       if (viewId === 'inbox') renderInbox();
@@ -2467,7 +2401,6 @@
     renderLoyaltyPanel,
     enhanceClientCards,
     enhanceOrderDrawer,
-    onOrderCompleted,
     onRoleChanged: (role, managerId) => {
       if (!ops.loaded) return;
       if (role === 'manager') {
@@ -2483,6 +2416,7 @@
   };
 
   document.addEventListener('DOMContentLoaded', () => {
+    CrmSync.reset();
     wireStaticEvents();
     refreshBootstrap();
     // Lightweight 4-second live polling for real-time chats & Megafon incoming call popup!

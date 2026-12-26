@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Detailing CRM" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>Detailing Studio — CRM</title>
+  <title>Detailing Studio | CRM</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="icon" href="favicon.ico" sizes="any" />
@@ -34,9 +34,9 @@
     <div class="bay-strip" id="bay-strip" aria-label="Пульт боксов в реальном времени"></div>
 
     <div class="bar-right">
-      <button type="button" class="cloud-pill" id="cloud-pill" title="Настройки облачной синхронизации">
+      <button type="button" class="cloud-pill" id="cloud-pill" title="Связь с сервером">
         <span class="cloud-dot"></span>
-        <span id="cloud-status-text">Локально</span>
+        <span id="cloud-status-text">Подключение…</span>
       </button>
       <button type="button" class="btn btn-primary" id="btn-new-order">+ Новая машина</button>
     </div>
@@ -94,7 +94,7 @@
 
       <div class="sidebar-foot">
         <div class="sidebar-kpi" data-owner-only="1">
-          <div class="sidebar-kpi-label" id="side-kpi-label">Чистая маржа по активным</div>
+          <div class="sidebar-kpi-label" id="side-kpi-label">Плановая маржа заказов</div>
           <div class="sidebar-kpi-val" id="side-margin">0 ₽</div>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-open-auth-modal">Вход по логину</button>
@@ -233,7 +233,7 @@
 
         <div class="analytics-grid">
           <div class="panel">
-            <div class="section-title">Выручка по направлениям</div>
+            <div class="section-title">Суммы заказов по направлениям</div>
             <div id="fin-services-bars"></div>
           </div>
           <div class="panel">
@@ -266,30 +266,11 @@
         <div id="ops-api-cards" class="int-grid" style="margin-bottom:16px;"></div>
 
         <div class="int-grid">
-          <!-- Supabase -->
           <div class="panel">
-            <div class="section-title">
-              <span>Облачная база Supabase</span>
-              <span class="pill pill-vip" id="sb-badge">Локально</span>
-            </div>
-            <p class="page-sub" style="margin-bottom:10px;">Синхронизация воронки и заказов между всеми устройствами студии.</p>
-            <details class="sql-details" style="margin-bottom:10px;">
-              <summary class="btn btn-ghost btn-xs" style="display:inline-flex;cursor:pointer;list-style:none;">Показать SQL-схему</summary>
-              <div class="code-box" id="sql-preview" style="margin-top:8px;"></div>
-              <button type="button" class="btn btn-ghost btn-xs" id="btn-copy-sql" style="margin-top:6px;">Скопировать SQL</button>
-            </details>
-            <div class="field">
-              <label for="sb-url">Supabase Project URL</label>
-              <input id="sb-url" class="input mono" type="text" placeholder="https://xxxx.supabase.co" />
-            </div>
-            <div class="field">
-              <label for="sb-key">Supabase Anon Key</label>
-              <input id="sb-key" class="input mono" type="password" placeholder="eyJhbGciOi..." />
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary" id="btn-sb-connect">Подключить</button>
-              <button type="button" class="btn btn-ghost" id="btn-sb-disconnect">Отключить</button>
-            </div>
+            <div class="section-title">Общая база студии <span class="pill pill-ok" id="store-status">Подключение…</span></div>
+            <p class="page-sub">Все рабочие места используют одну базу. Резервную копию можно создать в разделе «Команда».</p>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="CrmSync.pull(true)">Обновить данные</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="reset-demo" hidden>Вернуть примеры</button>
           </div>
 
           <!-- Telegram Bot -->
@@ -354,10 +335,6 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
               <button type="button" class="btn btn-primary" id="btn-save-brand">Сохранить</button>
               <button type="button" class="btn btn-ghost" id="btn-copy-brand-url">Скопировать ссылку</button>
-            </div>
-            <div style="border-top:1px dashed var(--border);padding-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-danger btn-sm" id="btn-clear-demo">Очистить заказы</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-restore-demo">Сбросить по умолчанию</button>
             </div>
           </div>
         </div>
@@ -530,6 +507,9 @@
   </div>
 
   <div class="toast" id="toast">Готово</div>
+  <div id="sync-warning" role="status" hidden></div>
+  <script src="crm-domain.js"></script>
+  <script src="crm-sync.js"></script>
   <script src="app.js"></script>
   <script src="ops-module.js"></script>
 </body>

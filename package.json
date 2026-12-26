@@ -3,9 +3,14 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "demo": "node launch.mjs",
+    "test": "node --test test/*.test.mjs",
+    "export": "node transfer.mjs export",
+    "restore": "node transfer.mjs restore"
   },
   "engines": {
-    "node": ">=18.0.0"
-  }
+    "node": ">=24.4.0"
+  },
+  "private": true
 }

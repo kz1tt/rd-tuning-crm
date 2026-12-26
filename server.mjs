@@ -2,7 +2,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleOpsRoutes, checkOpsAccess } from './ops-store.mjs';
+import { handleOpsRoutes, checkOpsAccess, integrationOrders, integrationWrite, currentRolls, loadOpsDb } from './ops-store.mjs';
+import { demo } from './storage.mjs';
+import {randomUUID} from 'node:crypto';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 10000);
@@ -23,7 +25,6 @@ const MIME = {
   '.sql': 'text/plain; charset=utf-8',
 };
 
-const PROTECTED_DEMO_IDS = new Set(['RD-2418', 'RD-2419', 'RD-2420', 'RD-2421', 'RD-2422', 'RD-2423']);
 
 const BAYS = [
   { id: 1, name: 'Бокс 1', spec: 'Полиуретан PPF' },
@@ -48,12 +49,6 @@ const STAGE_LABELS = {
   ready: 'Готово к выдаче',
 };
 
-const DEFAULT_ROLLS = [
-  { id: 'roll-suntek', name: 'SunTek PPF Gloss', costPerM: 4800, totalM: 45, baseUsedM: 4.5 },
-  { id: 'roll-llumar', name: 'LLumar Valor Matte', costPerM: 5400, totalM: 35, baseUsedM: 2.0 },
-  { id: 'roll-quantum', name: 'Quantum Pro Gloss', costPerM: 3900, totalM: 30, baseUsedM: 5.0 },
-  { id: 'roll-clearplex', name: 'ClearPlex Лобовое', costPerM: 3200, totalM: 15, baseUsedM: 1.5 },
-];
 
 const DEFAULT_CHECKLIST = [
   { text: 'Двухфазная мойка и очистка от битума/металлических вкраплений', done: false },
@@ -87,10 +82,8 @@ const chatProfiles = new Map(); // chatId -> { mode: 'owner' | 'master', masterN
 
 function getEnv() {
   return {
-    sbUrl: (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, ''),
-    sbKey: (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim(),
-    tgToken: (process.env.TELEGRAM_BOT_TOKEN || '').trim(),
-    tgChat: (process.env.TELEGRAM_CHAT_ID || '').trim(),
+    tgToken: demo ? '' : (process.env.TELEGRAM_BOT_TOKEN || '').trim(),
+    tgChat: demo ? '' : (process.env.TELEGRAM_CHAT_ID || '').trim(),
     publicUrl: (process.env.RENDER_EXTERNAL_URL || 'https://rd-tuning-crm.onrender.com').replace(/\/$/, ''),
   };
 }
@@ -111,18 +104,6 @@ function getMasterWebUrl(publicUrl, masterName) {
 function getMasterTgUrl(masterName) {
   const entry = Object.entries(MASTER_SLUGS).find(([, n]) => n === masterName);
   return entry ? `https://t.me/rd_tuningbot?start=master_${entry[0]}` : 'https://t.me/rd_tuningbot?start=master';
-}
-
-function pickCarImage(carModel) {
-  const m = String(carModel || '').toLowerCase();
-  if (/bmw|бмв|m3|m4|m5|x5|x6|x7/.test(m)) return 'assets/bmw-m4.jpg';
-  if (/merc|мерс|g63|гелик|gle|gls|li\s*auto|lixiang|l9|l7|range|land|tank/.test(m)) return 'assets/merc-g63.jpg';
-  if (/audi|ауди|rs6|rs7|q8|zeekr|taycan|911|panamera/.test(m)) return 'assets/audi-rs6.jpg';
-  if (/cayenne|macan|porsche|порш/.test(m)) return 'assets/porsche-cayenne.jpg';
-  const list = ['assets/bmw-m4.jpg', 'assets/merc-g63.jpg', 'assets/audi-rs6.jpg', 'assets/porsche-cayenne.jpg'];
-  let h = 0;
-  for (let i = 0; i < m.length; i++) h = (h * 31 + m.charCodeAt(i)) >>> 0;
-  return list[h % list.length];
 }
 
 function rub(n) {
@@ -152,17 +133,15 @@ function parsePriceSafe(text) {
   return { clientPhone, price, textNoPhone };
 }
 
-function readBody(req) {
-  return new Promise((resolve) => {
-    const chunks = [];
-    let size = 0;
-    req.on('data', (chunk) => {
-      size += chunk.length;
-      if (size < 6_000_000) chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
-    req.on('error', () => resolve(''));
-  });
+async function readBody(req) {
+  let size=0;
+  const chunks=[];
+  for await (const chunk of req) {
+    size+=chunk.length;
+    if(size<12_000_000)chunks.push(chunk);
+  }
+  if(size>=12_000_000)throw Object.assign(Error('Вложения слишком большие. Добавляйте по одному.'),{status:413});
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function jsonRes(res, status, obj) {
@@ -212,60 +191,7 @@ async function fetchTgPhotoAsDataUri(token, photosArr) {
   }
 }
 
-async function sbGetOrders() {
-  const { sbUrl, sbKey } = getEnv();
-  if (!sbUrl || !sbKey) return [];
-  try {
-    const r = await fetch(`${sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
-      headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
-    });
-    if (!r.ok) return [];
-    const rows = await r.json();
-    return Array.isArray(rows) ? rows : [];
-  } catch {
-    return [];
-  }
-}
-
-async function sbUpsertOrderRow(row) {
-  const { sbUrl, sbKey } = getEnv();
-  if (!sbUrl || !sbKey) return false;
-  try {
-    const r = await fetch(`${sbUrl}/rest/v1/detailing_orders`, {
-      method: 'POST',
-      headers: {
-        apikey: sbKey,
-        Authorization: `Bearer ${sbKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates',
-      },
-      body: JSON.stringify(row),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function sbPatchOrder(orderId, fields) {
-  const { sbUrl, sbKey } = getEnv();
-  if (!sbUrl || !sbKey) return false;
-  try {
-    const r = await fetch(`${sbUrl}/rest/v1/detailing_orders?id=eq.${encodeURIComponent(orderId)}`, {
-      method: 'PATCH',
-      headers: {
-        apikey: sbKey,
-        Authorization: `Bearer ${sbKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ...fields, updated_at: new Date().toISOString() }),
-    });
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
+function updateOrder(orderId,fields){return integrationWrite({id:orderId,...fields},'patch')}
 function calcRowEcon(r) {
   const price = Number(r.price) || 0;
   const meters = (Number(r.film_meters) || 0) + (Number(r.film_waste_meters) || 0);
@@ -278,17 +204,17 @@ function calcRowEcon(r) {
 }
 
 function getRollById(id) {
-  return DEFAULT_ROLLS.find((r) => r.id === id) || null;
+  return currentRolls().find((r) => r.id === id) || null;
 }
 
 async function createOrderFromDraft(chatId, fromUser, d) {
   const { tgToken, tgChat, publicUrl } = getEnv();
   const isMaster = d.flow === 'master';
-  const orderId = 'RD-' + String(Math.floor(3000 + Math.random() * 6500));
+  const orderId = 'RD-'+randomUUID();
   const svc = d.service || (isMaster ? 'Приёмка / уточнить' : 'Полиуретан PPF / уточнить');
   const isFilm = /ppf|пл[её]нк|оклейк|полиурет|брон/i.test(svc);
 
-  const rollObj = getRollById(d.rollId) || (isFilm && !isMaster ? DEFAULT_ROLLS[0] : null);
+  const rollObj = getRollById(d.rollId) || (isFilm && !isMaster ? currentRolls()[0] : null);
   const meters = d.meters !== undefined
     ? Number(d.meters) || 0
     : (!isMaster ? (/полн/i.test(svc) ? 17 : /зон|риск/i.test(svc) ? 6.5 : isFilm ? 10 : 0) : 0);
@@ -305,7 +231,7 @@ async function createOrderFromDraft(chatId, fromUser, d) {
     car_model: d.car || 'Новая заявка',
     car_plate: d.plate || (isMaster ? 'Приёмка ТГ' : 'Из Telegram'),
     car_color: 'Уточнить',
-    car_image: d.photoUri || pickCarImage(d.car),
+    car_image: d.photoUri || '',
     client_name: d.client || (isMaster ? 'Клиент (приёмка мастера)' : (fromUser?.first_name ? `Заявка (${fromUser.first_name})` : 'Заявка из Telegram')),
     client_phone: isMaster ? '' : (d.phone || ''),
     services: [svc],
@@ -329,7 +255,8 @@ async function createOrderFromDraft(chatId, fromUser, d) {
     updated_at: new Date().toISOString(),
   };
 
-  const saved = await sbUpsertOrderRow(row);
+  const saved = integrationWrite(row,'add');
+  if(!saved)return sendTg(tgToken,chatId,'Не удалось сохранить заказ. Проверьте занятость бокса и расход плёнки.');
   drafts.delete(chatId);
 
   const openUrl = isMaster ? getMasterWebUrl(publicUrl, masterName) : publicUrl;
@@ -343,7 +270,7 @@ async function createOrderFromDraft(chatId, fromUser, d) {
         rollObj ? `🎞 Плёнка: ${escHtml(rollObj.name)} (${meters} м)` : null,
         photos.length ? '📷 Фото «До» прикреплено к карточке' : null,
         '',
-        saved ? `Карточка уже в системе — <a href="${escHtml(openUrl)}">открыть панель мастера</a>.` : 'Ошибка сохранения в Supabase.',
+        saved ? `Карточка уже в системе: <a href="${escHtml(openUrl)}">открыть панель мастера</a>.` : 'Ошибка сохранения в CRM.',
       ].filter(Boolean).join('\n')
     : [
         `✅ <b>Заявка #${escHtml(orderId)} создана в RD Tuning CRM!</b>`,
@@ -353,7 +280,7 @@ async function createOrderFromDraft(chatId, fromUser, d) {
         row.client_phone ? `📞 Телефон: ${escHtml(row.client_phone)}` : null,
         row.price ? `💰 Ориентир: ${escHtml(rub(row.price))}` : '💰 Сумма: уточнить при осмотре',
         '',
-        saved ? `Карточка уже в воронке — <a href="${escHtml(publicUrl)}">открыть RD Tuning CRM</a>.` : 'Внимание: не удалось сохранить в Supabase.',
+        saved ? `Карточка уже в воронке: <a href="${escHtml(publicUrl)}">открыть RD Tuning CRM</a>.` : 'Внимание: не удалось сохранить в CRM.',
       ].filter(Boolean).join('\n');
 
   await sendTg(tgToken, chatId, summary, {
@@ -384,7 +311,7 @@ async function createOrderFromDraft(chatId, fromUser, d) {
 
 // ── Reports & Lists ──────────────────────────────────────────────────────────
 async function sendOwnerCars(token, chatId) {
-  const rows = await sbGetOrders();
+  const rows = await integrationOrders();
   if (!rows.length) {
     return sendTg(token, chatId, 'В воронке пока нет активных машин. Нажмите «➕ Новая заявка».', { reply_markup: OWNER_MENU_KB });
   }
@@ -421,7 +348,7 @@ async function sendMasterCars(token, chatId) {
   if (!profile.masterName) {
     return askChooseMasterProfile(token, chatId, 'Чтобы увидеть только свои машины, выберите ваше имя:');
   }
-  const rows = (await sbGetOrders()).filter((r) => r.master_name === profile.masterName);
+  const rows = (await integrationOrders()).filter((r) => r.master_name === profile.masterName);
   if (!rows.length) {
     return sendTg(
       token,
@@ -457,17 +384,17 @@ async function sendOwnerCashflow(token, chatId) {
   if (getProfile(chatId).mode === 'master') {
     return sendTg(token, chatId, 'Раздел финансов доступен только владельцу студии.', { reply_markup: MASTER_MENU_KB });
   }
-  const rows = await sbGetOrders();
-  const rev = rows.reduce((s, r) => s + calcRowEcon(r).price, 0);
+  const rows = await integrationOrders();
+  const rev=rows.reduce((s,r)=>s+Number(r.prepayment||0),0);
   const film = rows.reduce((s, r) => s + calcRowEcon(r).filmCost, 0);
   const masters = rows.reduce((s, r) => s + calcRowEcon(r).masterPay, 0);
-  const profit = rows.reduce((s, r) => s + calcRowEcon(r).profit, 0);
+  const profit = rows.filter(r=>r.stage==='ready').reduce((s, r) => s + calcRowEcon(r).profit, 0);
   const marginPct = rev > 0 ? Math.round((profit / rev) * 100) : 0;
-  const busyBays = BAYS.filter((b) => rows.some((r) => Number(r.bay_id) === b.id && r.stage !== 'ready')).length;
+  const busyBays = BAYS.filter((b) => rows.some((r) => Number(r.bay_id) === b.id && Studio.active({...r,bayId:r.bay_id}))).length;
   const readyCnt = rows.filter((r) => r.stage === 'ready').length;
 
   const text = [
-    '📊 Касса и чистая маржа — RD Tuning',
+    '📊 Касса и чистая маржа: RD Tuning',
     '',
     `Машин в воронке: ${rows.length} (готово к выдаче: ${readyCnt})`,
     `Загружено боксов: ${busyBays} из ${BAYS.length}`,
@@ -475,7 +402,7 @@ async function sendOwnerCashflow(token, chatId) {
     `💵 Общая касса: ${rub(rev)}`,
     `🎞 Закупка плёнки: ${rub(film)}`,
     `👷 Выплаты мастерам: ${rub(masters)}`,
-    `✅ Чистая прибыль: ${rub(profit)} (${marginPct}%)`,
+    `✅ Маржа завершённых заказов: ${rub(profit)} (${marginPct}%)`,
   ].join('\n');
 
   await sendTg(token, chatId, text, { reply_markup: OWNER_MENU_KB });
@@ -484,27 +411,23 @@ async function sendOwnerCashflow(token, chatId) {
 async function sendBays(token, chatId) {
   const isMaster = getProfile(chatId).mode === 'master';
   const myName = getProfile(chatId).masterName;
-  const rows = await sbGetOrders();
+  const rows = await integrationOrders();
   const lines = BAYS.map((b) => {
-    const car = rows.find((r) => Number(r.bay_id) === b.id && r.stage !== 'ready');
-    if (!car) return `🟢 ${b.name} (${b.spec}) — СВОБОДЕН`;
+    const car = rows.find((r) => Number(r.bay_id) === b.id && Studio.active({...r,bayId:r.bay_id}));
+    if (!car) return `🟢 ${b.name} (${b.spec}): СВОБОДЕН`;
     if (isMaster && car.master_name !== myName) {
-      return `🔴 ${b.name} (${b.spec}) — Занят (${(car.master_name || 'мастер').split(' ')[0]})`;
+      return `🔴 ${b.name} (${b.spec}): Занят (${(car.master_name || 'мастер').split(' ')[0]})`;
     }
-    return `🔴 ${b.name} (${b.spec}) — ${car.car_model}\n   Этап: ${STAGE_LABELS[car.stage] || car.stage} · Мастер: ${car.master_name || 'не назначен'}`;
+    return `🔴 ${b.name} (${b.spec}): ${car.car_model}\n   Этап: ${STAGE_LABELS[car.stage] || car.stage} · Мастер: ${car.master_name || 'не назначен'}`;
   });
   await sendTg(token, chatId, `📦 Загрузка боксов RD Tuning:\n\n${lines.join('\n\n')}`, { reply_markup: getMenuForChat(chatId) });
 }
 
 async function sendOwnerRolls(token, chatId) {
   const isMaster = getProfile(chatId).mode === 'master';
-  const rows = await sbGetOrders();
-  const lines = DEFAULT_ROLLS.map((roll) => {
-    const usedOrders = rows
-      .filter((r) => r.roll_id === roll.id)
-      .reduce((s, r) => s + (Number(r.film_meters) || 0) + (Number(r.film_waste_meters) || 0), 0);
-    const used = Number((roll.baseUsedM + usedOrders).toFixed(1));
-    const left = Number(Math.max(0, roll.totalM - used).toFixed(1));
+  const rows = await integrationOrders();
+  const lines = currentRolls().map((roll) => {
+    const {left}=Studio.inventory(roll,loadOpsDb().crmState.orders);
     const warn = left <= 6 ? ' ⚠️ ПОРА ДОКУПИТЬ' : '';
     const moneyPart = isMaster ? '' : ` (${rub(left * roll.costPerM)})`;
     return `• ${roll.name}: осталось ${left} м из ${roll.totalM} м${moneyPart}${warn}`;
@@ -516,7 +439,7 @@ async function sendAllLinks(token, chatId) {
   const { publicUrl } = getEnv();
   const generalMasterUrl = getMasterWebUrl(publicUrl, '');
   const masterLines = MASTERS_LIST.map((m) =>
-    `• <b>${escHtml(m)}</b> — <a href="${escHtml(getMasterWebUrl(publicUrl, m))}">Панель на сайте</a> · <a href="${escHtml(getMasterTgUrl(m))}">Вход в Telegram</a>`
+    `• <b>${escHtml(m)}</b>: <a href="${escHtml(getMasterWebUrl(publicUrl, m))}">Панель на сайте</a> · <a href="${escHtml(getMasterTgUrl(m))}">Вход в Telegram</a>`
   ).join('\n');
   const text = [
     '🔗 <b>Ссылки RD Tuning CRM</b>',
@@ -567,9 +490,9 @@ async function askServiceStep(token, chatId, d) {
 }
 
 async function askMasterBayStep(token, chatId, d) {
-  const rows = await sbGetOrders();
+  const rows = await integrationOrders();
   const bayBtns = BAYS.map((b) => {
-    const busy = rows.find((r) => Number(r.bay_id) === b.id && r.stage !== 'ready');
+    const busy = rows.find((r) => Number(r.bay_id) === b.id && Studio.active({...r,bayId:r.bay_id}));
     const icon = busy ? '🔴' : '🟢';
     return [{ text: `${icon} ${b.name} · ${b.spec}${busy ? ' (занят)' : ' (свободен)'}`, callback_data: `wiz:bay:${b.id}` }];
   });
@@ -582,8 +505,7 @@ async function askMasterBayStep(token, chatId, d) {
 
 async function askMasterRollStep(token, chatId, d) {
   const rollBtns = [
-    [{ text: 'SunTek PPF Gloss', callback_data: 'wiz:roll:roll-suntek' }, { text: 'LLumar Matte', callback_data: 'wiz:roll:roll-llumar' }],
-    [{ text: 'Quantum Pro Gloss', callback_data: 'wiz:roll:roll-quantum' }, { text: 'ClearPlex Лобовое', callback_data: 'wiz:roll:roll-clearplex' }],
+    ...currentRolls().map(r=>[{text:r.name, callback_data:'wiz:roll:'+r.id}]),
     [{ text: 'Без плёнки (полировка / шумка)', callback_data: 'wiz:roll:none' }],
     [{ text: '❌ Отмена', callback_data: 'wiz:cancel' }],
   ];
@@ -709,7 +631,7 @@ async function handleCallbackQuery(cb) {
   // Stage advance button
   if (data.startsWith('stage:')) {
     const [, orderId, nextStage] = data.split(':');
-    const ok = await sbPatchOrder(orderId, { stage: nextStage });
+    const ok = await updateOrder(orderId, { stage: nextStage });
     return sendTg(
       tgToken,
       chatId,
@@ -731,7 +653,7 @@ async function handleCallbackQuery(cb) {
   }
   if (data.startsWith('assign_set:')) {
     const [, orderId, mName] = data.split(':');
-    const ok = await sbPatchOrder(orderId, { master_name: mName });
+    const ok = await updateOrder(orderId, { master_name: mName });
     return sendTg(tgToken, chatId, ok ? `✅ Мастер ${mName} назначен на заказ #${orderId}.` : 'Не удалось назначить мастера.', { reply_markup: OWNER_MENU_KB });
   }
 
@@ -858,13 +780,13 @@ async function handleTgWebhook(req, res) {
         tgToken,
         chatId,
         [
-          `🛠 Панель мастера RD Tuning — ${mName}`,
+          `🛠 Панель мастера RD Tuning: ${mName}`,
           '',
           'Пользуйтесь кнопками внизу:',
-          '• 🛠 Принять авто в бокс — за 15 секунд (можно с фото!)',
-          '• 🚗 Мои машины — сменить этап и списать расход плёнки',
-          '• 📦 Свободные боксы — посмотреть, куда загнать авто',
-          '• 🌐 Панель мастера (сайт) — карта кузова и чек-лист',
+          '• 🛠 Принять авто в бокс: за 15 секунд (можно с фото!)',
+          '• 🚗 Мои машины: сменить этап и списать расход плёнки',
+          '• 📦 Свободные боксы: посмотреть, куда загнать авто',
+          '• 🌐 Панель мастера (сайт): карта кузова и чек-лист',
         ].join('\n'),
         { reply_markup: MASTER_MENU_KB }
       );
@@ -890,15 +812,15 @@ async function handleTgWebhook(req, res) {
       tgToken,
       chatId,
       [
-        'RD Tuning CRM — пульт владельца и приёмка мастеров в Telegram.',
+        'RD Tuning CRM: пульт владельца и приёмка мастеров в Telegram.',
         `Ваш Chat ID: ${chatId}`,
         '',
         'Кнопки внизу:',
-        '• ➕ Новая заявка — конструктор заявки с ценой и мастером',
-        '• 🛠 Принять (мастер) — быстрая приёмка авто в бокс с фото и плёнкой',
-        '• 🚗 Машины в работе — список, прогресс чек-листа и смена этапа',
+        '• ➕ Новая заявка: конструктор заявки с ценой и мастером',
+        '• 🛠 Принять (мастер): быстрая приёмка авто в бокс с фото и плёнкой',
+        '• 🚗 Машины в работе: список, прогресс чек-листа и смена этапа',
         '• 📊 Касса и маржа · 📦 Боксы сейчас · 🎞 Остатки плёнки',
-        '• 🔗 Ссылки: CRM и Мастера — личные ссылки мастерам (сайт + бот)',
+        '• 🔗 Ссылки: CRM и Мастера: личные ссылки мастерам (сайт + бот)',
         '',
         'Также работает быстрый ввод строкой: Porsche Macan, зоны риска PPF, +79881112233, 115к',
       ].join('\n'),
@@ -953,7 +875,7 @@ async function handleTgWebhook(req, res) {
     drafts.delete(chatId);
     const mName = getProfile(chatId).masterName;
     const url = getMasterWebUrl(publicUrl, mName);
-    await sendTg(tgToken, chatId, `Ваша <a href="${escHtml(url)}">веб-панель мастера</a> — бокс, карта кузова и фото «До/После»:`, {
+    await sendTg(tgToken, chatId, `Ваша <a href="${escHtml(url)}">веб-панель мастера</a>: бокс, карта кузова и фото «До/После»:`, {
       parse_mode: 'HTML',
       disable_web_page_preview: true,
       reply_markup: { inline_keyboard: [[{ text: '🌐 Открыть панель мастера', url }]] },
@@ -970,7 +892,7 @@ async function handleTgWebhook(req, res) {
         await sendTg(tgToken, chatId, 'Введите число метров, например: 12.5');
         return jsonRes(res, 200, { ok: true });
       }
-      const ok = await sbPatchOrder(d.orderId, { film_meters: mVal });
+      const ok = await updateOrder(d.orderId, { film_meters: mVal });
       drafts.delete(chatId);
       await sendTg(tgToken, chatId, ok ? `✅ По заказу #${d.orderId} списано ${mVal} пог. м плёнки (остаток склада и маржа обновлены).` : 'Не удалось обновить метраж.', {
         reply_markup: getMenuForChat(chatId),
@@ -1053,7 +975,9 @@ async function handleTgWebhook(req, res) {
   return jsonRes(res, 200, { ok: true });
 }
 
-const server = http.createServer(async (req, res) => {
+loadOpsDb();
+export const server = http.createServer(async (req, res) => {
+  try {
   const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(urlObj.pathname);
 
@@ -1067,71 +991,20 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/health') {
-    return jsonRes(res, 200, { ok: true, service: 'rd-tuning-crm' });
+    return jsonRes(res, 200, { ok: true, service: 'rd-tuning-crm',demo });
   }
 
   if (pathname === '/api/config') {
-    const { sbUrl, sbKey, tgToken, tgChat } = getEnv();
+    const {tgToken,tgChat}=getEnv();
     return jsonRes(res, 200, {
-      sbProxy: Boolean(sbUrl && sbKey),
+      demo,
       tgServerMode: Boolean(tgToken),
       tgBotUsername: 'rd_tuningbot',
       tgChat: tgChat.split(',')[0].trim(),
     });
   }
 
-  if (pathname === '/api/orders') {
-    const access = checkOpsAccess(req);
-    if (access.blocked) return jsonRes(res, 403, { ok: false, blocked: true, error: 'Доступ заблокирован' });
-    if (access.authRequired) return jsonRes(res, 401, { ok: false, authRequired: true, error: 'Требуется вход' });
-    if (req.method === 'DELETE' && access.authenticated && access.user?.role !== 'owner') {
-      return jsonRes(res, 403, { ok: false, error: 'Удаление заказов доступно только владельцу' });
-    }
-    const { sbUrl, sbKey } = getEnv();
-    if (!sbUrl || !sbKey) return jsonRes(res, 503, { ok: false, error: 'Supabase not configured' });
-    try {
-      if (req.method === 'GET') {
-        const r = await fetch(`${sbUrl}/rest/v1/detailing_orders?select=*&order=updated_at.desc`, {
-          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
-        });
-        const text = await r.text();
-        res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        return res.end(text);
-      }
-      if (req.method === 'POST') {
-        const raw = await readBody(req);
-        const r = await fetch(`${sbUrl}/rest/v1/detailing_orders`, {
-          method: 'POST',
-          headers: {
-            apikey: sbKey,
-            Authorization: `Bearer ${sbKey}`,
-            'Content-Type': 'application/json',
-            Prefer: 'resolution=merge-duplicates',
-          },
-          body: raw,
-        });
-        const text = await r.text();
-        res.writeHead(r.ok ? 200 : r.status, { 'Content-Type': 'application/json; charset=utf-8' });
-        return res.end(text || '{"ok":true}');
-      }
-      if (req.method === 'DELETE') {
-        const id = urlObj.searchParams.get('id') || '';
-        const force = urlObj.searchParams.get('force') === '1';
-        if (!id) return jsonRes(res, 400, { ok: false });
-        if (PROTECTED_DEMO_IDS.has(id) && !force) {
-          return jsonRes(res, 200, { ok: true, demoProtected: true });
-        }
-        const r = await fetch(`${sbUrl}/rest/v1/detailing_orders?id=eq.${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
-        });
-        return jsonRes(res, r.ok ? 200 : r.status, { ok: r.ok });
-      }
-    } catch (e) {
-      return jsonRes(res, 502, { ok: false, error: e.message });
-    }
-  }
-
+  if(demo&&pathname.startsWith('/api/tg-'))return jsonRes(res,409,{ok:false,description:'Демонстрационный режим'});
   if (pathname === '/api/tg-notify' && req.method === 'POST') {
     const access = checkOpsAccess(req);
     if (access.blocked) return jsonRes(res, 403, { ok: false, blocked: true });
@@ -1161,22 +1034,28 @@ const server = http.createServer(async (req, res) => {
   }
 
   let relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  if (relPath.includes('..') || relPath.startsWith('.git') || relPath.startsWith('netlify') || relPath.startsWith('data') || relPath === 'server.mjs' || relPath === 'ops-store.mjs') {
+  const webFiles=['index.html','styles.css','app.js','ops-module.js','crm-domain.js','crm-sync.js','manifest.webmanifest','favicon.ico'];
+  if (!webFiles.includes(relPath) && !/^assets\/[a-zA-Z0-9_-]+\.(jpg|svg|png)$/.test(relPath)) {
     res.writeHead(404);
     return res.end('Not found');
   }
   const fullPath = path.join(__dirname, relPath);
   if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
     const ext = path.extname(fullPath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    res.writeHead(200, { 'Cache-Control': 'no-cache', 'Content-Type': MIME[ext] || 'application/octet-stream' });
     if (req.method === 'HEAD') return res.end();
     return fs.createReadStream(fullPath).pipe(res);
   }
 
   res.writeHead(404);
   res.end('Not found');
+  }catch(error){
+    if(res.headersSent)return res.end();
+    console.error('Ошибка CRM',error.message);
+    return jsonRes(res,error.status||500,{ok:false,error:error.status?error.message:'Ошибка сервера. Изменения не подтверждены.'});
+  }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`RD Tuning CRM server listening on http://0.0.0.0:${PORT}`);
+server.listen(PORT,process.env.HOST||'0.0.0.0',()=>{
+  console.log('RD Tuning CRM  http://localhost:'+server.address().port+'/  '+(demo?'Демо':'Рабочая база'));
 });
