@@ -309,15 +309,39 @@ let dbRev = 1;
 const sessions = new Map(); // sid -> { staffId, tokenVersion, createdAt }
 let activeIncomingCall = null; // { phone, clientName, carHint, ext, at }
 
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const SESSION_TTL_SEC = 24 * 60 * 60;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILS = 5;
+const loginAttempts = new Map(); // key -> { count, resetAt }
+
+function describeClient(req) {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const rawIp = xff || req.socket?.remoteAddress || '';
+  const ip = rawIp.replace(/^::ffff:/, '') || 'local';
+  const ua = String(req.headers['user-agent'] || '');
+  let device = 'Браузер';
+  if (/iPhone/i.test(ua)) device = 'iPhone';
+  else if (/iPad/i.test(ua)) device = 'iPad';
+  else if (/Android/i.test(ua)) device = 'Android';
+  else if (/Mac OS X|Macintosh/i.test(ua)) device = 'macOS';
+  else if (/Windows/i.test(ua)) device = 'Windows';
+  else if (/Linux/i.test(ua)) device = 'Linux';
+  return { ip, device };
+}
+
+function isHttpsReq(req) {
+  return String(req.headers['x-forwarded-proto'] || '').toLowerCase().includes('https') || Boolean(req.socket?.encrypted);
+}
+
 function loadSessionsFromDisk() {
   if (!fs.existsSync(SESSIONS_PATH)) return;
   try {
     const raw = JSON.parse(fs.readFileSync(SESSIONS_PATH, 'utf8'));
     if (raw && typeof raw === 'object') {
-      const maxAgeMs = 30 * 86400_000;
       const now = Date.now();
       for (const [sid, s] of Object.entries(raw)) {
-        if (s && s.staffId && now - (s.createdAt || 0) < maxAgeMs) {
+        if (s && s.staffId && now - (s.createdAt || 0) < SESSION_TTL_MS) {
           sessions.set(sid, s);
         }
       }
@@ -454,6 +478,11 @@ function getSessionUser(req) {
   const sid = cookies.crm_sid;
   if (!sid || !sessions.has(sid)) return null;
   const s = sessions.get(sid);
+  if (Date.now() - (s.createdAt || 0) >= SESSION_TTL_MS) {
+    sessions.delete(sid);
+    saveSessionsToDisk();
+    return null;
+  }
   const user = store.staff.find((u) => u.id === s.staffId);
   if (!user) {
     sessions.delete(sid);
@@ -895,35 +924,58 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const body = parseReqBody(raw, req.headers['content-type'] || '');
     const login = String(body.login || '').trim().toLowerCase();
     const pass = String(body.password || '').trim();
+    const { ip, device } = describeClient(req);
+    const rlKey = `${ip}:${login || '*'}`;
+    const now = Date.now();
+    const rl = loginAttempts.get(rlKey);
+    if (rl && rl.resetAt > now && rl.count >= LOGIN_MAX_FAILS) {
+      const minsLeft = Math.max(1, Math.ceil((rl.resetAt - now) / 60_000));
+      return jsonOut(res, 429, { ok: false, error: `Слишком много неудачных попыток. Повторите через ${minsLeft} мин.` });
+    }
     const user = store.staff.find((u) => u.login.toLowerCase() === login);
     if (!user || !verifyPassword(pass, user.passHash)) {
+      const nextCnt = (rl && rl.resetAt > now ? rl.count : 0) + 1;
+      loginAttempts.set(rlKey, { count: nextCnt, resetAt: now + LOGIN_WINDOW_MS });
+      addAudit('Авторизация', 'system', `Неудачный вход: «${login || '—'}» (${device} · IP ${ip})`);
       return jsonOut(res, 401, { ok: false, error: 'Неверный логин или пароль' });
     }
     if (!user.active) {
-      addAudit(user.name, user.role, 'Отклонена попытка входа — аккаунт заблокирован');
+      addAudit(user.name, user.role, `Отклонён вход заблокированного сотрудника (${device} · IP ${ip})`);
       return jsonOut(res, 403, { ok: false, blocked: true, error: 'Доступ заблокирован владельцем студии' });
     }
+    loginAttempts.delete(rlKey);
     const sid = crypto.randomBytes(24).toString('hex');
-    sessions.set(sid, { staffId: user.id, tokenVersion: user.tokenVersion, createdAt: Date.now() });
+    const createdAt = Date.now();
+    sessions.set(sid, { staffId: user.id, tokenVersion: user.tokenVersion, createdAt, ip, device });
     saveSessionsToDisk();
     user.lastLoginAt = new Date().toISOString();
     saveOpsDb();
-    addAudit(user.name, user.role, 'Выполнил вход в CRM по логину и паролю');
+    addAudit(user.name, user.role, `Вход в систему (${device} · IP ${ip} · сессия 24 ч)`);
+    const secFlag = isHttpsReq(req) ? '; Secure' : '';
     return jsonOut(
       res,
       200,
-      { ok: true, user: { id: user.id, name: user.name, login: user.login, role: user.role, ext: user.ext, active: user.active } },
-      { 'Set-Cookie': `crm_sid=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` }
+      {
+        ok: true,
+        expiresAt: new Date(createdAt + SESSION_TTL_MS).toISOString(),
+        user: { id: user.id, name: user.name, login: user.login, role: user.role, ext: user.ext, active: user.active },
+      },
+      { 'Set-Cookie': `crm_sid=${sid}; Path=/; HttpOnly; SameSite=Lax${secFlag}; Max-Age=${SESSION_TTL_SEC}` }
     );
   }
 
   if (pathname === '/api/ops/auth/logout' && req.method === 'POST') {
     const cookies = parseCookies(req);
+    const { ip, device } = describeClient(req);
     if (cookies.crm_sid) {
+      const s = sessions.get(cookies.crm_sid);
+      const u = s ? store.staff.find((x) => x.id === s.staffId) : null;
       sessions.delete(cookies.crm_sid);
       saveSessionsToDisk();
+      if (u) addAudit(u.name, u.role, `Выход из системы (${device} · IP ${ip})`);
     }
-    return jsonOut(res, 200, { ok: true }, { 'Set-Cookie': 'crm_sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' });
+    const secFlag = isHttpsReq(req) ? '; Secure' : '';
+    return jsonOut(res, 200, { ok: true }, { 'Set-Cookie': `crm_sid=; Path=/; HttpOnly; SameSite=Lax${secFlag}; Max-Age=0` });
   }
 
   // ── 2. REAL INBOUND WEBHOOKS (Avito / MAX / Megafon VATS / WhatsApp WABA) ─
