@@ -260,7 +260,7 @@ exception when duplicate_object then null; end $$;`;
       defects: { front_bumper: 'ppf', hood: 'ppf' },
     },
     {
-      id: 'RD-2423',
+      id: 'RD-2426',
       carModel: 'Zeekr 001 FR',
       carPlate: 'Заявка MAX',
       carVin: 'L6T79T2E0PZ004198',
@@ -3874,6 +3874,7 @@ exception when duplicate_object then null; end $$;`;
           if (rows.length > 0) {
             state.orders = rows.map(rowToOrder);
             saveState();
+            window.OPS_MODULE?.reapplyAutoLeads?.();
           } else if (state.orders.length > 0) {
             if (cfg.cloudProxy) {
               await fetch('/api/orders', {
@@ -4306,11 +4307,11 @@ exception when duplicate_object then null; end $$;`;
       },
       ingestAutoLeads: (leads) => {
         if (!Array.isArray(leads) || !leads.length) return 0;
-        let added = 0;
+        const addedOrders = [];
         leads.forEach((ld) => {
           if (!ld || !ld.id || sessionDeletedIds.has(ld.id)) return;
           if (state.orders.some((o) => o.id === ld.id)) return;
-          state.orders.unshift({
+          const newOrd = {
             id: ld.id,
             carModel: String(ld.carModel || 'Новая заявка').trim(),
             carPlate: ld.source || 'Автозаявка',
@@ -4336,14 +4337,16 @@ exception when duplicate_object then null; end $$;`;
             bitrixId: '',
             notes: String(ld.notes || '').trim(),
             defects: {},
-          });
-          added += 1;
+          };
+          state.orders.unshift(newOrd);
+          addedOrders.push(newOrd);
         });
-        if (added > 0) {
+        if (addedOrders.length > 0) {
           saveState();
+          addedOrders.forEach((ord) => sbUpsertOrder(ord));
           renderAll();
         }
-        return added;
+        return addedOrders.length;
       },
       applyOrderBonus: (orderId, redeemedDelta) => {
         const target = state.orders.find((x) => x.id === orderId);

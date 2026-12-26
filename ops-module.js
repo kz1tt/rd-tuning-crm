@@ -30,6 +30,7 @@
     chats: [],
     calls: [],
     auditLogs: [],
+    autoLeads: [],
     activeInboxTab: 'chats', // 'chats' | 'calls'
     chatFilter: 'all', // 'all' | 'avito' | 'max' | 'whatsapp'
     callFilter: 'all', // 'all' | 'in' | 'out' | 'missed'
@@ -329,6 +330,7 @@
     if (!res.ok || !res.data?.ok) return;
     if (res.data.hasState && res.data.state && Array.isArray(res.data.state.orders) && res.data.state.orders.length) {
       B().applyServerCrmState?.(res.data.state);
+      if (ops.autoLeads.length) B().ingestAutoLeads?.(ops.autoLeads);
     } else {
       const local = B().getState?.();
       if (local && Array.isArray(local.orders) && local.orders.length) {
@@ -472,8 +474,9 @@
     ops.calls = Array.isArray(d.calls) ? d.calls : [];
     ops.auditLogs = Array.isArray(d.auditLogs) ? d.auditLogs : [];
     ops.incomingCall = (d.incomingCall && d.incomingCall.id !== ops.dismissedCallId) ? d.incomingCall : null;
-    if (Array.isArray(d.autoLeads) && d.autoLeads.length) {
-      B().ingestAutoLeads?.(d.autoLeads);
+    if (Array.isArray(d.autoLeads)) {
+      ops.autoLeads = d.autoLeads;
+      if (d.autoLeads.length) B().ingestAutoLeads?.(d.autoLeads);
     }
 
     if (!ops.activeChatId && ops.chats.length) {
@@ -2359,6 +2362,9 @@
 
   window.OPS_MODULE = {
     refreshBootstrap,
+    reapplyAutoLeads: () => {
+      if (ops.autoLeads.length) B().ingestAutoLeads?.(ops.autoLeads);
+    },
     scheduleServerStatePush,
     getConnectedApiCount,
     renderView: (viewId) => {

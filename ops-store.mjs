@@ -270,7 +270,7 @@ function defaultOpsDb() {
         clientName: 'Артём Волков',
         clientPhone: '+7 925 804-55-19',
         carHint: 'Zeekr 001 FR',
-        orderId: 'RD-2423',
+        orderId: 'RD-2426',
         unread: 1,
         wabaWindowUntil: null,
         updatedAt: nowIso(-19),
@@ -391,6 +391,41 @@ function defaultOpsDb() {
       { id: 'au-3', at: nowIso(-180), actor: 'Система лояльности', role: 'system', action: 'Начислено +7 400 бонусов клиенту Сергей Тихонов (RD-2422)' },
       { id: 'au-4', at: nowIso(-210), actor: 'Система', role: 'system', action: 'Выполнен ежедневный автобэкап базы данных' },
     ],
+    autoLeads: [
+      {
+        id: 'RD-2424',
+        carModel: 'BMW X5 G05 2023',
+        clientName: 'Дмитрий К.',
+        clientPhone: '+7 916 322-18-40',
+        services: ['Полная оклейка PPF (SunTek)', 'Броня лобового'],
+        price: 265000,
+        source: 'Авито',
+        notes: 'Автозаявка из чата Авито · запрос цены на полную оклейку и зоны риска',
+        at: nowIso(-14),
+      },
+      {
+        id: 'RD-2425',
+        carModel: 'Входящий звонок · Уточнить авто',
+        clientName: 'Новый контакт',
+        clientPhone: '+7 909 774-12-88',
+        services: ['Перезвонить клиенту'],
+        price: 0,
+        source: 'Звонок МегаФон',
+        notes: 'Пропущенный звонок МегаФон ВАТС (ступень 101 → 102) · автозаявка создана',
+        at: nowIso(-110),
+      },
+      {
+        id: 'RD-2426',
+        carModel: 'Zeekr 001 FR',
+        clientName: 'Артём Волков',
+        clientPhone: '+7 925 804-55-19',
+        services: ['Полировка кузова', 'Керамика 2 слоя'],
+        price: 48000,
+        source: 'MAX',
+        notes: 'Автозаявка из бизнес-бота MAX · запись на субботу в 10:00',
+        at: nowIso(-32),
+      },
+    ],
   };
 }
 
@@ -485,14 +520,13 @@ function loadOpsDb() {
       db.calls = db.calls || def.calls;
       db.auditLogs = db.auditLogs || def.auditLogs;
       db.crmState = db.crmState || null;
-      db.autoLeads = Array.isArray(db.autoLeads) ? db.autoLeads : [];
+      db.autoLeads = Array.isArray(db.autoLeads) && db.autoLeads.length ? db.autoLeads : def.autoLeads;
       return db;
     } catch {}
   }
   db = defaultOpsDb();
   db.security.mediaSecret = crypto.randomBytes(16).toString('hex');
   db.crmState = null;
-  db.autoLeads = [];
   saveOpsDb();
   if (listBackupFiles().length === 0) {
     try { runDatabaseBackup('boot'); } catch {}
