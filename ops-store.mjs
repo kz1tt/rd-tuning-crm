@@ -421,7 +421,7 @@ export function loadOpsDb(){
   db.security.mediaSecret ||= crypto.randomBytes(16).toString('hex');
   db.security.backupNote='Копирование каждые 24 часа, последние 30 копий';
   db.crmState ||= {orders:[],rolls:[],clients:[]};
-  db.crmState.settings ||= [{id:'studio',brand:'Detailing Studio',city:'',taxPct:0,planTarget:2500000}];
+  db.crmState.settings ||= [{id:'studio',brand:'LSK Detailing',city:'',taxPct:0,planTarget:2500000}];
   db.autoLeads ||= [];
   for(const o of db.crmState.orders){
     o.version ||= 1;
@@ -1448,7 +1448,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const fresh=newStudio();
     fresh.instanceId=crypto.randomUUID();
     fresh.security.mediaSecret=store.security.mediaSecret;
-    fresh.crmState.settings=[{id:'studio',brand:'Detailing Studio',city:'',planTarget:2500000,taxPct:0}];
+    fresh.crmState.settings=[{id:'studio',brand:'LSK Detailing',city:'',planTarget:2500000,taxPct:0}];
     fresh.recentChanges=[];fresh.lastNumber=2424;
     saveOpsDb(fresh);
     Object.assign(store,fresh);

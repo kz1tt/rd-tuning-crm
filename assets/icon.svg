@@ -1,18 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#171a21"/>
+      <stop offset="0%" stop-color="#1e222b"/>
       <stop offset="100%" stop-color="#0b0d11"/>
     </linearGradient>
-    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#ff4d5a"/>
-      <stop offset="100%" stop-color="#d61f2c"/>
+      <stop offset="100%" stop-color="#e11d32"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <g transform="translate(106 126) skewX(-16)">
-    <rect x="34" y="0" width="54" height="260" rx="14" fill="url(#red)"/>
-    <rect x="122" y="0" width="54" height="260" rx="14" fill="url(#red)" opacity="0.82"/>
-    <rect x="210" y="0" width="54" height="260" rx="14" fill="#f3f5f8" opacity="0.92"/>
-  </g>
+  <rect x="14" y="14" width="484" height="484" rx="98" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="10"/>
+  <text x="256" y="294" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="168" letter-spacing="8" fill="#f8fafc">LSK</text>
+  <rect x="116" y="344" width="280" height="24" rx="12" fill="url(#red)"/>
 </svg>

@@ -554,7 +554,7 @@
     const days = Math.max(1, Math.ceil(picked.reduce((a, b) => a + (b.days || 1), 0)));
     const firstName = (chat?.clientName || 'Добрый день').split(' ')[0];
     const carName = chat?.carHint || 'ваш автомобиль';
-    const brand = B().getBrand?.() || 'Detailing Studio';
+    const brand = B().getBrand?.() || 'LSK Detailing';
     const lines = picked.map((p, i) => `${i + 1}. ${p.title}: ${rub(p.price)}`);
     const text = [
       `${firstName}, подготовили расчёт для ${carName} в ${brand}:`,

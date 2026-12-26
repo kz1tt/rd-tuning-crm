@@ -1,6 +1,6 @@
 {
-  "name": "Detailing Studio CRM",
-  "short_name": "Detailing CRM",
+  "name": "LSK Detailing CRM",
+  "short_name": "LSK Detailing",
   "description": "Операционная CRM для детейлинг-студии: боксы, приёмка, склад плёнки и чистая маржа.",
   "start_url": "./",
   "display": "standalone",

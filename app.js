@@ -152,8 +152,9 @@
     const savedCity = (saved.city || '').trim();
     const cleanSavedCity = savedCity === 'Краснодар' ? '' : savedCity;
     const cur = CURRENCIES[urlCur] ? urlCur : (CURRENCIES[saved.cur] ? saved.cur : 'RUB');
+    const rawSavedBrand = saved.brand && saved.brand !== 'RD Tuning' && saved.brand !== 'Detailing Studio' ? saved.brand : '';
     return {
-      brand: urlBrand || saved.brand || 'Detailing Studio',
+      brand: urlBrand || rawSavedBrand || 'LSK Detailing',
       city: urlCity || (urlBrand ? '' : cleanSavedCity),
       cur,
       taxPct: urlTax !== null ? urlTax : Math.max(0, Math.min(50, Number(saved.taxPct) || 0)),
@@ -652,7 +653,11 @@
   }
 
   function rollLabel(roll) {
-    const name = roll.name.replace(/\s*\((\d+)[.,](\d+)\s*м\)\s*$/i, ' · $1,$2 м');
+    const name = roll.name.replace(/\s*\((\d+)[.,](\d+)\s*м\)\s*$/i, ' · $1,$2\u00a0м');
+    const spent = Studio.meters(Math.max(0, (Number(roll.total) || 0) - (Number(roll.left) || 0)));
+    const leftPct = roll.total > 0 ? Math.max(0, Math.min(100, (roll.left / roll.total) * 100)) : 0;
+    const spentPct = roll.total > 0 ? Math.max(0, Math.min(100, 100 - leftPct)) : 0;
+    const low = roll.left <= 6;
     return `
       <svg class="film-outline" viewBox="0 0 46 36" aria-hidden="true" focusable="false"
         fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
@@ -665,11 +670,15 @@
       </svg>
       <span class="film-detail">
         <strong>${esc(name)}</strong>
-        <span class="client-car">Списано ${lengthText(roll.used)}${roll.reserved ? ' · Резерв ' + lengthText(roll.reserved) : ''}</span>
+        <span class="client-car">Из ${lengthText(roll.total)} · Списано ${lengthText(roll.used)}${roll.reserved ? ' · Резерв ' + lengthText(roll.reserved) : ''}</span>
+        <span class="film-bar" aria-hidden="true">
+          ${leftPct > 0 ? `<span class="film-bar-left${low ? ' is-low' : ''}" style="width:${leftPct.toFixed(1)}%"></span>` : ''}
+          ${spentPct > 0 ? `<span class="film-bar-spent" style="width:${spentPct.toFixed(1)}%"></span>` : ''}
+        </span>
       </span>
-      <span class="film-amount${roll.left <= 6 ? ' is-low' : ''}">
-        <strong>${lengthText(roll.left)}</strong>
-        <small>${roll.left <= 0 ? 'Закончилась' : roll.left <= 6 ? 'Мало' : 'из ' + lengthText(roll.total)}</small>
+      <span class="film-amount${low ? ' is-low' : ''}">
+        <strong class="is-left">${lengthText(roll.left)}</strong>
+        <small class="is-spent">−${lengthText(spent)}</small>
       </span>`;
   }
 
@@ -801,13 +810,24 @@
 
   // ── Renderers ────────────────────────────────────────────────────────────
   function renderBrand() {
-    document.getElementById('brand-name').textContent = cfg.brand;
+    const brandNameEl = document.getElementById('brand-name');
+    const brandVal = String(cfg.brand || 'LSK Detailing').trim();
+    const lskMatch = brandVal.match(/^([A-Za-zА-Яа-я0-9]{2,5})[\s_]+(.+)$/);
+    if (lskMatch && /^lsk$/i.test(lskMatch[1])) {
+      brandNameEl.innerHTML = `<span class="brand-main">${esc(lskMatch[1].toUpperCase())}</span><span class="brand-sep">_</span><span class="brand-sub">${esc(lskMatch[2].toUpperCase())}</span>`;
+    } else {
+      brandNameEl.textContent = brandVal;
+    }
     document.getElementById('brand-city').textContent = cfg.city ? `${cfg.city} · Операционная CRM` : 'Операционная CRM студии';
-    const initials = cfg.brand.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
-    document.getElementById('brand-initials').textContent = initials || 'DS';
-    document.title = `${cfg.brand} | CRM`;
+    const parts = brandVal.split(/[\s_.]+/).filter(Boolean);
+    const initials = /^lsk$/i.test(parts[0] || '')
+      ? 'LSK'
+      : parts.slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+    const markEl = document.getElementById('brand-initials');
+    markEl.innerHTML = `<span class="brand-mark-txt">${esc(initials || 'LSK')}</span><span class="brand-mark-bar"></span>`;
+    document.title = `${brandVal} | CRM`;
     const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-    if (metaTitle) metaTitle.setAttribute('content', cfg.brand);
+    if (metaTitle) metaTitle.setAttribute('content', brandVal);
 
     const activeInts = Number(Boolean(cfg.aiConnected));
     const opsIntCount = window.OPS_MODULE?.getConnectedApiCount?.() || 0;
@@ -3633,7 +3653,7 @@
       toast(`Ссылка для «${cfg.brand}» скопирована`);
     };
     document.getElementById('btn-save-brand').onclick = () => {
-      cfg.brand = document.getElementById('cfg-brand').value.trim() || 'Detailing Studio';
+      cfg.brand = document.getElementById('cfg-brand').value.trim() || 'LSK Detailing';
       cfg.city = document.getElementById('cfg-city').value.trim() || '';
       saveCfg();renderAll();
       saveStudioSettings()?.then(ok=>{if(ok)toast('Сохранено: '+cfg.brand)});
@@ -3726,7 +3746,8 @@
         }
         const options=state.settings[0];
         if(options){
-          cfg.brand=initUrlParams.get('brand')||options.brand||'Detailing Studio';
+          const srvBrand = options.brand && options.brand !== 'Detailing Studio' && options.brand !== 'RD Tuning' ? options.brand : '';
+          cfg.brand = initUrlParams.get('brand') || srvBrand || 'LSK Detailing';
           cfg.city=initUrlParams.get('city')||options.city||'';
           cfg.planTarget=Number(options.planTarget)||2500000;
           cfg.taxPct=Number(options.taxPct)||0;
