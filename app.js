@@ -641,7 +641,9 @@
     const busyBays = BAYS.filter(b => state.orders.some(o => +o.bayId === b.id && Studio.active(o))).length;
     const rolls = (state.rolls || []).map((r) => {
       const u = getRollUsage(r.id);
-      return { id: r.id, brand: r.brand, name: r.name, left: u.left, total: Number(r.totalM) || 0, pct: u.pct };
+      const total = Number(r.totalM) || 0;
+      const spent = Studio.meters(Math.max(0, total - u.left));
+      return { id: r.id, brand: r.brand, name: r.name, left: u.left, spent, total, pct: u.pct };
     });
     const text = [
       `Отчёт дня: ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
@@ -651,8 +653,8 @@
       ...(Number(cfg.taxPct) > 0 ? [`Налог (${cfg.taxPct}%): ${rub(today.tax)}`] : []),
       'Маржа завершённых сегодня заказов: ' + rub(today.profit),
       '',
-      'Остатки плёнки на складе:',
-      ...rolls.map((r) => `• ${r.brand}: осталось ${r.left} м`),
+      'Плёнка на складе:',
+      ...rolls.map((r) => `• ${r.brand}: осталось ${r.left} м, ушло ${r.spent} м`),
     ].join('\n');
     return { today, busyBays, rolls, text };
   }
@@ -664,18 +666,24 @@
     const dateLabel = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     const subLabel = `${dateLabel} · ${cfg.brand}${cfg.city ? ', ' + cfg.city : ''}`;
     const rollsHtml = rolls.length
-      ? rolls.map((r) => {
+      ? rolls.map((r, idx) => {
           const low = r.left <= 6;
           const leftPct = r.total > 0 ? Math.max(0, Math.min(100, Math.round((r.left / r.total) * 100))) : 0;
+          const spentPct = r.total > 0 ? Math.max(0, Math.min(100, 100 - leftPct)) : 0;
+          const isLast = idx === rolls.length - 1;
           return `
-            <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
-              <div style="min-width:0;">
-                <div style="font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name || r.brand)}</div>
-                <div style="height:4px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:6px;overflow:hidden;">
-                  <div style="height:100%;width:${leftPct}%;border-radius:99px;background:${low ? '#f59e0b' : '#34d399'};"></div>
+            <div style="padding:9px 0;${isLast ? '' : 'border-bottom:1px solid var(--border);'}">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
+                <div style="font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">${esc(r.name || r.brand)}</div>
+                <div class="mono" style="display:flex;align-items:baseline;gap:10px;white-space:nowrap;font-size:12.5px;font-weight:600;flex-shrink:0;">
+                  <span style="color:${low ? '#fbbf24' : '#34d399'};">${r.left} м</span>
+                  <span style="color:#f87171;">−${r.spent} м</span>
                 </div>
               </div>
-              <div class="mono" style="font-size:13px;font-weight:600;color:${low ? '#fbbf24' : 'var(--ink)'};white-space:nowrap;">${r.left} м</div>
+              <div style="display:flex;gap:2px;height:5px;border-radius:99px;background:rgba(255,255,255,.06);margin-top:7px;overflow:hidden;">
+                ${leftPct > 0 ? `<div style="height:100%;width:${leftPct}%;background:${low ? '#f59e0b' : '#34d399'};border-radius:99px 0 0 99px;"></div>` : ''}
+                ${spentPct > 0 ? `<div style="height:100%;width:${spentPct}%;background:#ef4444;border-radius:0 99px 99px 0;"></div>` : ''}
+              </div>
             </div>
           `;
         }).join('')
@@ -709,7 +717,13 @@
         </div>
       </div>
       <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:14px;">
-        <div style="font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:4px;">Остатки плёнки на складе</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+          <div style="font-size:12px;font-weight:600;color:var(--ink-2);">Плёнка на складе</div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--muted);">
+            <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:7px;height:7px;border-radius:99px;background:#34d399;display:inline-block;"></span>Остаток</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:7px;height:7px;border-radius:99px;background:#ef4444;display:inline-block;"></span>Ушло</span>
+          </div>
+        </div>
         ${rollsHtml}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
