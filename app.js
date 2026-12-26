@@ -3095,7 +3095,15 @@ exception when duplicate_object then null; end $$;`;
     const daysLabel = Math.max(1, Math.ceil(totalDays));
 
     document.getElementById('calc-total-price').textContent = rub(total);
-    document.getElementById('calc-total-margin').textContent = !isOwnerMode() ? 'Скрыто' : rub(margin);
+    const marginEl = document.getElementById('calc-total-margin');
+    const marginLbl = marginEl?.previousElementSibling;
+    if (!isOwnerMode()) {
+      if (marginLbl) marginLbl.textContent = 'Срок работ';
+      if (marginEl) { marginEl.textContent = `${daysLabel} дн.`; marginEl.style.color = 'var(--ink)'; }
+    } else {
+      if (marginLbl) marginLbl.textContent = 'Чистая маржа';
+      if (marginEl) { marginEl.textContent = rub(margin); marginEl.style.color = 'var(--live)'; }
+    }
     document.getElementById('calc-film-info').textContent = `Расход плёнки: ${totalMeters.toFixed(1)} пог. м · Срок работ: ${daysLabel} дн.`;
     const stP = document.getElementById('calc-sticky-price');
     const stM = document.getElementById('calc-sticky-margin');
@@ -3792,9 +3800,14 @@ exception when duplicate_object then null; end $$;`;
       if (!resp.ok) return;
       const data = await resp.json();
       let changed = false;
-      if (data.sbUrl && data.sbKey) {
-        cfg.sbUrl = data.sbUrl;
-        cfg.sbKey = data.sbKey;
+      if (data.sbProxy || (data.sbUrl && data.sbKey)) {
+        if (data.sbProxy) {
+          cfg.sbUrl = '';
+          cfg.sbKey = '';
+        } else {
+          cfg.sbUrl = data.sbUrl;
+          cfg.sbKey = data.sbKey;
+        }
         cfg.sbConnected = true;
         cfg.cloudProxy = true;
         changed = true;

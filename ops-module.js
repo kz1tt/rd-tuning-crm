@@ -47,6 +47,7 @@
     kpChatId: '',
     sidePanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 1120 : true,
     sideTab: 'deal', // 'deal' | 'calc'
+    editingStaffId: '',
     rev: 0,
     incomingCall: null,
     lastNotifiedCallId: '',
@@ -1934,7 +1935,7 @@
 
           <div class="staff-list">
             ${ops.staff.map((u) => `
-              <div class="staff-row ${u.active ? '' : 'is-blocked'}">
+              <div class="staff-row ${u.active ? '' : 'is-blocked'}" style="flex-wrap:wrap;">
                 <div class="staff-info">
                   <div class="staff-head">
                     <strong>${esc(u.name)}</strong>
@@ -1947,13 +1948,22 @@
                     ${u.lastLoginAt ? ` · вход ${esc(fmtTime(u.lastLoginAt))}` : ''}
                   </div>
                 </div>
-                <div class="staff-actions">
+                <div class="staff-actions" style="display:flex;gap:6px;align-items:center;">
+                  <button type="button" class="btn btn-ghost btn-sm" data-edit-staff="${esc(u.id)}">Изменить</button>
                   ${u.role !== 'owner' ? `
                     <button type="button" class="btn ${u.active ? 'btn-danger' : 'btn-live'} btn-sm" data-toggle-staff="${esc(u.id)}" data-next-active="${u.active ? '0' : '1'}">
                       ${u.active ? 'Заблокировать' : 'Разблокировать'}
                     </button>
                   ` : ''}
                 </div>
+                ${ops.editingStaffId === u.id ? `
+                  <form class="staff-edit-inline" data-save-staff-form="${esc(u.id)}" style="width:100%;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <input name="password" type="password" class="input mono" placeholder="Новый пароль (пусто — не менять)" style="flex:1;min-width:190px;" />
+                    <input name="ext" type="text" class="input mono" value="${esc(u.ext || '')}" placeholder="Доб. (101)" style="width:110px;" />
+                    <button type="submit" class="btn btn-primary btn-sm">Сохранить</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-cancel-edit-staff="1">Отмена</button>
+                  </form>
+                ` : ''}
               </div>
             `).join('')}
           </div>
@@ -1993,6 +2003,44 @@
         </div>
       </div>
     `;
+
+    host.querySelectorAll('[data-edit-staff]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.editStaff;
+        ops.editingStaffId = ops.editingStaffId === id ? '' : id;
+        renderSecurityView();
+      };
+    });
+    host.querySelectorAll('[data-cancel-edit-staff]').forEach((btn) => {
+      btn.onclick = () => {
+        ops.editingStaffId = '';
+        renderSecurityView();
+      };
+    });
+    host.querySelectorAll('[data-save-staff-form]').forEach((form) => {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const id = form.dataset.saveStaffForm;
+        const fd = new FormData(form);
+        const password = String(fd.get('password') || '').trim();
+        const ext = String(fd.get('ext') || '').trim();
+        const payload = { ext };
+        if (password) payload.password = password;
+        const res = await apiJson(`/api/ops/staff/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        if (res.ok && res.data?.ok) {
+          ops.staff = res.data.staff;
+          ops.editingStaffId = '';
+          await refreshBootstrap();
+          renderSecurityView();
+          toast(password ? 'Пароль и добавочный обновлены' : 'Добавочный номер обновлён');
+        } else if (!res.blocked) {
+          toast(res.data?.error || 'Не удалось сохранить изменения');
+        }
+      };
+    });
 
     host.querySelectorAll('[data-toggle-staff]').forEach((btn) => {
       btn.onclick = async () => {

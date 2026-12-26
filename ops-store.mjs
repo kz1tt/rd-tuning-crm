@@ -497,13 +497,23 @@ function getSessionUser(req) {
   return { blocked: false, user };
 }
 
+function isRequireLoginActive(store) {
+  const envVal = String(process.env.CRM_REQUIRE_LOGIN || '').trim().toLowerCase();
+  if (envVal === '1' || envVal === 'true' || envVal === 'yes') return true;
+  return Boolean(store?.security?.requireLogin);
+}
+
+export function checkOpsAccess(req) {
+  return resolveActor(req, {});
+}
+
 function resolveActor(req, body) {
   const sess = getSessionUser(req);
   if (sess && sess.blocked) return { blocked: true, user: sess.user };
   if (sess && sess.user) return { blocked: false, user: sess.user, authenticated: true };
   const store = loadOpsDb();
-  // STRICT SERVER ENFORCEMENT: when requireLogin is ON, never fall back to demo headers or owner!
-  if (store.security.requireLogin) {
+  // STRICT SERVER ENFORCEMENT: when requireLogin / CRM_REQUIRE_LOGIN=1 is ON, never fall back to open headers!
+  if (isRequireLoginActive(store)) {
     return { blocked: false, authRequired: true, user: null };
   }
   // Open demo mode: allow header/body actor matching for role preview (still enforcing blocked flag!)
@@ -1341,7 +1351,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       rev: dbRev,
       sessionUser: sess && !sess.blocked ? { id: sess.user.id, name: sess.user.name, login: sess.user.login, role: sess.user.role, ext: sess.user.ext } : null,
       security: {
-        requireLogin: !!store.security.requireLogin,
+        requireLogin: isRequireLoginActive(store),
         backupNote: store.security.backupNote,
         lastBackupAt: store.security.lastBackupAt,
         backupCount: backups.length,
@@ -1667,10 +1677,20 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       saveSessionsToDisk();
       addAudit(actor.user?.name, 'owner', u.active ? `Разблокировал доступ: ${u.name}` : `Заблокировал доступ в 1 клик: ${u.name}`);
     }
-    if (body.ext !== undefined) u.ext = String(body.ext).trim();
-    if (body.password) {
-      u.passHash = hashPassword(body.password);
+    if (body.ext !== undefined && String(body.ext).trim() !== String(u.ext || '')) {
+      u.ext = String(body.ext).trim();
+      addAudit(actor.user?.name, 'owner', `Обновил доб. номер (${u.ext || '—'}): ${u.name}`);
+    }
+    if (body.password && String(body.password).trim()) {
+      u.passHash = hashPassword(String(body.password).trim());
       u.tokenVersion += 1;
+      if (u.id !== actor.user?.id) {
+        for (const [sid, s] of sessions.entries()) {
+          if (s.staffId === u.id) sessions.delete(sid);
+        }
+        saveSessionsToDisk();
+      }
+      addAudit(actor.user?.name, 'owner', `Сменил пароль сотрудника: ${u.name}`);
     }
     saveOpsDb();
     return jsonOut(res, 200, { ok: true, staff: publicStaffList(store.staff) });

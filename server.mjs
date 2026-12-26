@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleOpsRoutes } from './ops-store.mjs';
+import { handleOpsRoutes, checkOpsAccess } from './ops-store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 10000);
@@ -1073,8 +1073,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/config') {
     const { sbUrl, sbKey, tgToken, tgChat } = getEnv();
     return jsonRes(res, 200, {
-      sbUrl,
-      sbKey,
+      sbProxy: Boolean(sbUrl && sbKey),
       tgServerMode: Boolean(tgToken),
       tgBotUsername: 'rd_tuningbot',
       tgChat: tgChat.split(',')[0].trim(),
@@ -1082,6 +1081,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/orders') {
+    const access = checkOpsAccess(req);
+    if (access.blocked) return jsonRes(res, 403, { ok: false, blocked: true, error: 'Доступ заблокирован' });
+    if (access.authRequired) return jsonRes(res, 401, { ok: false, authRequired: true, error: 'Требуется вход' });
+    if (req.method === 'DELETE' && access.authenticated && access.user?.role !== 'owner') {
+      return jsonRes(res, 403, { ok: false, error: 'Удаление заказов доступно только владельцу' });
+    }
     const { sbUrl, sbKey } = getEnv();
     if (!sbUrl || !sbKey) return jsonRes(res, 503, { ok: false, error: 'Supabase not configured' });
     try {
@@ -1128,6 +1133,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/tg-notify' && req.method === 'POST') {
+    const access = checkOpsAccess(req);
+    if (access.blocked) return jsonRes(res, 403, { ok: false, blocked: true });
+    if (access.authRequired) return jsonRes(res, 401, { ok: false, authRequired: true });
     const { tgToken, tgChat } = getEnv();
     const raw = await readBody(req);
     let body = {};
