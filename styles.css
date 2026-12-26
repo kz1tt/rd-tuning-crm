@@ -4444,8 +4444,13 @@ body:has(#role-master.active) #view-pipeline.active {
 .bay-capsule {
   display: flex !important;
   align-items: center !important;
-  height: 76px !important;
-  padding: 8px 12px 8px 54px !important;
+  height: 70px !important;
+  padding: 9px 14px !important;
+}
+.bay-capsule::before,
+.bay-capsule::after {
+  display: none !important;
+  content: none !important;
 }
 .bay-capsule .bay-info {
   display: flex !important;

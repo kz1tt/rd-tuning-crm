@@ -1,48 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360">
   <defs>
-    <radialGradient id="studio" cx=".5" cy=".63" r=".7">
-      <stop stop-color="#565356"/><stop offset=".73" stop-color="#16191e"/><stop offset="1" stop-color="#0a0c10"/>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#1b1f27"/>
+      <stop offset="68%" stop-color="#111318"/>
+      <stop offset="100%" stop-color="#0b0d11"/>
     </radialGradient>
-    <linearGradient id="paint" x2="0" y2="1">
-      <stop stop-color="#c1c6cd"/><stop offset=".024" stop-color="#3e424b"/><stop offset=".27" stop-color="#0e1116"/>
-      <stop offset=".36" stop-color="#3b4148"/><stop offset=".5" stop-color="#191d23"/><stop offset="1" stop-color="#06080d"/>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="rim"><stop stop-color="#f8faff"/><stop offset=".32" stop-color="#929eab"/><stop offset="1" stop-color="#181d23"/></linearGradient>
-    <linearGradient id="hood" x2=".95" y2=".25"><stop stop-color="#252833"/><stop offset=".09" stop-color="#c5ccd3"/><stop offset=".17" stop-color="#51565e"/><stop offset=".39" stop-color="#161a22"/><stop offset="1" stop-color="#0b0d12"/></linearGradient>
-    <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#444955" stop-opacity=".2"/><stop offset="1" stop-color="#06080c"/></linearGradient>
-    <filter id="glow" x="-.4" y="-2" width="1.8" height="5"><feGaussianBlur stdDeviation="7"/></filter>
-    <g id="half">
-      <rect x="96" y="214" width="63" height="97" rx="14" fill="#06080b"/>
-      <path d="M145 145 121 131Q119 116 84 120Q76 121 80 134L120 141L137 158Z" fill="#0c0f13" stroke="#424751" stroke-width="1.6"/>
-      <path d="M80 128Q83 118 114 123L88 124Z" fill="#d4dae3"/>
-      <path d="M301 53C236 53 187 53 172 64Q163 70 132 147L107 166Q93 174 95 203L91 244L95 286Q105 293 153 293H301Z" fill="url(#paint)"/>
-      <path d="M300 62Q193 62 180 72Q174 77 148 140Q232 138 301 139V62Z" fill="#090c10"/>
-      <path d="M225 63L166 117L180 79L194 69Z M250 63L204 103L241 63Z" fill="#343a44" opacity=".58"/>
-      <path d="M136 139L168 73Q175 58 208 58Q174 61 171 74Z" fill="#c6ced8"/>
-      <path d="M96 197L105 174Q126 140 189 144L301 144V188L211 186Q142 174 96 197Z" fill="url(#hood)"/>
-      <path d="M104 180Q121 151 161 147L208 171Q170 157 150 157Q121 159 104 180Z" fill="url(#rim)" opacity=".8"/>
-      <path d="M170 148Q196 153 239 174L193 151Z" fill="#848c96" opacity=".48"/>
-      <path d="M301 180L232 178Q174 174 140 179Q199 178 234 183L301 185Z" fill="url(#rim)"/>
-      <path d="M94 221Q130 226 198 239L123 232L96 250Z" fill="url(#rim)" opacity=".62"/>
-      <path d="M91 237L95 268L106 280L154 282L166 287L120 286Q87 288 91 237Z" fill="url(#rim)"/>
-      <path d="M126 241L169 248L188 270L121 268Z" fill="#07090b"/>
-      <path d="M125 242L119 269L155 270L122 266Z" fill="#838a93"/>
-      <path d="M99 181Q102 179 110 180Q179 191 301 189V206Q195 208 108 199Z" fill="#080a0f"/>
-      <path d="M105 186Q177 198 301 194" fill="none" stroke="#fdfdfa" stroke-width="12" filter="url(#glow)"/>
-      <path d="M105 185Q177 198 301 194" fill="none" stroke="#feffff" stroke-width="4"/>
-      <rect x="119" y="212" width="44" height="13" rx="3" fill="#080a0c"/>
-      <path d="M125 217H155" stroke="#bacadb" stroke-width="3"/>
-      <path d="M180 234H301V273H210Z" fill="#050609"/>
-      <path d="M195 242H301M201 249H301M206 256H301M212 263H301" stroke="#272a30" stroke-width="2"/>
-      <path d="M178 285H301" stroke="#525762" stroke-width="2"/>
-      <path d="M301 292H165L194 296H301Z" fill="#07080a"/>
-    </g>
   </defs>
-  <rect width="600" height="360" fill="url(#studio)"/>
-  <path d="M0 266H600V360H0Z" fill="url(#floor)"/>
-  <ellipse cx="300" cy="311" rx="246" ry="15" fill="#060709" filter="url(#glow)"/>
-  <use href="#half"/><use href="#half" transform="translate(600 0) scale(-1 1)"/>
-  <rect x="247" y="230" width="106" height="28" rx="4" fill="#111419" stroke="#373a3f"/>
-  <g transform="translate(265 235) skewX(-18)" fill="#f1424d"><rect width="6" height="18"/><rect x="9" width="6" height="18"/><rect x="18" width="9" height="18"/></g>
-  <text x="298" y="252" fill="#f2f3f5" font-size="21" font-family="Arial,sans-serif" letter-spacing="2" font-weight="bold">RD</text>
+  <rect width="600" height="360" fill="url(#bg)"/>
+  <rect x="0" y="0" width="600" height="1" fill="url(#line)"/>
+  <g transform="translate(300 156)" fill="none" stroke="#6f7787" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="-24" y="-17" width="48" height="34" rx="7" stroke-opacity="0.72"/>
+    <circle cx="-9" cy="-4" r="4" stroke-opacity="0.72"/>
+    <path d="M-21 11 L-8 -1 L4 10 L11 3 L21 12" stroke-opacity="0.72"/>
+  </g>
+  <text x="300" y="206" text-anchor="middle" fill="#8b93a3" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="22" font-weight="500" letter-spacing="0.4">Нет фото</text>
 </svg>
