@@ -1,7 +1,7 @@
 ﻿(() => {
   'use strict';
 
-  const STORAGE_KEY = 'rd_tuning_crm_state_v2';
+  const STORAGE_KEY = 'rd_tuning_crm_state_v3';
   const CFG_KEY = 'rd_tuning_crm_cfg_v2';
   const CURRENCIES = {
     RUB: { sym: '₽', rate: 1 },
@@ -150,9 +150,9 @@ exception when duplicate_object then null; end $$;`;
       consumablesCost: 11500,
       masterPct: 30,
       dueDate: 'Завтра, 18:00',
-      source: 'Bitrix24',
-      bitrixId: '4798',
-      notes: 'Убрать зимнюю паутинку на капоте и стойках, усилить глубину глянца.',
+      source: 'CRM',
+      bitrixId: '',
+      notes: 'Убрать зимнюю паутинку на капоте и стойках.',
       defects: { hood: 'polish', left_doors: 'scratch', front_bumper: 'chip' },
     },
     {
@@ -176,8 +176,8 @@ exception when duplicate_object then null; end $$;`;
       consumablesCost: 8400,
       masterPct: 28,
       dueDate: 'Через 2 дня, 19:00',
-      source: 'Bitrix24',
-      bitrixId: '4804',
+      source: 'CRM',
+      bitrixId: '',
       notes: 'Подвороты по всем элементам, без стыков на переднем бампере.',
       defects: { front_bumper: 'ppf', hood: 'ppf', left_fender: 'ppf', right_fender: 'ppf', windshield: 'ppf' },
     },
@@ -204,7 +204,7 @@ exception when duplicate_object then null; end $$;`;
       dueDate: 'Сегодня, 20:00',
       source: 'Повторный VIP',
       bitrixId: '',
-      notes: 'Финальный контроль под лампой Scangrip после просушки краёв.',
+      notes: 'Финальный контроль под лампой Scangrip.',
       defects: { hood: 'ppf', roof: 'ppf', left_doors: 'ppf', right_doors: 'ppf' },
     },
     {
@@ -230,7 +230,7 @@ exception when duplicate_object then null; end $$;`;
       dueDate: 'Готово к выдаче',
       source: 'CRM',
       bitrixId: '',
-      notes: 'Клиент забирает в 19:30. Положить в багажник памятку по первой мойке.',
+      notes: 'Выдача сегодня в 19:30.',
       defects: { front_bumper: 'ppf', hood: 'ppf', left_fender: 'ppf', right_fender: 'ppf' },
     },
     {
@@ -254,87 +254,35 @@ exception when duplicate_object then null; end $$;`;
       consumablesCost: 6500,
       masterPct: 30,
       dueDate: 'Через 1 день',
-      source: 'Telegram Bot',
+      source: 'CRM',
       bitrixId: '',
-      notes: 'Новая машина из салона, осмотр ЛКП под толщиномером перед боксом.',
+      notes: 'Осмотр ЛКП перед заездом в бокс.',
       defects: { front_bumper: 'ppf', hood: 'ppf' },
     },
     {
-      id: 'RD-2426',
-      carModel: 'Zeekr 001 FR',
-      carPlate: 'Заявка MAX',
-      carVin: 'L6T79T2E0PZ004198',
-      carColor: 'Графит',
-      carImage: 'assets/audi-rs6.jpg',
-      clientName: 'Артём Волков',
-      clientPhone: '+7 925 804-55-19',
-      services: ['Полировка кузова', 'Керамика 2 слоя'],
-      stage: 'new',
-      bayId: null,
-      masterName: 'Не назначен',
-      price: 48000,
-      rollId: '',
-      filmMeters: 0,
-      filmWasteMeters: 0,
-      filmCostPerM: 4800,
-      consumablesCost: 5500,
-      masterPct: 28,
-      dueDate: 'Суббота, 10:00',
-      source: 'MAX',
-      bitrixId: '',
-      notes: 'Автозаявка из MAX: хочет полировку и 2 слоя керамики на субботу в 10:00.',
-      defects: {},
-    },
-    {
       id: 'RD-2424',
-      carModel: 'BMW X5 G05 2023',
-      carPlate: 'Заявка Авито',
+      carModel: 'BMW X5 G05',
+      carPlate: 'Новая заявка',
       carVin: '',
       carColor: 'Уточнить при приёмке',
       carImage: 'assets/bmw-m4.jpg',
       clientName: 'Дмитрий К.',
       clientPhone: '+7 916 322-18-40',
-      services: ['Полная оклейка PPF (SunTek)', 'Броня лобового'],
+      services: ['Зоны риска (PPF)'],
       stage: 'new',
       bayId: null,
       masterName: 'Не назначен',
-      price: 265000,
+      price: 100000,
       rollId: 'roll-suntek',
-      filmMeters: 17.5,
-      filmWasteMeters: 0.5,
+      filmMeters: 6.5,
+      filmWasteMeters: 0.3,
       filmCostPerM: 4800,
-      consumablesCost: 6500,
+      consumablesCost: 4500,
       masterPct: 28,
-      dueDate: 'Послезавтра',
+      dueDate: 'Согласовать дату',
       source: 'Авито',
       bitrixId: '',
-      notes: 'Автозаявка из чата Авито: спрашивал полную оклейку и зоны риска + лобовое.',
-      defects: {},
-    },
-    {
-      id: 'RD-2425',
-      carModel: 'Входящий звонок · Уточнить авто',
-      carPlate: 'МегаФон ВАТС',
-      carVin: '',
-      carColor: 'Уточнить',
-      carImage: 'assets/porsche-cayenne.jpg',
-      clientName: 'Новый контакт',
-      clientPhone: '+7 909 774-12-88',
-      services: ['Перезвонить клиенту'],
-      stage: 'new',
-      bayId: null,
-      masterName: 'Не назначен',
-      price: 0,
-      rollId: '',
-      filmMeters: 0,
-      filmWasteMeters: 0,
-      filmCostPerM: 4800,
-      consumablesCost: 0,
-      masterPct: 28,
-      dueDate: 'Перезвонить сегодня',
-      source: 'Звонок МегаФон',
-      bitrixId: '',
-      notes: 'Автозаявка со звонка: пропущен на менеджере (101) → переадресация на управляющего (102).',
+      notes: 'Запрос по оклейке зон риска из Авито',
       defects: {},
     },
   ];
@@ -343,43 +291,43 @@ exception when duplicate_object then null; end $$;`;
     {
       id: 'CL-1',
       name: 'Елена Волкова',
-      phone: '+7 926 771-40-90',
+      phone: '+7 918 771-40-90',
       car: 'Porsche Cayenne Coupe',
       plate: 'О 711 ХК 777',
       ltv: 415000,
       visits: 3,
       lastService: 'Полная оклейка PPF',
-      lastVisitDate: '195 дней назад',
+      lastVisitDate: '195 дн. назад',
       nextTouchDays: -15,
-      touchReason: 'Прошло 6+ мес — пора на обслуживание гидрофоба и коррекцию швов PPF',
+      touchReason: 'Плановое обслуживание PPF (6 мес)',
       vip: true,
     },
     {
       id: 'CL-2',
       name: 'Игорь Савельев',
-      phone: '+7 903 512-09-63',
+      phone: '+7 918 512-09-63',
       car: 'Mercedes-AMG G63',
       plate: 'А 063 АА 977',
       ltv: 680000,
       visits: 4,
       lastService: 'Матовый PPF + керамика',
-      lastVisitDate: '210 дней назад',
+      lastVisitDate: '210 дн. назад',
       nextTouchDays: -30,
-      touchReason: 'Спящий VIP (7 мес) — пригласить на сезонную химчистку кожи и обновление топа',
+      touchReason: 'Сезонное обновление защитного слоя',
       vip: true,
     },
     {
       id: 'CL-3',
       name: 'Михаил Орлов',
-      phone: '+7 916 418-22-10',
+      phone: '+7 988 418-22-10',
       car: 'BMW M4 Competition',
       plate: 'М 004 КР 777',
       ltv: 184000,
       visits: 2,
       lastService: 'Полировка + Керамика 2 слоя',
-      lastVisitDate: '12 дней назад',
+      lastVisitDate: '12 дн. назад',
       nextTouchDays: 2,
-      touchReason: 'Через 2 дня — контрольная мойка через 14 дней после керамики',
+      touchReason: 'Контрольная мойка через 14 дней',
       vip: true,
     },
     {
@@ -391,9 +339,9 @@ exception when duplicate_object then null; end $$;`;
       ltv: 520000,
       visits: 3,
       lastService: 'Полный PPF + шумоизоляция',
-      lastVisitDate: '188 дней назад',
+      lastVisitDate: '188 дн. назад',
       nextTouchDays: -8,
-      touchReason: 'Прошло 6 мес — сезонное обновление керамики и антидождя перед трассой',
+      touchReason: 'Обновление керамики и антидождя',
       vip: true,
     },
   ];
@@ -681,8 +629,7 @@ exception when duplicate_object then null; end $$;`;
         sec.innerHTML = `
           <div class="page-head">
             <div>
-              <h1 class="page-title">Склад рулонов плёнки и закупочные цены</h1>
-              <p class="page-sub">Вы один раз задаёте закупочную цену рулона за метр. Мастер в своей панели указывает, сколько метров ушло на авто — остаток списывается сам, а у вас сразу считается чистая маржа.</p>
+              <h1 class="page-title">Склад плёнки</h1>
             </div>
             <button type="button" class="btn btn-primary" id="btn-add-roll">+ Добавить рулон</button>
           </div>
@@ -693,17 +640,6 @@ exception when duplicate_object then null; end $$;`;
       }
     }
 
-    // 2. Add "+ Сделка из Битрикс24" button on Kanban header
-    const simTgBtn = document.getElementById('btn-sim-tg-lead');
-    if (simTgBtn && !document.getElementById('btn-sim-b24-lead')) {
-      const b24Btn = document.createElement('button');
-      b24Btn.type = 'button';
-      b24Btn.className = 'btn btn-ghost';
-      b24Btn.id = 'btn-sim-b24-lead';
-      b24Btn.textContent = 'Подтянуть из Битрикс24';
-      simTgBtn.insertAdjacentElement('beforebegin', b24Btn);
-    }
-
     // 3. Add Bitrix24 integration card inside #view-integrations .int-grid
     const intGrid = document.querySelector('#view-integrations .int-grid');
     if (intGrid && !document.getElementById('b24-int-card')) {
@@ -712,19 +648,18 @@ exception when duplicate_object then null; end $$;`;
       card.id = 'b24-int-card';
       card.innerHTML = `
         <div class="section-title">
-          <span>Битрикс24 (Двусторонняя синхронизация)</span>
-          <span class="pill pill-vip" id="b24-badge">Готово к связке</span>
+          <span>Битрикс24</span>
+          <span class="pill pill-vip" id="b24-badge">Не подключён</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Вставьте входящий вебхук из Битрикс24 (Разработчикам → Другое → Входящий вебхук с правами <code>crm</code>) — сделки будут сами падать в воронку боксов, а статусы улетать обратно.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Двусторонняя синхронизация сделок и этапов через входящий вебхук.</p>
         <div class="field">
-          <label for="b24-url">Входящий вебхук Битрикс24</label>
-          <input id="b24-url" class="input mono" type="text" placeholder="https://your-studio.bitrix24.ru/rest/1/xxxx/" />
+          <label for="b24-url">Входящий вебхук</label>
+          <input id="b24-url" class="input mono" type="text" placeholder="https://studio.bitrix24.ru/rest/1/xxxx/" />
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <button type="button" class="btn btn-primary" id="btn-b24-connect">Проверить и подтянуть сделки</button>
-          <button type="button" class="btn btn-ghost" id="btn-b24-demo-pull">Тест-сделка из Битрикс24</button>
+          <button type="button" class="btn btn-primary" id="btn-b24-connect">Подключить</button>
         </div>
-        <div class="code-box" id="b24-log" style="max-height:130px;white-space:pre-wrap;word-break:break-word;"></div>
+        <div class="code-box" id="b24-log" style="max-height:110px;white-space:pre-wrap;word-break:break-word;display:none;"></div>
       `;
       intGrid.insertAdjacentElement('afterbegin', card);
     }
@@ -750,8 +685,7 @@ exception when duplicate_object then null; end $$;`;
         <div class="modal">
           <div class="drawer-head" style="margin-bottom:12px;">
             <div>
-              <h2 class="page-title" style="font-size:18px;">Добавить рулон плёнки на склад</h2>
-              <p class="page-sub">Задайте закупочную цену за пог. метр — мастер будет видеть только название и вносить метраж.</p>
+              <h2 class="page-title" style="font-size:18px;">Добавить рулон плёнки</h2>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-close-roll-modal">Закрыть</button>
           </div>
@@ -819,13 +753,12 @@ exception when duplicate_object then null; end $$;`;
       mc.id = 'master-access-card';
       mc.innerHTML = `
         <div class="section-title">
-          <span>Доступ для мастеров (Веб + Telegram)</span>
-          <span class="pill pill-ok">Без цен и телефонов</span>
+          <span>Ссылки для мастеров</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Отправьте мастеру личную ссылку — откроется удобная мобильная панель приёмки авто, боксов и списания плёнки. Переключатель владельца, закупочные цены, маржа и телефоны клиентов полностью скрыты.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Персональные веб-ссылки и бот для приёмки авто и списания расхода плёнки с телефона.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" id="btn-int-master-links">Открыть ссылки для мастеров</button>
-          <button type="button" class="btn btn-live" id="btn-int-master-tg">Скопировать ссылку TG-бота для мастеров</button>
+          <button type="button" class="btn btn-primary" id="btn-int-master-links">Открыть ссылки</button>
+          <button type="button" class="btn btn-live" id="btn-int-master-tg">Ссылка TG-бота</button>
         </div>
       `;
       intGrid.appendChild(mc);
@@ -1294,7 +1227,7 @@ exception when duplicate_object then null; end $$;`;
     document.getElementById('brand-city').textContent = cfg.city ? `${cfg.city} · Операционная CRM` : 'Операционная CRM студии';
     const initials = cfg.brand.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
     document.getElementById('brand-initials').textContent = initials || 'DS';
-    document.title = `${cfg.brand} — Операционная CRM детейлинг-студии`;
+    document.title = `${cfg.brand} — CRM`;
     const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (metaTitle) metaTitle.setAttribute('content', cfg.brand);
 
@@ -1302,10 +1235,10 @@ exception when duplicate_object then null; end $$;`;
     const txt = document.getElementById('cloud-status-text');
     if (cfg.sbConnected) {
       pill.classList.add('is-live');
-      txt.textContent = 'Cloud Live';
+      txt.textContent = 'Онлайн';
     } else {
       pill.classList.remove('is-live');
-      txt.textContent = 'Демо-режим';
+      txt.textContent = 'Локально';
     }
     const activeInts = [cfg.sbConnected, cfg.tgConnected, cfg.aiConnected, cfg.b24Connected].filter(Boolean).length;
     const opsIntCount = window.OPS_MODULE?.getConnectedApiCount?.() || 0;
@@ -1546,22 +1479,22 @@ exception when duplicate_object then null; end $$;`;
         <div class="kpi-card">
           <div class="kpi-label">Мои машины в работе</div>
           <div class="kpi-value">${visible.length} авто</div>
-          <div class="kpi-foot">Режим мастера: ${esc(activeMasterName)}</div>
+          <div class="kpi-foot">${esc(activeMasterName)}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Моё начисление по активным</div>
+          <div class="kpi-label">Моё начисление</div>
           <div class="kpi-value" style="color:var(--live)">${rub(totalMasterPay)}</div>
-          <div class="kpi-foot good">Цены закупки и маржа скрыты</div>
+          <div class="kpi-foot good">По активным нарядам</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Внесено расхода плёнки</div>
+          <div class="kpi-label">Расход плёнки</div>
           <div class="kpi-value">${totalFilmM.toFixed(1)} пог. м</div>
-          <div class="kpi-foot warn">Вносится в карточке каждого авто</div>
+          <div class="kpi-foot">Списано по заказам</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Чек-лист по моим авто</div>
+          <div class="kpi-label">Чек-лист</div>
           <div class="kpi-value">${doneSteps} / ${totalSteps}</div>
-          <div class="kpi-foot">Телефоны клиентов скрыты</div>
+          <div class="kpi-foot">Выполнено этапов</div>
         </div>
       `;
       return;
@@ -1569,17 +1502,18 @@ exception when duplicate_object then null; end $$;`;
 
     if (isManagerMode()) {
       const readyCnt = visible.filter((o) => o.stage === 'ready').length;
+      const newCnt = visible.filter((o) => o.stage === 'new').length;
       document.getElementById('kpi-grid').innerHTML = `
         <div class="kpi-card">
           <div class="kpi-label">Заказы в работе</div>
           <div class="kpi-value">${visible.length} авто</div>
-          <div class="kpi-foot">Сумма заказов: ${rub(totalRev)}</div>
+          <div class="kpi-foot">Сумма: ${rub(totalRev)}</div>
         </div>
         <div class="kpi-card kpi-card-ring">
           <div>
-            <div class="kpi-label">Загрузка боксов сейчас</div>
+            <div class="kpi-label">Загрузка боксов</div>
             <div class="kpi-value">${busyBays} / ${BAYS.length}</div>
-            <div class="kpi-foot warn">${BAYS.length - busyBays > 0 ? 'Есть свободное окно под запись' : 'Все боксы загружены'}</div>
+            <div class="kpi-foot warn">${BAYS.length - busyBays > 0 ? 'Есть свободный бокс' : 'Все боксы заняты'}</div>
           </div>
           <div class="mini-ring" aria-hidden="true">
             <svg viewBox="0 0 40 40"><circle class="mr-bg" cx="20" cy="20" r="16"/><circle class="mr-fg" cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="${bayOffset}"/></svg>
@@ -1587,14 +1521,14 @@ exception when duplicate_object then null; end $$;`;
           </div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Готово к выдаче</div>
-          <div class="kpi-value" style="color:var(--live)">${readyCnt} авто</div>
-          <div class="kpi-foot good">Автоначисление бонусов клиенту</div>
+          <div class="kpi-label">Новые заявки</div>
+          <div class="kpi-value">${newCnt}</div>
+          <div class="kpi-foot">Ожидают записи</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Права менеджера</div>
-          <div class="kpi-value" style="font-size:16px;">Защищённый режим</div>
-          <div class="kpi-foot">Маржа, ключи API и удаление скрыты</div>
+          <div class="kpi-label">Готово к выдаче</div>
+          <div class="kpi-value" style="color:var(--live)">${readyCnt} авто</div>
+          <div class="kpi-foot good">Можно выдавать клиенту</div>
         </div>
       `;
       return;
@@ -3352,43 +3286,46 @@ exception when duplicate_object then null; end $$;`;
       const prevVal = curM.primary[Math.max(0, selIdx - 1)] || selVal || 1;
       const deltaPct = selIdx > 0 ? Math.round(((selVal - prevVal) / Math.max(1, prevVal)) * 100) : 0;
 
-      // Build responsive SVG Area/Line chart (viewBox 440 x 172)
-      const W = 440, H = 172, padL = 44, padR = 14, padT = 16, padB = 28;
-      const innerW = W - padL - padR;
-      const innerH = H - padT - padB;
+      // Distortion-free hybrid chart: HTML axes & round dots + non-scaling-stroke SVG paths
+      const W = 1000, H = 400;
       const maxY = Math.max(1, ...curM.primary, ...curM.secondary) * 1.12;
-      const xAt = (i) => padL + (nW === 1 ? innerW / 2 : (i / (nW - 1)) * innerW);
-      const yAt = (v) => padT + innerH - (v / maxY) * innerH;
+      const xPctAt = (i) => (nW === 1 ? 50 : 3.5 + (i / (nW - 1)) * 93);
+      const yPctAt = (v) => 8 + (1 - Math.max(0, v) / maxY) * 84;
+      const xSvg = (i) => (xPctAt(i) / 100) * W;
+      const ySvg = (v) => (yPctAt(v) / 100) * H;
 
       const buildSmoothPath = (arr) => arr.map((v, i) => {
-        const x = xAt(i), y = yAt(v);
+        const x = xSvg(i), y = ySvg(v);
         if (i === 0) return `M ${x.toFixed(1)} ${y.toFixed(1)}`;
-        const px = xAt(i - 1), py = yAt(arr[i - 1]);
+        const px = xSvg(i - 1), py = ySvg(arr[i - 1]);
         const cx = ((px + x) / 2).toFixed(1);
         return `C ${cx} ${py.toFixed(1)}, ${cx} ${y.toFixed(1)}, ${x.toFixed(1)} ${y.toFixed(1)}`;
       }).join(' ');
 
       const linePath = buildSmoothPath(curM.primary);
       const secPath = buildSmoothPath(curM.secondary);
-      const areaPath = `${linePath} L ${xAt(nW - 1).toFixed(1)} ${(padT + innerH).toFixed(1)} L ${xAt(0).toFixed(1)} ${(padT + innerH).toFixed(1)} Z`;
+      const baseY = (92 / 100) * H;
+      const areaPath = `${linePath} L ${xSvg(nW - 1).toFixed(1)} ${baseY.toFixed(1)} L ${xSvg(0).toFixed(1)} ${baseY.toFixed(1)} Z`;
 
-      const yTicks = [0, 0.5, 1].map((t) => {
+      const yAxisHtml = [1, 0.5, 0].map((t) => {
         const val = maxY * t;
-        const y = yAt(val);
-        return `
-          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 4"/>
-          <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#6c7382" font-size="10" font-family="var(--font-mono)">${esc(curM.shortFmt(val))}</text>
-        `;
+        const topPct = yPctAt(val);
+        return `<span class="fc-ylbl mono" style="top:${topPct.toFixed(2)}%;">${esc(curM.shortFmt(val))}</span>`;
       }).join('');
 
-      const xLabelsSvg = weekLabels.map((lbl, i) => {
-        if (nW === 12 && i % 2 === 1 && i !== nW - 1) return '';
-        return `<text x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${i === selIdx ? '#f3f4f6' : '#6c7382'}" font-size="10" font-weight="${i === selIdx ? '700' : '500'}">${esc(lbl)}</text>`;
+      const gridLinesHtml = [1, 0.5, 0].map((t) => {
+        const topPct = yPctAt(maxY * t);
+        return `<span class="fc-gridline" style="top:${topPct.toFixed(2)}%;"></span>`;
       }).join('');
 
-      const dotsSvg = curM.primary.map((v, i) => {
+      const dotsHtml = curM.primary.map((v, i) => {
         const active = i === selIdx;
-        return `<circle class="fc-dot ${active ? 'is-active' : ''}" data-fin-bar="${i}" cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="${active ? 5 : 3.2}" fill="${active ? curM.color : '#12141a'}" stroke="${curM.color}" stroke-width="${active ? 2.5 : 1.8}"/>`;
+        return `<button type="button" class="fc-pt ${active ? 'is-active' : ''}" data-fin-bar="${i}" style="left:${xPctAt(i).toFixed(2)}%;top:${yPctAt(v).toFixed(2)}%;--pt-color:${curM.color};" title="${esc(weekLabels[i])}: ${esc(curM.fmt(v))}" aria-label="${esc(weekLabels[i])}: ${esc(curM.fmt(v))}"></button>`;
+      }).join('');
+
+      const xLabelsHtml = weekLabels.map((lbl, i) => {
+        if (nW === 12 && i % 2 === 1 && i !== nW - 1) return '';
+        return `<span class="fc-xlbl ${i === selIdx ? 'is-active' : ''}" style="left:${xPctAt(i).toFixed(2)}%;">${esc(lbl)}</span>`;
       }).join('');
 
       const maxBar = Math.max(1, ...curM.primary);
@@ -3429,20 +3366,27 @@ exception when duplicate_object then null; end $$;`;
                 <span class="${deltaPct >= 0 ? 'is-up' : 'is-down'}">${esc(weekLabels[selIdx])} · ${deltaPct >= 0 ? '+' : ''}${deltaPct}%</span>
               </div>
             </div>
-            <svg class="fc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(curM.label)}">
-              <defs>
-                <linearGradient id="fcAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="${curM.color}" stop-opacity="0.22"/>
-                  <stop offset="100%" stop-color="${curM.color}" stop-opacity="0.01"/>
-                </linearGradient>
-              </defs>
-              ${yTicks}
-              <path d="${areaPath}" fill="url(#fcAreaGrad)"/>
-              <path d="${secPath}" fill="none" stroke="${curM.secColor}" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.65"/>
-              <path d="${linePath}" fill="none" stroke="${curM.color}" stroke-width="2.2" stroke-linecap="round"/>
-              ${dotsSvg}
-              ${xLabelsSvg}
-            </svg>
+            <div class="fc-chart-box" role="img" aria-label="${esc(curM.label)}">
+              <div class="fc-yaxis">${yAxisHtml}</div>
+              <div class="fc-plot-col">
+                <div class="fc-plot-area">
+                  ${gridLinesHtml}
+                  <svg class="fc-svg-layer" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="fcAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="${curM.color}" stop-opacity="0.22"/>
+                        <stop offset="100%" stop-color="${curM.color}" stop-opacity="0.01"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="${areaPath}" fill="url(#fcAreaGrad)"/>
+                    <path d="${secPath}" fill="none" stroke="${curM.secColor}" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.65" vector-effect="non-scaling-stroke"/>
+                    <path d="${linePath}" fill="none" stroke="${curM.color}" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+                  </svg>
+                  ${dotsHtml}
+                </div>
+                <div class="fc-xaxis">${xLabelsHtml}</div>
+              </div>
+            </div>
           </div>
 
           <div class="panel fin-chart-card">
@@ -3516,14 +3460,17 @@ exception when duplicate_object then null; end $$;`;
     if (b24Url) b24Url.value = cfg.b24Webhook;
     const b24Badge = document.getElementById('b24-badge');
     if (b24Badge) {
-      b24Badge.textContent = cfg.b24Connected ? 'Подключён' : 'Готово к связке';
+      b24Badge.textContent = cfg.b24Connected ? 'Подключён' : 'Не подключён';
       b24Badge.className = 'pill ' + (cfg.b24Connected ? 'pill-ok' : 'pill-vip');
     }
     const b24Log = document.getElementById('b24-log');
-    if (b24Log) b24Log.textContent = bitrixLogs.join('\n');
+    if (b24Log) {
+      b24Log.textContent = bitrixLogs.join('\n');
+      b24Log.style.display = bitrixLogs.length ? '' : 'none';
+    }
 
     const sbB = document.getElementById('sb-badge');
-    sbB.textContent = cfg.sbConnected ? 'Cloud Live' : 'Локально';
+    sbB.textContent = cfg.sbConnected ? 'Онлайн' : 'Локально';
     sbB.className = 'pill ' + (cfg.sbConnected ? 'pill-ok' : 'pill-vip');
 
     const tgB = document.getElementById('tg-badge');
@@ -3531,7 +3478,7 @@ exception when duplicate_object then null; end $$;`;
     tgB.className = 'pill ' + (cfg.tgConnected ? 'pill-ok' : 'pill-vip');
 
     const aiB = document.getElementById('ai-badge');
-    aiB.textContent = cfg.aiConnected ? cfg.aiModel : 'Демо-генератор';
+    aiB.textContent = cfg.aiConnected ? cfg.aiModel : 'Не подключён';
     aiB.className = 'pill ' + (cfg.aiConnected ? 'pill-ok' : 'pill-vip');
   }
 
@@ -4052,39 +3999,41 @@ exception when duplicate_object then null; end $$;`;
     const b24DemoBtn = document.getElementById('btn-b24-demo-pull');
     if (b24DemoBtn) b24DemoBtn.onclick = () => { simulateBitrixPull(); switchView('pipeline'); };
 
-    // Simulate TG lead
-    document.getElementById('btn-sim-tg-lead').onclick = () => {
-      const sample = {
-        id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
-        carModel: 'Audi RS6 Performance',
-        carPlate: 'Новая заявка',
-        carColor: 'Nardo Grey',
-        carImage: 'assets/audi-rs6.jpg',
-        clientName: 'Заявка из TG-бота',
-        clientPhone: '+7 918 555-91-10',
-        services: ['Полная оклейка PPF (SunTek)', 'Керамика'],
-        stage: 'new',
-        bayId: null,
-        masterName: 'Не назначен',
-        price: 280000,
-        rollId: 'roll-suntek',
-        filmMeters: 16.5,
-        filmWasteMeters: 0,
-        filmCostPerM: 4800,
-        consumablesCost: 8000,
-        masterPct: 28,
-        dueDate: 'Согласовать',
-        source: 'Telegram Bot',
-        bitrixId: '',
-        notes: 'Пришло из Telegram: «Porsche 911, полная оклейка PPF + керамика, +79185559110»',
-        defects: {},
+    const simTgBtnEl = document.getElementById('btn-sim-tg-lead');
+    if (simTgBtnEl) {
+      simTgBtnEl.onclick = () => {
+        const sample = {
+          id: 'RD-' + String(Math.floor(2500 + Math.random() * 7000)),
+          carModel: 'Audi RS6 Performance',
+          carPlate: 'Новая заявка',
+          carColor: 'Nardo Grey',
+          carImage: 'assets/audi-rs6.jpg',
+          clientName: 'Заявка из TG-бота',
+          clientPhone: '+7 918 555-91-10',
+          services: ['Полная оклейка PPF (SunTek)', 'Керамика'],
+          stage: 'new',
+          bayId: null,
+          masterName: 'Не назначен',
+          price: 280000,
+          rollId: 'roll-suntek',
+          filmMeters: 16.5,
+          filmWasteMeters: 0,
+          filmCostPerM: 4800,
+          consumablesCost: 8000,
+          masterPct: 28,
+          dueDate: 'Согласовать',
+          source: 'Telegram Bot',
+          bitrixId: '',
+          notes: '',
+          defects: {},
+        };
+        state.orders.unshift(sample);
+        saveState();
+        sbUpsertOrder(sample);
+        renderAll();
+        toast('Новая заявка добавлена в воронку');
       };
-      state.orders.unshift(sample);
-      saveState();
-      sbUpsertOrder(sample);
-      renderAll();
-      toast('Прилетела новая заявка из Telegram-бота: Audi RS6 Performance');
-    };
+    }
 
     ['btn-daily-tg-top', 'btn-daily-tg-side', 'btn-daily-tg-fin', 'btn-tg-report'].forEach((id) => {
       const el = document.getElementById(id);
@@ -4184,11 +4133,11 @@ exception when duplicate_object then null; end $$;`;
       toast(`Ссылка для «${cfg.brand}» скопирована`);
     };
     document.getElementById('btn-save-brand').onclick = () => {
-      cfg.brand = document.getElementById('cfg-brand').value.trim() || 'RD Tuning';
-      cfg.city = document.getElementById('cfg-city').value.trim() || 'Краснодар';
+      cfg.brand = document.getElementById('cfg-brand').value.trim() || 'Detailing Studio';
+      cfg.city = document.getElementById('cfg-city').value.trim() || '';
       saveCfg();
       renderAll();
-      toast(`Бренд обновлён: ${cfg.brand}`);
+      toast(`Сохранено: ${cfg.brand}`);
     };
     document.getElementById('btn-copy-brand-url').onclick = copyBrandUrl;
     document.getElementById('btn-share-brand').onclick = copyBrandUrl;
@@ -4198,7 +4147,7 @@ exception when duplicate_object then null; end $$;`;
       state.clients = [];
       saveState();
       renderAll();
-      toast('Демо-данные очищены — можно начинать с нуля');
+      toast('Список заказов очищен');
     };
     document.getElementById('btn-restore-demo').onclick = () => {
       state = {
@@ -4208,7 +4157,7 @@ exception when duplicate_object then null; end $$;`;
       };
       saveState();
       renderAll();
-      toast('Демо-данные RD Tuning восстановлены');
+      toast('Данные сброшены по умолчанию');
     };
 
     document.getElementById('order-drawer-backdrop').onclick = (e) => { if (e.target.id === 'order-drawer-backdrop') closeOrderDrawer(); };
@@ -4247,8 +4196,31 @@ exception when duplicate_object then null; end $$;`;
       getBrand: () => cfg.brand,
       getOrders: () => state.orders,
       getState: () => state,
+      getStages: () => STAGES,
+      getBays: () => BAYS,
+      getMasters: () => MASTERS_LIST,
       getCalcKpText: () => document.getElementById('calc-kp-text')?.textContent || '',
       getCalcCatalog: () => ({ classes: CALC_CLASSES, services: CALC_SERVICES }),
+      updateOrderFromChat: (orderId, patch = {}) => {
+        const target = state.orders.find((x) => x.id === orderId);
+        if (!target) return null;
+        const prevStage = target.stage;
+        if (patch.carModel != null) target.carModel = String(patch.carModel).trim() || target.carModel;
+        if (patch.stage && STAGES.some((s) => s.id === patch.stage)) target.stage = patch.stage;
+        if ('bayId' in patch) target.bayId = patch.bayId ? Number(patch.bayId) : null;
+        if (patch.masterName != null) target.masterName = String(patch.masterName);
+        if (patch.price != null) target.price = Math.max(0, Number(patch.price) || 0);
+        if (Array.isArray(patch.services) && patch.services.length) target.services = patch.services;
+        if (patch.dueDate != null) target.dueDate = String(patch.dueDate);
+        if (patch.notes != null) target.notes = String(patch.notes);
+        saveState();
+        sbUpsertOrder(target);
+        if (target.stage === 'ready' && prevStage !== 'ready') {
+          window.OPS_MODULE?.onOrderCompleted?.(target);
+        }
+        renderAll();
+        return target;
+      },
       setSessionLock: (locked) => {
         sessionRoleLocked = Boolean(locked);
         renderRoleUi();

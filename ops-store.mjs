@@ -225,15 +225,13 @@ function defaultOpsDb() {
       },
       balances: {
         '79187714090': { name: 'Елена Волкова', phone: '+7 918 771-40-90', balance: 14750, totalEarned: 20750, totalSpent: 6000 },
-        '79035112030': { name: 'Игорь Савельев', phone: '+7 903 511-20-30', balance: 24000, totalEarned: 34000, totalSpent: 10000 },
-        '79264419901': { name: 'Сергей Тихонов', phone: '+7 926 441-99-01', balance: 7400, totalEarned: 7400, totalSpent: 0 },
-        '79888113304': { name: 'Роман Ковалёв', phone: '+7 988 811-33-04', balance: 1000, totalEarned: 1000, totalSpent: 0 },
+        '79185120963': { name: 'Игорь Савельев', phone: '+7 918 512-09-63', balance: 24000, totalEarned: 34000, totalSpent: 10000 },
+        '79283098811': { name: 'Сергей Тихонов', phone: '+7 928 309-88-11', balance: 7400, totalEarned: 7400, totalSpent: 0 },
       },
-      creditedOrderIds: ['RD-2422'],
+      creditedOrderIds: ['RD-2421'],
       ledger: [
-        { id: 'lg-1', at: nowIso(-180), phone: '+7 926 441-99-01', clientName: 'Сергей Тихонов', type: 'credit', amount: 7400, orderId: 'RD-2422', note: '5% кэшбэк за Audi RS6 Avant (заказ завершён)', by: 'Система' },
-        { id: 'lg-2', at: nowIso(-1440), phone: '+7 903 511-20-30', clientName: 'Игорь Савельев', type: 'redeem', amount: -10000, orderId: 'RD-2420', note: 'Списание бонусов при оплате оклейки', by: 'Владелец студии' },
-        { id: 'lg-3', at: nowIso(-2880), phone: '+7 918 771-40-90', clientName: 'Елена Волкова', type: 'credit', amount: 14750, orderId: 'RD-2419', note: 'Начисление за прошлый визит (5%)', by: 'Система' },
+        { id: 'lg-1', at: nowIso(-180), phone: '+7 928 309-88-11', clientName: 'Сергей Тихонов', type: 'credit', amount: 7400, orderId: 'RD-2421', note: 'Кэшбэк 5% · Audi RS6 Avant', by: 'Система' },
+        { id: 'lg-2', at: nowIso(-1440), phone: '+7 918 512-09-63', clientName: 'Игорь Савельев', type: 'redeem', amount: -10000, orderId: 'RD-2420', note: 'Списание при оплате', by: 'Владелец студии' },
       ],
     },
     chats: [
@@ -241,85 +239,30 @@ function defaultOpsDb() {
         id: 'ch-avito-1',
         channel: 'avito',
         externalChatId: 'u2i-491820411',
-        listingTitle: 'Оклейка авто полиуретановой плёнкой PPF SunTek / LLumar',
+        listingTitle: 'Оклейка авто полиуретановой плёнкой PPF',
         clientName: 'Дмитрий К.',
         clientPhone: '+7 916 322-18-40',
-        carHint: 'BMW X5 G05 2023',
+        carHint: 'BMW X5 G05',
         orderId: 'RD-2424',
-        unread: 2,
+        unread: 1,
         wabaWindowUntil: null,
-        updatedAt: nowIso(-6),
+        updatedAt: nowIso(-8),
         messages: [
           {
             id: 'm-101',
             dir: 'in',
-            text: 'Добрый день! Подскажите стоимость полной оклейки BMW X5 G05 глянцевым полиуретаном и сколько дней машина будет в боксе? Прикрепил фото авто.',
+            text: 'Здравствуйте, подскажите цену на оклейку зон риска BMW X5 G05?',
             at: nowIso(-14),
             sender: 'Дмитрий К.',
-            attachments: [{ type: 'image', url: 'assets/bmw-m4.jpg', name: 'BMW фото' }],
           },
-          { id: 'm-102', dir: 'out', text: 'Здравствуйте, Дмитрий! Полная оклейка BMW X5 G05 плёнкой SunTek с подворотами — 265 000 ₽, по сроку 4–5 дней. Есть окно в Боксе 4 на послезавтра.', at: nowIso(-11), sender: 'Алексей Соколов', senderRole: 'manager' },
-          { id: 'm-103', dir: 'in', text: 'Отлично, а зоны риска отдельно сколько выйдут? И можно ли заодно лобовое защитить?', at: nowIso(-6), sender: 'Дмитрий К.' },
-        ],
-      },
-      {
-        id: 'ch-max-1',
-        channel: 'max',
-        externalChatId: 'max_usr_884120',
-        listingTitle: 'Бизнес-бот студии в MAX',
-        clientName: 'Артём Волков',
-        clientPhone: '+7 925 804-55-19',
-        carHint: 'Zeekr 001 FR',
-        orderId: 'RD-2426',
-        unread: 1,
-        wabaWindowUntil: null,
-        updatedAt: nowIso(-19),
-        messages: [
-          { id: 'm-201', dir: 'in', text: 'Привет! Видел ваши работы, хочу привезти Zeekr 001 в субботу на полировку и 2 слоя керамики.', at: nowIso(-32), sender: 'Артём Волков' },
-          { id: 'm-202', dir: 'out', text: 'Артём, добрый день! На субботу в 10:00 свободен пост полировки. Стоимость комплекса 48 000 ₽ + начислим 5% бонусами на следующий визит.', at: nowIso(-26), sender: 'Мария Орлова', senderRole: 'manager' },
-          { id: 'm-203', dir: 'in', text: 'Супер, записывайте на 10:00! Скиньте адрес бокса.', at: nowIso(-19), sender: 'Артём Волков' },
-        ],
-      },
-      {
-        id: 'ch-wa-1',
-        channel: 'whatsapp',
-        externalChatId: '79187714090@c.us',
-        listingTitle: 'WhatsApp Business API',
-        clientName: 'Елена Волкова',
-        clientPhone: '+7 918 771-40-90',
-        carHint: 'Porsche Cayenne Coupe',
-        orderId: 'RD-2419',
-        unread: 0,
-        wabaWindowUntil: nowIso(22 * 60), // 22h left in 24h WABA service window
-        updatedAt: nowIso(-45),
-        messages: [
-          { id: 'm-301', dir: 'in', text: 'Добрый день! Как продвигается оклейка моего Cayenne? Успеете к вечеру послезавтра?', at: nowIso(-58), sender: 'Елена Волкова' },
           {
-            id: 'm-302',
+            id: 'm-102',
             dir: 'out',
-            text: 'Елена, здравствуйте! Капот, бампер и передние крылья уже оклеены, всё идёт строго по графику. Вот свежее фото из бокса!',
-            at: nowIso(-45),
+            text: 'Добрый день! От 100 000 ₽, по сроку 1–2 дня. Подсказать ближайшую свободную дату?',
+            at: nowIso(-8),
             sender: 'Алексей Соколов',
             senderRole: 'manager',
-            attachments: [{ type: 'image', url: 'assets/porsche-cayenne.jpg', name: 'Cayenne в боксе' }],
           },
-        ],
-      },
-      {
-        id: 'ch-wa-2',
-        channel: 'whatsapp',
-        externalChatId: '79035112030@c.us',
-        listingTitle: 'WhatsApp Business API',
-        clientName: 'Игорь Савельев',
-        clientPhone: '+7 903 511-20-30',
-        carHint: 'Mercedes-AMG G63',
-        orderId: 'RD-2420',
-        unread: 0,
-        wabaWindowUntil: nowIso(-120), // Expired 24h window -> template only!
-        updatedAt: nowIso(-1600),
-        messages: [
-          { id: 'm-401', dir: 'in', text: 'Спасибо, на связи, жду готовность Гелика.', at: nowIso(-1620), sender: 'Игорь Савельев' },
-          { id: 'm-402', dir: 'out', text: 'Принято, Игорь! Как только закончим контроль качества — сразу напишем.', at: nowIso(-1600), sender: 'Мария Орлова', senderRole: 'manager' },
         ],
       },
     ],
@@ -334,98 +277,30 @@ function defaultOpsDb() {
         orderId: 'RD-2424',
         managerName: 'Алексей Соколов',
         ext: '101',
-        durationSec: 184,
+        durationSec: 112,
         recordingUrl: '',
-        at: nowIso(-24),
-        note: 'Уточнял цену на полную оклейку SunTek и сроки — переведён в чат Авито',
-      },
-      {
-        id: 'call-502',
-        direction: 'out',
-        status: 'answered',
-        phone: '+7 918 771-40-90',
-        clientName: 'Елена Волкова',
-        carHint: 'Porsche Cayenne Coupe',
-        orderId: 'RD-2419',
-        managerName: 'Алексей Соколов',
-        ext: '101',
-        durationSec: 96,
-        recordingUrl: '',
-        at: nowIso(-75),
-        note: 'Согласовали время выдачи и доп. антидождь на передние стёкла',
-      },
-      {
-        id: 'call-503',
-        direction: 'in',
-        status: 'missed',
-        phone: '+7 909 774-12-88',
-        clientName: 'Новый контакт',
-        carHint: 'Уточнить авто',
-        orderId: 'RD-2425',
-        managerName: 'Не принят (101 → 102)',
-        ext: '102',
-        durationSec: 0,
-        recordingUrl: '',
-        at: nowIso(-110),
-        note: 'Ступень дозвона: Менеджер (101) → Управляющий (102) · автозаявка #RD-2425 создана в воронке',
-      },
-      {
-        id: 'call-504',
-        direction: 'out',
-        status: 'answered',
-        phone: '+7 926 441-99-01',
-        clientName: 'Сергей Тихонов',
-        carHint: 'Audi RS6 Avant',
-        orderId: 'RD-2422',
-        managerName: 'Мария Орлова',
-        ext: '102',
-        durationSec: 142,
-        recordingUrl: '',
-        at: nowIso(-210),
-        note: 'Пригласили на выдачу, сообщили о начислении 7 400 бонусов',
+        at: nowIso(-22),
+        note: '',
       },
     ],
     auditLogs: [
-      { id: 'au-1', at: nowIso(-11), actor: 'Алексей Соколов', role: 'manager', action: 'Ответил клиенту в Авито (Дмитрий К.)' },
-      { id: 'au-2', at: nowIso(-24), actor: 'МегаФон ВАТС', role: 'system', action: 'Записан входящий звонок +7 916 322-18-40 (03:04 · доб. 101)' },
-      { id: 'au-3', at: nowIso(-180), actor: 'Система лояльности', role: 'system', action: 'Начислено +7 400 бонусов клиенту Сергей Тихонов (RD-2422)' },
-      { id: 'au-4', at: nowIso(-210), actor: 'Система', role: 'system', action: 'Выполнен ежедневный автобэкап базы данных' },
+      { id: 'au-1', at: nowIso(-8), actor: 'Алексей Соколов', role: 'manager', action: 'Ответ в чате Авито (Дмитрий К.)' },
+      { id: 'au-2', at: nowIso(-22), actor: 'МегаФон ВАТС', role: 'system', action: 'Входящий звонок +7 916 322-18-40 (доб. 101)' },
     ],
     autoLeads: [
       {
         id: 'RD-2424',
-        carModel: 'BMW X5 G05 2023',
+        carModel: 'BMW X5 G05',
         clientName: 'Дмитрий К.',
         clientPhone: '+7 916 322-18-40',
-        services: ['Полная оклейка PPF (SunTek)', 'Броня лобового'],
-        price: 265000,
+        services: ['Зоны риска (PPF)'],
+        price: 100000,
         source: 'Авито',
-        notes: 'Автозаявка из чата Авито · запрос цены на полную оклейку и зоны риска',
+        notes: 'Запрос по оклейке зон риска из Авито',
         at: nowIso(-14),
       },
-      {
-        id: 'RD-2425',
-        carModel: 'Входящий звонок · Уточнить авто',
-        clientName: 'Новый контакт',
-        clientPhone: '+7 909 774-12-88',
-        services: ['Перезвонить клиенту'],
-        price: 0,
-        source: 'Звонок МегаФон',
-        notes: 'Пропущенный звонок МегаФон ВАТС (ступень 101 → 102) · автозаявка создана',
-        at: nowIso(-110),
-      },
-      {
-        id: 'RD-2426',
-        carModel: 'Zeekr 001 FR',
-        clientName: 'Артём Волков',
-        clientPhone: '+7 925 804-55-19',
-        services: ['Полировка кузова', 'Керамика 2 слоя'],
-        price: 48000,
-        source: 'MAX',
-        notes: 'Автозаявка из бизнес-бота MAX · запись на субботу в 10:00',
-        at: nowIso(-32),
-      },
     ],
+    seedVersion: 2,
   };
 }
 
@@ -499,29 +374,32 @@ function loadOpsDb() {
   if (db) return db;
   if (fs.existsSync(DB_PATH)) {
     try {
-      db = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+      const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
       const def = defaultOpsDb();
-      db.security = { ...def.security, ...(db.security || {}) };
-      if (!db.security.mediaSecret) db.security.mediaSecret = crypto.randomBytes(16).toString('hex');
-      db.integrations = {
-        avito: { ...def.integrations.avito, ...(db.integrations?.avito || {}) },
-        max: { ...def.integrations.max, ...(db.integrations?.max || {}) },
-        megafon: { ...def.integrations.megafon, ...(db.integrations?.megafon || {}) },
-        whatsapp: { ...def.integrations.whatsapp, ...(db.integrations?.whatsapp || {}) },
-      };
-      db.loyalty = {
-        rules: { ...def.loyalty.rules, ...(db.loyalty?.rules || {}) },
-        balances: db.loyalty?.balances || def.loyalty.balances,
-        creditedOrderIds: db.loyalty?.creditedOrderIds || def.loyalty.creditedOrderIds,
-        ledger: db.loyalty?.ledger || def.loyalty.ledger,
-      };
-      db.staff = db.staff || def.staff;
-      db.chats = db.chats || def.chats;
-      db.calls = db.calls || def.calls;
-      db.auditLogs = db.auditLogs || def.auditLogs;
-      db.crmState = db.crmState || null;
-      db.autoLeads = Array.isArray(db.autoLeads) && db.autoLeads.length ? db.autoLeads : def.autoLeads;
-      return db;
+      if (Number(parsed?.seedVersion) >= 2) {
+        db = parsed;
+        db.security = { ...def.security, ...(db.security || {}) };
+        if (!db.security.mediaSecret) db.security.mediaSecret = crypto.randomBytes(16).toString('hex');
+        db.integrations = {
+          avito: { ...def.integrations.avito, ...(db.integrations?.avito || {}) },
+          max: { ...def.integrations.max, ...(db.integrations?.max || {}) },
+          megafon: { ...def.integrations.megafon, ...(db.integrations?.megafon || {}) },
+          whatsapp: { ...def.integrations.whatsapp, ...(db.integrations?.whatsapp || {}) },
+        };
+        db.loyalty = {
+          rules: { ...def.loyalty.rules, ...(db.loyalty?.rules || {}) },
+          balances: db.loyalty?.balances || def.loyalty.balances,
+          creditedOrderIds: db.loyalty?.creditedOrderIds || def.loyalty.creditedOrderIds,
+          ledger: db.loyalty?.ledger || def.loyalty.ledger,
+        };
+        db.staff = db.staff || def.staff;
+        db.chats = db.chats || def.chats;
+        db.calls = db.calls || def.calls;
+        db.auditLogs = db.auditLogs || def.auditLogs;
+        db.crmState = db.crmState || null;
+        db.autoLeads = Array.isArray(db.autoLeads) ? db.autoLeads : def.autoLeads;
+        return db;
+      }
     } catch {}
   }
   db = defaultOpsDb();

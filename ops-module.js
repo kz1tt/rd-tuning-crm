@@ -43,8 +43,10 @@
     unreadOnly: false,
     kpOpen: false,
     kpClassId: 'suv',
-    kpSelected: new Set(['ppf_risk', 'ceramic']),
+    kpSelected: new Set(['ppf_risk']),
     kpChatId: '',
+    sidePanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 1120 : true,
+    sideTab: 'deal', // 'deal' | 'calc'
     rev: 0,
     incomingCall: null,
     lastNotifiedCallId: '',
@@ -530,44 +532,13 @@
 
   // ── 1. OMNICHANNEL INBOX (AVITO / MAX / WHATSAPP) & MEGAFON VATS ───────────
   function renderInbox() {
-    const roleBanner = document.getElementById('inbox-role-banner');
     const chatsPane = document.getElementById('inbox-chats-pane');
     const callsPane = document.getElementById('inbox-calls-pane');
     if (!chatsPane || !callsPane) return;
 
-    const role = B().getRole ? B().getRole() : 'owner';
-    const actor = getActiveStaffActor();
-
     document.querySelectorAll('#inbox-mode-tabs [data-inbox-tab]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.inboxTab === ops.activeInboxTab);
     });
-
-    if (roleBanner) {
-      if (role === 'manager') {
-        roleBanner.innerHTML = `
-          <div class="ops-role-bar is-manager">
-            <div class="ops-role-bar-main">
-              <span class="st-badge st-tone-blue">Менеджер: ${esc(actor?.name || 'Менеджер')}</span>
-              <span class="st-badge st-tone-muted">МегаФон доб. ${esc(actor?.ext || '101')}</span>
-              <span class="ops-role-hint">Без паролей от Авито, MAX и WhatsApp · удаление сообщений заблокировано</span>
-            </div>
-            <span class="st-badge st-tone-green">Защита аккаунтов активна</span>
-          </div>
-        `;
-      } else {
-        roleBanner.innerHTML = `
-          <div class="ops-role-bar">
-            <div class="ops-role-bar-main">
-              <span class="st-badge st-tone-green">Контроль владельца</span>
-              <span class="ops-role-hint">Видны все переписки с подписью менеджера и аудиозаписи каждого звонка МегаФон ВАТС</span>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-inbox-goto-api">Настроить API ключи</button>
-          </div>
-        `;
-        const goApi = roleBanner.querySelector('#btn-inbox-goto-api');
-        if (goApi) goApi.onclick = () => B().switchView?.('integrations');
-      }
-    }
 
     chatsPane.hidden = ops.activeInboxTab !== 'chats';
     callsPane.hidden = ops.activeInboxTab !== 'calls';
@@ -706,7 +677,7 @@
 
       const linkedOrder = activeChat.orderId ? (B().getOrders?.() || []).find((x) => x.id === activeChat.orderId) : null;
       const orderPhotoUrl = linkedOrder
-        ? ((linkedOrder.photos && linkedOrder.photos.length ? linkedOrder.photos[linkedOrder.photos.length - 1].src : '') || linkedOrder.carImage || '')
+        ? ((linkedOrder.photos && linkedOrder.photos.length ? linkedOrder.photos[linkedOrder.photos.length - 1].src : '') || '')
         : '';
 
       const pendingStripHtml = ops.pendingPhotos.length
@@ -718,75 +689,34 @@
           `).join('')}</div>`
         : '';
 
-      const catalog = getCalcCatalogSafe();
-
-      if (ops.kpOpen && ops.kpChatId !== activeChat.id) {
+      if (ops.kpChatId !== activeChat.id) {
         ops.kpChatId = activeChat.id;
-        ops.kpClassId = guessClassForCar(activeChat.carHint);
+        ops.kpClassId = guessClassForCar(linkedOrder?.carModel || activeChat.carHint);
       }
-
-      const kpData = ops.kpOpen ? buildInlineKpForChat(activeChat) : null;
-      const kpPopoverHtml = ops.kpOpen && kpData
-        ? `
-          <div class="chat-kp-box" id="chat-kp-box">
-            <div class="chat-kp-head">
-              <div>
-                <strong>Быстрое КП для ${esc(activeChat.clientName)}</strong>
-                <span class="chat-kp-car">· ${esc(activeChat.carHint || 'авто клиента')}</span>
-              </div>
-              <button type="button" class="btn btn-ghost btn-xs" id="btn-close-kp-box">Закрыть</button>
-            </div>
-            <div class="chat-kp-classes">
-              ${catalog.classes.map((c) => `<button type="button" class="pf-chip ${ops.kpClassId === c.id ? 'is-active' : ''}" data-kp-cls="${esc(c.id)}">${esc(c.label)}</button>`).join('')}
-            </div>
-            <div class="chat-kp-svcs">
-              ${catalog.services.map((s) => {
-                const pr = Math.round((s.base * kpData.cl.mult) / 1000) * 1000;
-                const on = ops.kpSelected.has(s.id);
-                return `<button type="button" class="kp-svc-chip ${on ? 'is-on' : ''}" data-kp-svc="${esc(s.id)}"><span>${esc(s.title)}</span><strong class="mono">${rub(pr)}</strong></button>`;
-              }).join('')}
-            </div>
-            <div class="chat-kp-foot">
-              <div class="chat-kp-total">Итого: <strong class="mono">${rub(kpData.total)}</strong> · ${kpData.days} дн.</div>
-              <div class="chat-kp-btns">
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-kp-from-tab">Из вкладки «Калькулятор»</button>
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-kp-insert-draft">Вставить в поле</button>
-                <button type="button" class="btn btn-primary btn-xs" id="btn-kp-send-now">Отправить КП сразу</button>
-              </div>
-            </div>
-          </div>
-        `
-        : '';
 
       const composerHtml = waba.isWaba && !waba.open
         ? `
           <div class="waba-lock-box">
             <div class="waba-lock-top">
               <span class="st-badge st-tone-amber">${esc(waba.label)}</span>
-              <span class="page-sub" style="margin:0;">Обычный текст в WhatsApp Business API доступен 24ч после ответа клиента. Выберите одобренный шаблон:</span>
             </div>
             <div class="waba-tpl-row">
               <select id="waba-tpl-select" class="input" style="flex:1;">
-                ${WABA_TEMPLATES.map((t) => `<option value="${esc(t.id)}" ${ops.selectedWabaTpl === t.id ? 'selected' : ''}>${esc(t.label)} — ${esc(t.text.slice(0, 52))}...</option>`).join('')}
+                ${WABA_TEMPLATES.map((t) => `<option value="${esc(t.id)}" ${ops.selectedWabaTpl === t.id ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
               </select>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-send-waba-tpl">Отправить шаблон WABA</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-send-waba-tpl">Отправить шаблон</button>
             </div>
           </div>
         `
         : `
-          ${kpPopoverHtml}
-          <div class="quick-reply-row">
-            <button type="button" class="qr-chip is-kp-qr ${ops.kpOpen ? 'is-open' : ''}" id="btn-insert-kp">${ops.kpOpen ? 'Скрыть КП' : '+ Вставить КП'}</button>
-            ${orderPhotoUrl ? `<button type="button" class="qr-chip is-photo-qr" id="btn-attach-order-photo">+ Фото из заказа #${esc(activeChat.orderId)}</button>` : ''}
-            ${QUICK_REPLIES.map((qr, i) => `<button type="button" class="qr-chip" data-qr-idx="${i}">${esc(qr.slice(0, 38))}…</button>`).join('')}
-          </div>
+          ${orderPhotoUrl ? `<div class="quick-reply-row"><button type="button" class="qr-chip is-photo-qr" id="btn-attach-order-photo">+ Фото из заказа #${esc(activeChat.orderId)}</button></div>` : ''}
           ${pendingStripHtml}
           <form class="chat-composer" id="chat-reply-form">
             <input type="file" id="chat-photo-input" accept="image/*" multiple hidden />
-            <button type="button" class="btn btn-ghost btn-attach-photo" id="btn-chat-attach-photo" title="Прикрепить фото (или вставьте Ctrl+V / перетащите)">
+            <button type="button" class="btn btn-ghost btn-attach-photo" id="btn-chat-attach-photo" title="Прикрепить фото">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 16-5-5-6 6-2.5-2.5L3 19"/></svg>
             </button>
-            <textarea id="chat-reply-input" class="input chat-reply-textarea" rows="2" placeholder="Написать в ${esc(ch.label)} (Enter — отправить, Shift+Enter — новая строка, Ctrl+V — фото)...">${esc(ops.draftText)}</textarea>
+            <textarea id="chat-reply-input" class="input chat-reply-textarea" rows="2" placeholder="Написать в ${esc(ch.label)}...">${esc(ops.draftText)}</textarea>
             <button type="submit" class="btn btn-primary chat-send-btn">Отправить</button>
           </form>
         `;
@@ -799,22 +729,20 @@
               <div class="chat-thread-title">
                 <strong>${esc(activeChat.clientName)}</strong>
                 <span class="ch-pill ${ch.badgeClass}">${esc(ch.label)}</span>
-                ${waba.isWaba ? `<span class="st-badge ${waba.open ? 'st-tone-green' : 'st-tone-amber'}">${esc(waba.label)}</span>` : ''}
               </div>
               <div class="chat-thread-sub">
-                <span>${esc(activeChat.carHint || activeChat.listingTitle)}</span>
+                <span>${esc(linkedOrder?.carModel || activeChat.carHint || activeChat.listingTitle)}</span>
                 ${activeChat.clientPhone ? ` · <span class="mono">${esc(activeChat.clientPhone)}</span>` : ''}
               </div>
             </div>
           </div>
           <div class="chat-thread-actions">
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-assign" title="Закрепить диалог за собой, чтобы коллеги не ответили параллельно">
-              ${activeChat.assignedTo ? `Ведёт: ${esc(activeChat.assignedTo.split(' ')[0])}` : 'Взять в работу'}
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-assign">
+              ${activeChat.assignedTo ? `${esc(activeChat.assignedTo.split(' ')[0])}` : 'Взять'}
             </button>
             ${activeChat.clientPhone ? `<button type="button" class="btn btn-live btn-sm" id="btn-chat-call">Позвонить</button>` : ''}
-            ${activeChat.orderId
-              ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-chat-open-order">Заказ #${esc(activeChat.orderId)}</button>`
-              : `<button type="button" class="btn btn-primary btn-sm" id="btn-chat-to-order">+ В воронку</button>`}
+            <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'calc' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-calc">Калькулятор</button>
+            <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'deal' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-deal">${linkedOrder ? `#${esc(linkedOrder.id)}` : '+ В воронку'}</button>
           </div>
         </div>
 
@@ -824,35 +752,161 @@
 
         <div class="chat-composer-wrap">
           ${composerHtml}
-          <div class="chat-immutable-note">Сообщения нельзя удалить или отредактировать · менеджер отвечает через серверный API без доступа к аккаунту</div>
         </div>
       `;
     }
 
+    // Build right-side Deal & Live Calculator dock panel (Desktop 3rd column / Mobile sheet)
+    let sidePanelHtml = '';
+    if (activeChat && ops.sidePanelOpen) {
+      const linkedOrder = activeChat.orderId ? (B().getOrders?.() || []).find((x) => x.id === activeChat.orderId) : null;
+      const stages = B().getStages?.() || [];
+      const bays = B().getBays?.() || [];
+      const masters = B().getMasters?.() || [];
+      const kpData = buildInlineKpForChat({
+        ...activeChat,
+        carHint: linkedOrder?.carModel || activeChat.carHint,
+      });
+
+      const dealBodyHtml = linkedOrder
+        ? `
+          <div class="side-deal-body">
+            <div class="side-deal-head">
+              <div>
+                <div class="mono" style="font-size:11.5px;color:var(--accent);font-weight:700;">#${esc(linkedOrder.id)}</div>
+                <div style="font-size:15px;font-weight:700;margin-top:2px;">${esc(linkedOrder.carModel)}</div>
+              </div>
+              <span class="tag">${esc(linkedOrder.source || 'CRM')}</span>
+            </div>
+
+            <div class="field" style="margin:0;">
+              <label>Этап воронки</label>
+              <select id="side-deal-stage" class="input">
+                ${stages.map((st) => `<option value="${esc(st.id)}" ${linkedOrder.stage === st.id ? 'selected' : ''}>${esc(st.label)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="field-row" style="gap:8px;">
+              <div class="field" style="margin:0;">
+                <label>Бокс</label>
+                <select id="side-deal-bay" class="input">
+                  <option value="">Без бокса</option>
+                  ${bays.map((b) => `<option value="${b.id}" ${Number(linkedOrder.bayId) === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field" style="margin:0;">
+                <label>Мастер</label>
+                <select id="side-deal-master" class="input">
+                  <option value="Не назначен" ${(!linkedOrder.masterName || linkedOrder.masterName === 'Не назначен') ? 'selected' : ''}>Не назначен</option>
+                  ${masters.map((m) => `<option value="${esc(m)}" ${linkedOrder.masterName === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div class="field" style="margin:0;">
+              <label>Сумма заказа (₽)</label>
+              <div style="display:flex;gap:6px;">
+                <input type="number" id="side-deal-price" class="input mono" value="${Number(linkedOrder.price) || 0}" step="1000" />
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-side-save-price">Ок</button>
+              </div>
+            </div>
+
+            <div class="side-deal-svcs">
+              <div class="side-lbl">Услуги</div>
+              <div class="tag-row">
+                ${(linkedOrder.services || []).length
+                  ? (linkedOrder.services || []).map((s) => `<span class="tag">${esc(s)}</span>`).join('')
+                  : '<span class="page-sub" style="margin:0;">Не выбраны</span>'}
+              </div>
+            </div>
+
+            <div class="side-deal-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-side-open-drawer">Открыть карточку</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-side-goto-calc">Посчитать КП →</button>
+            </div>
+          </div>
+        `
+        : `
+          <form class="side-deal-body" id="side-create-deal-form">
+            <div style="font-size:14px;font-weight:700;">Создать заявку в воронке</div>
+            <div class="field" style="margin:0;">
+              <label>Автомобиль</label>
+              <input id="side-new-car" class="input" value="${esc(activeChat.carHint || '')}" placeholder="Например: BMW X5 G05" required />
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Услуги</label>
+              <input id="side-new-svcs" class="input" placeholder="Зоны риска PPF, керамика..." />
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Сумма (₽)</label>
+              <input id="side-new-price" class="input mono" type="number" value="0" step="1000" />
+            </div>
+            <div class="side-deal-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Добавить в воронку</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-side-goto-calc">Калькулятор →</button>
+            </div>
+          </form>
+        `;
+
+      const calcBodyHtml = `
+        <div class="side-calc-body">
+          <div class="chat-kp-classes">
+            ${kpData.catalog.classes.map((c) => `<button type="button" class="pf-chip ${ops.kpClassId === c.id ? 'is-active' : ''}" data-kp-cls="${esc(c.id)}">${esc(c.label)}</button>`).join('')}
+          </div>
+          <div class="side-calc-svcs">
+            ${kpData.catalog.services.map((s) => {
+              const pr = Math.round((s.base * kpData.cl.mult) / 1000) * 1000;
+              const on = ops.kpSelected.has(s.id);
+              return `<button type="button" class="kp-svc-chip ${on ? 'is-on' : ''}" data-kp-svc="${esc(s.id)}"><span>${esc(s.title)}</span><strong class="mono">${rub(pr)}</strong></button>`;
+            }).join('')}
+          </div>
+          <div class="side-calc-foot">
+            <div class="side-calc-total">
+              <span>Итого (${kpData.days} дн.)</span>
+              <strong class="mono">${rub(kpData.total)}</strong>
+            </div>
+            <div class="side-calc-btns">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-kp-insert-draft">В поле</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-kp-send-now">В чат</button>
+              <button type="button" class="btn btn-live btn-sm" id="btn-kp-apply-deal">${linkedOrder ? 'В сделку' : '+ В воронку'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      sidePanelHtml = `
+        <aside class="panel inbox-side-panel">
+          <div class="side-panel-top">
+            <div class="seg-pills" style="flex:1;">
+              <button type="button" class="seg-btn ${ops.sideTab === 'deal' ? 'is-active' : ''}" data-side-tab="deal" style="flex:1;">Сделка</button>
+              <button type="button" class="seg-btn ${ops.sideTab === 'calc' ? 'is-active' : ''}" data-side-tab="calc" style="flex:1;">Калькулятор</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-xs" id="btn-close-side-panel" title="Свернуть">×</button>
+          </div>
+          ${ops.sideTab === 'calc' ? calcBodyHtml : dealBodyHtml}
+        </aside>
+      `;
+    }
+
     container.innerHTML = `
-      <div class="inbox-split ${ops.mobileThreadOpen ? 'is-thread-open' : ''}">
+      <div class="inbox-split ${ops.mobileThreadOpen ? 'is-thread-open' : ''} ${activeChat && ops.sidePanelOpen ? 'has-side' : ''}">
         <div class="panel inbox-list-panel">
           <div class="chat-search-wrap">
-            <input type="text" id="chat-search-input" class="input" value="${esc(ops.chatSearch)}" placeholder="Поиск: имя, телефон, авто, текст..." />
+            <input type="text" id="chat-search-input" class="input" value="${esc(ops.chatSearch)}" placeholder="Поиск по чатам..." />
           </div>
           <div class="inbox-filters">
             <button type="button" class="pf-chip ${ops.chatFilter === 'all' && !ops.unreadOnly ? 'is-active' : ''}" data-ch-filter="all">Все <span class="sp-cnt">${counts.all}</span></button>
             <button type="button" class="pf-chip ${ops.unreadOnly ? 'is-active' : ''}" id="btn-ch-unread-only">Новые <span class="sp-cnt">${counts.unread}</span></button>
-            <button type="button" class="pf-chip ${ops.chatFilter === 'avito' ? 'is-active' : ''}" data-ch-filter="avito">Авито <span class="sp-cnt">${counts.avito}</span></button>
-            <button type="button" class="pf-chip ${ops.chatFilter === 'max' ? 'is-active' : ''}" data-ch-filter="max">MAX <span class="sp-cnt">${counts.max}</span></button>
-            <button type="button" class="pf-chip ${ops.chatFilter === 'whatsapp' ? 'is-active' : ''}" data-ch-filter="whatsapp">WA <span class="sp-cnt">${counts.whatsapp}</span></button>
-          </div>
-          <div class="inbox-sim-bar">
-            <span class="inbox-sim-lbl">Тест вебхука:</span>
-            <button type="button" class="btn btn-ghost btn-xs" data-sim-ch="avito">+ Авито</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-sim-ch="max">+ MAX</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-sim-ch="whatsapp">+ WA</button>
+            <button type="button" class="pf-chip ${ops.chatFilter === 'avito' ? 'is-active' : ''}" data-ch-filter="avito">Авито</button>
+            <button type="button" class="pf-chip ${ops.chatFilter === 'max' ? 'is-active' : ''}" data-ch-filter="max">MAX</button>
+            <button type="button" class="pf-chip ${ops.chatFilter === 'whatsapp' ? 'is-active' : ''}" data-ch-filter="whatsapp">WA</button>
           </div>
           <div class="chat-list">${listHtml}</div>
         </div>
         <div class="panel inbox-thread-panel">
           ${threadHtml}
         </div>
+        ${sidePanelHtml}
       </div>
     `;
 
@@ -1076,21 +1130,102 @@
         };
       }
 
-      const kpChip = container.querySelector('#btn-insert-kp');
-      if (kpChip) {
-        kpChip.onclick = () => {
-          ops.kpOpen = !ops.kpOpen;
-          if (ops.kpOpen) {
-            ops.kpChatId = activeChat.id;
-            ops.kpClassId = guessClassForCar(activeChat.carHint);
-          }
+      const toggleSideCalc = container.querySelector('#btn-toggle-side-calc');
+      if (toggleSideCalc) {
+        toggleSideCalc.onclick = () => {
+          if (ops.sidePanelOpen && ops.sideTab === 'calc') ops.sidePanelOpen = false;
+          else { ops.sidePanelOpen = true; ops.sideTab = 'calc'; }
           renderInbox();
         };
       }
+      const toggleSideDeal = container.querySelector('#btn-toggle-side-deal');
+      if (toggleSideDeal) {
+        toggleSideDeal.onclick = () => {
+          if (ops.sidePanelOpen && ops.sideTab === 'deal') ops.sidePanelOpen = false;
+          else { ops.sidePanelOpen = true; ops.sideTab = 'deal'; }
+          renderInbox();
+        };
+      }
+      container.querySelectorAll('[data-side-tab]').forEach((b) => {
+        b.onclick = () => { ops.sideTab = b.dataset.sideTab; ops.sidePanelOpen = true; renderInbox(); };
+      });
+      const closeSideBtn = container.querySelector('#btn-close-side-panel');
+      if (closeSideBtn) {
+        closeSideBtn.onclick = () => { ops.sidePanelOpen = false; renderInbox(); };
+      }
+      const gotoCalcBtn = container.querySelector('#btn-side-goto-calc');
+      if (gotoCalcBtn) {
+        gotoCalcBtn.onclick = () => { ops.sideTab = 'calc'; ops.sidePanelOpen = true; renderInbox(); };
+      }
+      const openDrawerSide = container.querySelector('#btn-side-open-drawer');
+      if (openDrawerSide && activeChat.orderId) {
+        openDrawerSide.onclick = () => B().openOrderDrawer?.(activeChat.orderId);
+      }
 
-      const kpClose = container.querySelector('#btn-close-kp-box');
-      if (kpClose) {
-        kpClose.onclick = () => { ops.kpOpen = false; renderInbox(); };
+      // Live Pipeline updates directly from Chat Side Panel
+      const stageSel = container.querySelector('#side-deal-stage');
+      if (stageSel && activeChat.orderId) {
+        stageSel.onchange = () => {
+          B().updateOrderFromChat?.(activeChat.orderId, { stage: stageSel.value });
+          renderInbox();
+          toast('Этап сделки обновлён в воронке');
+        };
+      }
+      const baySel = container.querySelector('#side-deal-bay');
+      if (baySel && activeChat.orderId) {
+        baySel.onchange = () => {
+          B().updateOrderFromChat?.(activeChat.orderId, { bayId: baySel.value ? Number(baySel.value) : null });
+          renderInbox();
+          toast('Бокс обновлён');
+        };
+      }
+      const masterSel = container.querySelector('#side-deal-master');
+      if (masterSel && activeChat.orderId) {
+        masterSel.onchange = () => {
+          B().updateOrderFromChat?.(activeChat.orderId, { masterName: masterSel.value });
+          renderInbox();
+          toast('Мастер назначен');
+        };
+      }
+      const savePriceBtn = container.querySelector('#btn-side-save-price');
+      const priceInp = container.querySelector('#side-deal-price');
+      if (savePriceBtn && priceInp && activeChat.orderId) {
+        savePriceBtn.onclick = () => {
+          B().updateOrderFromChat?.(activeChat.orderId, { price: Number(priceInp.value) || 0 });
+          renderInbox();
+          toast('Сумма обновлена в воронке');
+        };
+      }
+
+      const createDealForm = container.querySelector('#side-create-deal-form');
+      if (createDealForm) {
+        createDealForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const chLbl = CHANNEL_META[activeChat.channel]?.label || activeChat.channel;
+          const carVal = (container.querySelector('#side-new-car')?.value || '').trim() || activeChat.carHint || 'Новый авто';
+          const svcsRaw = (container.querySelector('#side-new-svcs')?.value || '').trim();
+          const svcs = svcsRaw ? svcsRaw.split(',').map((s) => s.trim()).filter(Boolean) : ['Уточнить услуги'];
+          const priceVal = Number(container.querySelector('#side-new-price')?.value) || 0;
+          const order = B().createOrderFromChannel?.({
+            carModel: carVal,
+            clientName: activeChat.clientName,
+            clientPhone: activeChat.clientPhone,
+            services: svcs,
+            price: priceVal,
+            source: chLbl,
+            notes: '',
+          });
+          if (order) {
+            activeChat.orderId = order.id;
+            activeChat.carHint = carVal;
+            await apiJson(`/api/ops/chats/${encodeURIComponent(activeChat.id)}/link`, {
+              method: 'POST',
+              body: JSON.stringify({ orderId: order.id }),
+            });
+            renderInbox();
+            toast(`Заявка #${order.id} создана в воронке`);
+          }
+        };
       }
 
       container.querySelectorAll('[data-kp-cls]').forEach((b) => {
@@ -1105,31 +1240,17 @@
         };
       });
 
-      const kpFromTab = container.querySelector('#btn-kp-from-tab');
-      if (kpFromTab) {
-        kpFromTab.onclick = () => {
-          const kp = (B().getCalcKpText?.() || '').trim();
-          if (!kp) { toast('Сначала выберите услуги во вкладке «Калькулятор»'); return; }
-          ops.draftText = kp;
-          ops.kpOpen = false;
-          renderInbox();
-          const inp = document.getElementById('chat-reply-input');
-          if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
-          toast('КП из вкладки «Калькулятор» вставлено с сохранением строк');
-        };
-      }
-
       const kpInsertBtn = container.querySelector('#btn-kp-insert-draft');
       if (kpInsertBtn) {
         kpInsertBtn.onclick = () => {
           const built = buildInlineKpForChat(activeChat);
           if (!built.picked.length) { toast('Выберите хотя бы 1 услугу'); return; }
           ops.draftText = built.text;
-          ops.kpOpen = false;
+          if (window.innerWidth < 1120) ops.sidePanelOpen = false;
           renderInbox();
           const inp = document.getElementById('chat-reply-input');
           if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
-          toast(`КП на ${rub(built.total)} вставлено — можно подправить и отправить`);
+          toast(`КП на ${rub(built.total)} вставлено`);
         };
       }
 
@@ -1138,22 +1259,46 @@
         kpSendBtn.onclick = async () => {
           const built = buildInlineKpForChat(activeChat);
           if (!built.picked.length) { toast('Выберите хотя бы 1 услугу'); return; }
-          ops.kpOpen = false;
+          if (window.innerWidth < 1120) ops.sidePanelOpen = false;
           await sendChatReply(activeChat, built.text, false, [...ops.pendingPhotos]);
         };
       }
 
-      container.querySelectorAll('[data-qr-idx]').forEach((chip) => {
-        chip.onclick = () => {
-          const inp = container.querySelector('#chat-reply-input');
-          if (inp) {
-            inp.value = QUICK_REPLIES[Number(chip.dataset.qrIdx)] || '';
-            ops.draftText = inp.value;
-            autoResizeReply();
-            inp.focus();
+      const kpApplyDealBtn = container.querySelector('#btn-kp-apply-deal');
+      if (kpApplyDealBtn) {
+        kpApplyDealBtn.onclick = async () => {
+          const built = buildInlineKpForChat(activeChat);
+          if (!built.picked.length) { toast('Выберите хотя бы 1 услугу'); return; }
+          const svcs = built.picked.map((p) => p.title);
+          if (activeChat.orderId && (B().getOrders?.() || []).some((x) => x.id === activeChat.orderId)) {
+            B().updateOrderFromChat?.(activeChat.orderId, { price: built.total, services: svcs });
+            ops.sideTab = 'deal';
+            renderInbox();
+            toast(`Сделка #${activeChat.orderId} обновлена (${rub(built.total)})`);
+          } else {
+            const chLbl = CHANNEL_META[activeChat.channel]?.label || activeChat.channel;
+            const order = B().createOrderFromChannel?.({
+              carModel: activeChat.carHint || 'Новый авто',
+              clientName: activeChat.clientName,
+              clientPhone: activeChat.clientPhone,
+              services: svcs,
+              price: built.total,
+              source: chLbl,
+              notes: '',
+            });
+            if (order) {
+              activeChat.orderId = order.id;
+              await apiJson(`/api/ops/chats/${encodeURIComponent(activeChat.id)}/link`, {
+                method: 'POST',
+                body: JSON.stringify({ orderId: order.id }),
+              });
+              ops.sideTab = 'deal';
+              renderInbox();
+              toast(`Создана сделка #${order.id} (${rub(built.total)})`);
+            }
           }
         };
-      });
+      }
 
       const replyForm = container.querySelector('#chat-reply-form');
       if (replyForm) {
@@ -1264,27 +1409,15 @@
       return c.direction === ops.callFilter;
     });
 
-    const total = ops.calls.length;
-    const answered = ops.calls.filter((c) => c.status === 'answered').length;
-    const missed = ops.calls.filter((c) => c.status === 'missed').length;
-
     container.innerHTML = `
-      <div class="kpi-grid" style="margin-bottom:14px;">
-        <div class="kpi-card"><div class="kpi-label">Всего звонков ВАТС</div><div class="kpi-value">${total}</div><div class="kpi-foot">МегаФон Виртуальная АТС</div></div>
-        <div class="kpi-card"><div class="kpi-label">Принято / исходящих</div><div class="kpi-value" style="color:var(--live);">${answered}</div><div class="kpi-foot good">С аудиозаписью разговора</div></div>
-        <div class="kpi-card"><div class="kpi-label">Пропущенные</div><div class="kpi-value" style="color:${missed ? 'var(--accent)' : 'var(--ink)'};">${missed}</div><div class="kpi-foot ${missed ? 'alert' : ''}">${missed ? 'Нужно перезвонить' : 'Пропущенных нет'}</div></div>
-        <div class="kpi-card"><div class="kpi-label">Доступ к кабинету АТС</div><div class="kpi-value" style="font-size:15px;">Только владелец</div><div class="kpi-foot">Менеджер звонит через CRM</div></div>
-      </div>
-
       <div class="call-routing-bar">
-        <div class="crb-title">Единый номер студии · ступенчатая переадресация МегаФон ВАТС</div>
         <div class="crb-steps">
-          <span class="st-badge st-tone-blue">1. Менеджер (доб. 101 · 15 сек)</span>
+          <span class="crb-title" style="margin:0 4px 0 0;">Переадресация:</span>
+          <span class="st-badge st-tone-blue">1. Менеджер (101)</span>
           <span class="crb-arr">→</span>
-          <span class="st-badge st-tone-amber">2. Управляющий (доб. 102 · 15 сек)</span>
+          <span class="st-badge st-tone-amber">2. Управляющий (102)</span>
           <span class="crb-arr">→</span>
-          <span class="st-badge st-tone-green">3. Директор (доб. 100)</span>
-          <span class="crb-note">Каждый новый звонок и чат автоматически попадает в «Новые заявки» воронки</span>
+          <span class="st-badge st-tone-green">3. Директор (100)</span>
         </div>
       </div>
 
@@ -1295,10 +1428,6 @@
             <button type="button" class="pf-chip ${ops.callFilter === 'in' ? 'is-active' : ''}" data-call-filter="in">Входящие</button>
             <button type="button" class="pf-chip ${ops.callFilter === 'out' ? 'is-active' : ''}" data-call-filter="out">Исходящие</button>
             <button type="button" class="pf-chip ${ops.callFilter === 'missed' ? 'is-active' : ''}" data-call-filter="missed">Пропущенные</button>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-ringing-call">Тест: звонит сейчас</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-megafon-call">+ Запись звонка МегаФон</button>
           </div>
         </div>
 
@@ -1315,10 +1444,9 @@
                     <strong>${esc(c.clientName || 'Клиент')}</strong>
                     <span class="mono call-phone">${esc(c.phone)}</span>
                     ${c.carHint ? `<span class="tag">${esc(c.carHint)}</span>` : ''}
-                    ${c.orderId ? `<span class="tag bay">#${esc(c.orderId)}</span>` : ''}
                   </div>
                   <div class="call-row-meta">
-                    <span>Менеджер: <strong>${esc(c.managerName)}</strong> (доб. ${esc(c.ext || '101')})</span>
+                    <span>${esc(c.managerName)} (доб. ${esc(c.ext || '101')})</span>
                     <span>·</span>
                     <span class="mono">${isMissed ? '00:00' : fmtDuration(c.durationSec)}</span>
                     <span>·</span>
@@ -1327,17 +1455,17 @@
                   ${c.note ? `<div class="call-row-note">${esc(c.note)}</div>` : ''}
                 </div>
                 <div class="call-row-controls">
-                  ${!isMissed ? `<audio class="call-audio" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : '<span class="page-sub" style="margin:0;">Нет записи (пропущен)</span>'}
+                  ${!isMissed ? `<audio class="call-audio" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : '<span class="page-sub" style="margin:0;">Без записи</span>'}
                   <div class="call-row-btns">
-                    <button type="button" class="btn btn-live btn-sm" data-call-back="${esc(c.id)}">Перезвонить</button>
+                    <button type="button" class="btn btn-live btn-sm" data-call-back="${esc(c.id)}">Позвонить</button>
                     ${c.orderId
-                      ? `<button type="button" class="btn btn-ghost btn-sm" data-call-open-ord="${esc(c.orderId)}">Заказ #${esc(c.orderId)}</button>`
+                      ? `<button type="button" class="btn btn-ghost btn-sm" data-call-open-ord="${esc(c.orderId)}">#${esc(c.orderId)}</button>`
                       : `<button type="button" class="btn btn-ghost btn-sm" data-call-to-ord="${esc(c.id)}">+ В воронку</button>`}
                   </div>
                 </div>
               </article>
             `;
-          }).join('') : '<div class="ops-empty">Нет звонков по выбранному фильтру</div>'}
+          }).join('') : '<div class="ops-empty">Звонков пока нет</div>'}
         </div>
       </div>
     `;
@@ -1345,55 +1473,6 @@
     container.querySelectorAll('[data-call-filter]').forEach((btn) => {
       btn.onclick = () => { ops.callFilter = btn.dataset.callFilter; renderInbox(); };
     });
-
-    const simRingBtn = container.querySelector('#btn-sim-ringing-call');
-    if (simRingBtn) {
-      simRingBtn.onclick = async () => {
-        const resp = await fetch('/api/webhooks/megafon', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            cmd: 'event',
-            type: 'INCOMING',
-            phone: '+7 918 771-40-90',
-            user: '101',
-            clientName: 'Елена Волкова',
-            carHint: 'Porsche Cayenne Coupe',
-          }).toString(),
-        });
-        if (resp.ok) {
-          await refreshBootstrap();
-          playSoftPing();
-        }
-      };
-    }
-
-    const simCallBtn = container.querySelector('#btn-sim-megafon-call');
-    if (simCallBtn) {
-      simCallBtn.onclick = async () => {
-        const resp = await fetch('/api/webhooks/megafon', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            cmd: 'history',
-            type: 'in',
-            status: 'answered',
-            phone: '+7 916 882-14-50',
-            user: '101',
-            duration: '134',
-            clientName: 'Максим Смирнов',
-            carHint: 'Porsche Panamera GTS',
-            note: 'Звонил с сайта — уточнял сроки бронирования кузова + керамика',
-          }).toString(),
-        });
-        if (resp.ok) {
-          await refreshBootstrap();
-          ops.activeInboxTab = 'calls';
-          renderInbox();
-          toast('Входящий звонок МегаФон записан и сразу добавлен в «Новые заявки» воронки');
-        }
-      };
-    }
 
     container.querySelectorAll('[data-call-back]').forEach((btn) => {
       btn.onclick = () => {
@@ -1457,7 +1536,7 @@
     toast(`МегаФон ВАТС → ${phone}: ${liveTxt}`);
   }
 
-  // ── 2. LOYALTY PROGRAM (RULES EDITOR, BALANCES, AUTO-CREDIT, DRAWER REDEEM) ─
+  // ── 2. LOYALTY PROGRAM (COMPACT SUMMARY + SETTINGS MODAL + DRAWER REDEEM) ──
   function renderLoyaltyPanel() {
     const host = document.getElementById('loyalty-panel');
     if (!host) return;
@@ -1466,87 +1545,95 @@
     const totalActive = balances.reduce((s, b) => s + (Number(b.balance) || 0), 0);
     const totalEarned = balances.reduce((s, b) => s + (Number(b.totalEarned) || 0), 0);
     const totalSpent = balances.reduce((s, b) => s + (Number(b.totalSpent) || 0), 0);
-    const isOwner = (B().getRole ? B().getRole() : 'owner') === 'owner';
-    const ledger = (ops.loyalty?.ledger || []).slice(0, 6);
+    const ledger = (ops.loyalty?.ledger || []).slice(0, 4);
 
     host.innerHTML = `
       <div class="loyalty-shell">
         <div class="kpi-grid" style="margin-bottom:14px;">
-          <div class="kpi-card"><div class="kpi-label">Кэшбэк студии</div><div class="kpi-value" style="color:var(--live);">${Number(r.cashbackPct) || 0}%</div><div class="kpi-foot">Списание до ${Number(r.maxRedeemPct) || 0}% от чека</div></div>
-          <div class="kpi-card"><div class="kpi-label">На счетах клиентов</div><div class="kpi-value">${rub(totalActive)}</div><div class="kpi-foot">${balances.length} участников программы</div></div>
-          <div class="kpi-card"><div class="kpi-label">Начислено всего</div><div class="kpi-value">${rub(totalEarned)}</div><div class="kpi-foot good">Автоначисление на «Готово»</div></div>
-          <div class="kpi-card"><div class="kpi-label">Оплачено бонусами</div><div class="kpi-value">${rub(totalSpent)}</div><div class="kpi-foot">Повторные визиты клиентов</div></div>
+          <div class="kpi-card">
+            <div class="kpi-label">Кэшбэк</div>
+            <div class="kpi-value" style="color:var(--live);">${r.enabled ? (Number(r.cashbackPct) || 0) + '%' : 'Выкл'}</div>
+            <div class="kpi-foot">Списание до ${Number(r.maxRedeemPct) || 0}% · бонус ${rub(r.welcomeBonus || 0)}</div>
+          </div>
+          <div class="kpi-card"><div class="kpi-label">На счетах клиентов</div><div class="kpi-value">${rub(totalActive)}</div><div class="kpi-foot">${balances.length} участников</div></div>
+          <div class="kpi-card"><div class="kpi-label">Начислено</div><div class="kpi-value">${rub(totalEarned)}</div><div class="kpi-foot good">За завершённые заказы</div></div>
+          <div class="kpi-card"><div class="kpi-label">Списано бонусами</div><div class="kpi-value">${rub(totalSpent)}</div><div class="kpi-foot">На повторных визитах</div></div>
         </div>
 
-        <div class="loyalty-grid">
-          <div class="panel">
-            <div class="section-title">
-              <span>Правила программы лояльности</span>
-              <span class="st-badge ${r.enabled ? 'st-tone-green' : 'st-tone-muted'}">${r.enabled ? 'Активна' : 'На паузе'}</span>
-            </div>
-            ${isOwner ? `
-              <form id="loyalty-rules-form" class="loyalty-form">
-                <div class="loyalty-inputs-grid">
-                  <div class="field" style="margin:0;">
-                    <label>Кэшбэк (%)</label>
-                    <input type="number" id="lr-cashback" class="input mono" min="0" max="50" value="${Number(r.cashbackPct) || 0}" />
-                  </div>
-                  <div class="field" style="margin:0;">
-                    <label>Макс. списание (%)</label>
-                    <input type="number" id="lr-max-redeem" class="input mono" min="0" max="100" value="${Number(r.maxRedeemPct) || 0}" />
-                  </div>
-                  <div class="field" style="margin:0;">
-                    <label>Приветственный (₽)</label>
-                    <input type="number" id="lr-welcome" class="input mono" min="0" step="100" value="${Number(r.welcomeBonus) || 0}" />
-                  </div>
-                  <div class="field" style="margin:0;">
-                    <label>Сгорание (дней)</label>
-                    <input type="number" id="lr-expire" class="input mono" min="0" value="${Number(r.expireDays) || 0}" />
-                  </div>
-                  <div class="field" style="margin:0;">
-                    <label>Мин. чек для бонуса (₽)</label>
-                    <input type="number" id="lr-min-order" class="input mono" min="0" step="500" value="${Number(r.minOrderSum) || 0}" />
-                  </div>
-                  <div class="field" style="margin:0;justify-content:flex-end;">
-                    <label class="ops-check-row"><input type="checkbox" id="lr-auto-ready" ${r.autoCreditOnReady ? 'checked' : ''} /><span>Автоначисление на «Готово»</span></label>
-                    <label class="ops-check-row"><input type="checkbox" id="lr-enabled" ${r.enabled ? 'checked' : ''} /><span>Программа включена</span></label>
-                  </div>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
-                  <span class="page-sub" style="margin:0;">При переводе авто на этап «Готово к выдаче» бонус начисляется автоматически (1 бонус = 1 ₽).</span>
-                  <button type="submit" class="btn btn-primary btn-sm">Сохранить условия</button>
-                </div>
-              </form>
-            ` : `
-              <div class="loyalty-readonly">
-                <div>Кэшбэк после выдачи: <strong class="mono">${Number(r.cashbackPct) || 0}%</strong> · Макс. списание: <strong class="mono">${Number(r.maxRedeemPct) || 0}%</strong> · Приветственный: <strong class="mono">${rub(r.welcomeBonus)}</strong></div>
-                <div class="page-sub" style="margin:6px 0 0;">Редактирование правил лояльности доступно только владельцу студии. Менеджер может списывать накопленные бонусы в карточке заказа.</div>
-              </div>
-            `}
-          </div>
-
-          <div class="panel">
-            <div class="section-title">
-              <span>Последние операции по бонусам</span>
-              <span class="page-sub" style="margin:0;">Журнал</span>
-            </div>
-            <div class="ledger-list">
-              ${ledger.length ? ledger.map((tx) => `
+        ${ledger.length ? `
+          <details class="panel loyalty-ledger-details" style="margin-bottom:14px;padding:12px 16px;">
+            <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:13px;list-style:none;">
+              <span>История начислений и списаний (${ops.loyalty?.ledger?.length || 0})</span>
+              <span class="page-sub" style="margin:0;">Развернуть</span>
+            </summary>
+            <div class="ledger-list" style="margin-top:12px;">
+              ${ledger.map((tx) => `
                 <div class="ledger-row">
                   <div class="ledger-main">
                     <div class="ledger-who"><strong>${esc(tx.clientName)}</strong>${tx.orderId ? ` · <span class="mono">#${esc(tx.orderId)}</span>` : ''}</div>
-                    <div class="ledger-note">${esc(tx.note)} · ${esc(tx.by)} · ${esc(fmtTime(tx.at))}</div>
+                    <div class="ledger-note">${esc(tx.note)} · ${esc(fmtTime(tx.at))}</div>
                   </div>
                   <span class="mono ledger-amt ${tx.amount >= 0 ? 'is-plus' : 'is-minus'}">${tx.amount >= 0 ? '+' : ''}${rub(tx.amount)}</span>
                 </div>
-              `).join('') : '<div class="ops-empty">Операций пока нет</div>'}
+              `).join('')}
             </div>
-          </div>
-        </div>
+          </details>
+        ` : ''}
       </div>
     `;
+  }
 
-    const form = host.querySelector('#loyalty-rules-form');
+  function openLoyaltySettingsModal() {
+    const modal = document.getElementById('loyalty-settings-modal');
+    const body = document.getElementById('loyalty-settings-modal-body');
+    if (!modal || !body) return;
+    const r = ops.loyalty?.rules || {};
+    body.innerHTML = `
+      <div class="drawer-head" style="margin-bottom:14px;">
+        <div>
+          <h2 class="page-title" style="font-size:18px;">Настройки программы лояльности</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-loyalty-modal">Закрыть</button>
+      </div>
+      <form id="loyalty-rules-form" class="loyalty-form">
+        <div class="loyalty-inputs-grid">
+          <div class="field" style="margin:0;">
+            <label>Кэшбэк (%)</label>
+            <input type="number" id="lr-cashback" class="input mono" min="0" max="50" value="${Number(r.cashbackPct) || 0}" />
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Макс. списание (%)</label>
+            <input type="number" id="lr-max-redeem" class="input mono" min="0" max="100" value="${Number(r.maxRedeemPct) || 0}" />
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Приветственный (₽)</label>
+            <input type="number" id="lr-welcome" class="input mono" min="0" step="100" value="${Number(r.welcomeBonus) || 0}" />
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Сгорание (дней)</label>
+            <input type="number" id="lr-expire" class="input mono" min="0" value="${Number(r.expireDays) || 0}" />
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Мин. чек (₽)</label>
+            <input type="number" id="lr-min-order" class="input mono" min="0" step="500" value="${Number(r.minOrderSum) || 0}" />
+          </div>
+          <div class="field" style="margin:0;justify-content:center;gap:8px;">
+            <label class="ops-check-row"><input type="checkbox" id="lr-auto-ready" ${r.autoCreditOnReady ? 'checked' : ''} /><span>Автоначисление на «Готово»</span></label>
+            <label class="ops-check-row"><input type="checkbox" id="lr-enabled" ${r.enabled ? 'checked' : ''} /><span>Программа включена</span></label>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-loyalty-modal">Отмена</button>
+          <button type="submit" class="btn btn-primary btn-sm">Сохранить</button>
+        </div>
+      </form>
+    `;
+
+    const closeModal = () => modal.classList.remove('open');
+    body.querySelector('#btn-close-loyalty-modal').onclick = closeModal;
+    body.querySelector('#btn-cancel-loyalty-modal').onclick = closeModal;
+
+    const form = body.querySelector('#loyalty-rules-form');
     if (form) {
       form.onsubmit = async (e) => {
         e.preventDefault();
@@ -1566,13 +1653,13 @@
         });
         if (res.ok && res.data?.ok) {
           ops.loyalty.rules = res.data.rules;
+          closeModal();
           renderLoyaltyPanel();
-          toast(`Правила обновлены: кэшбэк ${next.cashbackPct}%, списание до ${next.maxRedeemPct}%`, async () => {
+          toast(`Условия сохранены: кэшбэк ${next.cashbackPct}%`, async () => {
             const uRes = await apiJson('/api/ops/loyalty/rules', { method: 'PATCH', body: JSON.stringify(prev) });
             if (uRes.ok && uRes.data?.ok) {
               ops.loyalty.rules = uRes.data.rules;
               renderLoyaltyPanel();
-              toast('Вернули прежние условия лояльности');
             }
           });
         } else if (!res.blocked) {
@@ -1580,6 +1667,7 @@
         }
       };
     }
+    modal.classList.add('open');
   }
 
   function enhanceClientCards() {
@@ -1830,56 +1918,18 @@
     }
   }
 
-  // ── 3. TEAM, ROLES, 1-CLICK BLOCK & SECURITY (#view-security) ──────────────
+  // ── 3. TEAM, ROLES & 1-CLICK BLOCK (#view-security) ────────────────────────
   function renderSecurityView() {
     const host = document.getElementById('security-workspace');
     if (!host) return;
 
     const roleLabel = { owner: 'Владелец', manager: 'Менеджер', master: 'Мастер' };
-    const rolePerm = {
-      owner: 'Полный доступ · Финансы · API ключи · Блокировка',
-      manager: 'Воронка · Чаты · Звонки · Без маржи, удаления и экспорта',
-      master: 'Только свои боксы · Расход плёнки · Без телефонов и цен',
-    };
 
     host.innerHTML = `
-      <div class="sec-posture-grid">
-        <div class="panel sec-card">
-          <div class="sec-card-top"><strong>HTTPS / РФ-сервер</strong><span class="st-badge st-tone-green">ФЗ-152</span></div>
-          <p class="page-sub">Готово к переносу на выделенный VPS в РФ (Selectel / Timeweb) с SSL-шифрованием и изоляцией базы студии.</p>
-        </div>
-        <div class="panel sec-card">
-          <div class="sec-card-top"><strong>Ключи API на сервере</strong><span class="st-badge st-tone-green">Скрыты</span></div>
-          <p class="page-sub">Токены Авито, MAX, WhatsApp и МегаФон хранятся только на сервере — менеджер физически не может их увидеть.</p>
-        </div>
-        <div class="panel sec-card">
-          <div class="sec-card-top"><strong>Защита от саботажа</strong><span class="st-badge st-tone-green">Активна</span></div>
-          <p class="page-sub">Менеджер не может удалять переписки, заказы и выгружать клиентскую базу в Excel (CSV).</p>
-        </div>
-        <div class="panel sec-card">
-          <div class="sec-card-top"><strong>Автобэкап базы</strong><span class="st-badge st-tone-blue">${Number(ops.security.backupCount) || 1} копий</span></div>
-          <p class="page-sub" style="margin-bottom:8px;">${esc(ops.security.backupNote || 'Ежедневное резервное копирование')}${ops.security.latestBackup ? ` · последний: ${esc(fmtTime(ops.security.latestBackup.at))} (${ops.security.latestBackup.sizeKb} КБ)` : ''}</p>
-          <button type="button" class="btn btn-ghost btn-xs" id="btn-run-backup">Создать бэкап сейчас</button>
-        </div>
-      </div>
-
-      <div class="panel sec-login-toggle-bar">
-        <div>
-          <div style="font-weight:700;font-size:14px;">Обязательный вход по логину и паролю</div>
-          <div class="page-sub" style="margin:2px 0 0;">При включении сервер жёстко возвращает 401 без входа, а при входе под менеджером (<code>alexey / 1234</code>) переключатель ролей полностью исчезает.</div>
-        </div>
-        <label class="ops-switch">
-          <input type="checkbox" id="sec-req-login-cb" ${ops.security.requireLogin ? 'checked' : ''} />
-          <span class="ops-switch-track"></span>
-          <span class="ops-switch-lbl">${ops.security.requireLogin ? 'Включён' : 'Демо (выкл)'}</span>
-        </label>
-      </div>
-
       <div class="sec-main-grid">
         <div class="panel">
           <div class="section-title">
-            <span>Сотрудники и мгновенная блокировка</span>
-            <span class="page-sub" style="margin:0;">При блокировке сессия на телефоне и ПК разрывается сразу</span>
+            <span>Сотрудники (${ops.staff.length})</span>
           </div>
 
           <div class="staff-list">
@@ -1892,18 +1942,17 @@
                     <span class="st-badge ${u.active ? 'st-tone-green' : 'st-tone-orange'}">${u.active ? 'Активен' : 'Заблокирован'}</span>
                   </div>
                   <div class="staff-meta">
-                    <span class="mono">логин: ${esc(u.login)}</span>
-                    ${u.ext ? ` · <span class="mono">МегаФон доб. ${esc(u.ext)}</span>` : ''}
+                    <span class="mono">${esc(u.login)}</span>
+                    ${u.ext ? ` · <span class="mono">доб. ${esc(u.ext)}</span>` : ''}
                     ${u.lastLoginAt ? ` · вход ${esc(fmtTime(u.lastLoginAt))}` : ''}
                   </div>
-                  <div class="staff-perms">${esc(rolePerm[u.role] || '')}</div>
                 </div>
                 <div class="staff-actions">
                   ${u.role !== 'owner' ? `
                     <button type="button" class="btn ${u.active ? 'btn-danger' : 'btn-live'} btn-sm" data-toggle-staff="${esc(u.id)}" data-next-active="${u.active ? '0' : '1'}">
                       ${u.active ? 'Заблокировать' : 'Разблокировать'}
                     </button>
-                  ` : '<span class="page-sub" style="margin:0;">Владелец</span>'}
+                  ` : ''}
                 </div>
               </div>
             `).join('')}
@@ -1914,21 +1963,21 @@
             <div class="add-staff-grid">
               <input name="name" class="input" placeholder="Имя и фамилия *" required />
               <input name="login" class="input mono" placeholder="Логин *" required />
-              <input name="password" class="input mono" placeholder="Пароль (напр. 1234)" value="1234" required />
+              <input name="password" class="input mono" type="password" placeholder="Пароль *" required />
               <select name="role" class="input">
-                <option value="manager">Менеджер (чаты, звонки, заказы)</option>
-                <option value="master">Мастер (боксы, плёнка)</option>
+                <option value="manager">Менеджер</option>
+                <option value="master">Мастер</option>
               </select>
-              <input name="ext" class="input mono" placeholder="Доб. МегаФон (103)" />
-              <button type="submit" class="btn btn-primary">+ Добавить</button>
+              <input name="ext" class="input mono" placeholder="Доб. номер (103)" />
+              <button type="submit" class="btn btn-primary">Добавить</button>
             </div>
           </form>
         </div>
 
         <div class="panel">
           <div class="section-title">
-            <span>Журнал действий (Audit Log)</span>
-            <span class="page-sub" style="margin:0;">Неизменяемый</span>
+            <span>Журнал действий</span>
+            ${ops.security.latestBackup ? `<span class="page-sub" style="margin:0;">Бэкап: ${esc(fmtTime(ops.security.latestBackup.at))}</span>` : ''}
           </div>
           <div class="audit-list">
             ${ops.auditLogs.length ? ops.auditLogs.slice(0, 18).map((a) => `
@@ -1944,37 +1993,6 @@
         </div>
       </div>
     `;
-
-    const backupBtn = host.querySelector('#btn-run-backup');
-    if (backupBtn) {
-      backupBtn.onclick = async () => {
-        backupBtn.disabled = true;
-        const res = await apiJson('/api/ops/backup', { method: 'POST' });
-        backupBtn.disabled = false;
-        if (res.ok && res.data?.ok) {
-          await refreshBootstrap();
-          renderSecurityView();
-          toast(`Резервная копия создана: ${res.data.file}`);
-        } else if (!res.blocked && !res.authRequired) {
-          toast(res.data?.error || 'Не удалось создать бэкап');
-        }
-      };
-    }
-
-    const reqCb = host.querySelector('#sec-req-login-cb');
-    if (reqCb) {
-      reqCb.onchange = async () => {
-        const res = await apiJson('/api/ops/security', {
-          method: 'PATCH',
-          body: JSON.stringify({ requireLogin: reqCb.checked }),
-        });
-        if (res.ok && res.data?.ok) {
-          ops.security = res.data.security;
-          renderSecurityView();
-          toast(reqCb.checked ? 'Обязательный вход по паролю включён' : 'Режим открытого демо восстановлен');
-        }
-      };
-    }
 
     host.querySelectorAll('[data-toggle-staff]').forEach((btn) => {
       btn.onclick = async () => {
@@ -2041,26 +2059,26 @@
       <div class="panel">
         <div class="section-title">
           <span>Авито Messenger API</span>
-          <span class="st-badge ${av.enabled ? 'st-tone-green' : 'st-tone-muted'}">${av.enabled ? 'Live API' : 'Демо-режим'}</span>
+          <span class="st-badge ${av.enabled ? 'st-tone-green' : 'st-tone-muted'}">${av.enabled ? 'Подключён' : 'Не подключён'}</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Менеджеры отвечают клиентам с Авито прямо в CRM без пароля от аккаунта. Токен OAuth2 обновляется сервером автоматически каждые 24 часа.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Приём и отправка сообщений Авито через OAuth2 API.</p>
         <div class="webhook-copy-row">
           <code class="mono">${esc(origin)}/api/webhooks/avito</code>
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/avito">Копировать</button>
         </div>
         <div class="field-row">
-          <div class="field"><label>Client ID</label><input id="api-av-cid" class="input mono" value="${esc(av.clientId || '')}" placeholder="client_id из Авито" /></div>
+          <div class="field"><label>Client ID</label><input id="api-av-cid" class="input mono" value="${esc(av.clientId || '')}" placeholder="client_id" /></div>
           <div class="field"><label>Account User ID</label><input id="api-av-uid" class="input mono" value="${esc(av.userId || '')}" placeholder="123456789" /></div>
         </div>
         <div class="field">
           <label>Client Secret ${av.hasSecret ? `(сохранён: ${esc(av.clientSecretMasked)})` : ''}</label>
-          <input id="api-av-sec" class="input mono" type="password" placeholder="${av.hasSecret ? 'Оставьте пустым, чтобы не менять' : 'Вставьте Client Secret'}" />
+          <input id="api-av-sec" class="input mono" type="password" placeholder="${av.hasSecret ? 'Оставьте пустым, чтобы не менять' : 'Client Secret'}" />
         </div>
         <div class="ops-api-foot">
-          <label class="ops-check-row"><input type="checkbox" id="api-av-on" ${av.enabled ? 'checked' : ''} /><span>Включить боевой API</span></label>
+          <label class="ops-check-row"><input type="checkbox" id="api-av-on" ${av.enabled ? 'checked' : ''} /><span>Активен</span></label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-avito-sync">Подписать вебхук + чаты</button>
-            <button type="button" class="btn btn-primary btn-sm" data-save-api="avito">Сохранить Авито</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-avito-sync">Подписать вебхук</button>
+            <button type="button" class="btn btn-primary btn-sm" data-save-api="avito">Сохранить</button>
           </div>
         </div>
       </div>
@@ -2069,26 +2087,26 @@
       <div class="panel">
         <div class="section-title">
           <span>MAX Бизнес-бот API</span>
-          <span class="st-badge ${mx.enabled ? 'st-tone-green' : 'st-tone-muted'}">${mx.enabled ? 'Live API' : 'Демо-режим'}</span>
+          <span class="st-badge ${mx.enabled ? 'st-tone-green' : 'st-tone-muted'}">${mx.enabled ? 'Подключён' : 'Не подключён'}</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Подключается через официальный бизнес-бот MAX (<code>platform-api2.max.ru</code>) с передачей токена в заголовке <code>Authorization</code> и проверкой подписи вебхука.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Подключение бизнес-бота MAX (<code>platform-api2.max.ru</code>).</p>
         <div class="webhook-copy-row">
           <code class="mono">${esc(origin)}/api/webhooks/max</code>
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/max">Копировать</button>
         </div>
         <div class="field">
           <label>Bot Access Token ${mx.hasToken ? `(сохранён: ${esc(mx.botTokenMasked)})` : ''}</label>
-          <input id="api-mx-tok" class="input mono" type="password" placeholder="${mx.hasToken ? 'Оставьте пустым, чтобы не менять' : 'Токен бизнес-бота MAX'}" />
+          <input id="api-mx-tok" class="input mono" type="password" placeholder="${mx.hasToken ? 'Оставьте пустым, чтобы не менять' : 'Access Token'}" />
         </div>
         <div class="field">
-          <label>Секрет вебхука (X-Max-Bot-Api-Secret)</label>
+          <label>Секрет вебхука</label>
           <input id="api-mx-sec" class="input mono" value="${esc(mx.webhookSecret || '')}" readonly />
         </div>
         <div class="ops-api-foot">
-          <label class="ops-check-row"><input type="checkbox" id="api-mx-on" ${mx.enabled ? 'checked' : ''} /><span>Включить боевой API</span></label>
+          <label class="ops-check-row"><input type="checkbox" id="api-mx-on" ${mx.enabled ? 'checked' : ''} /><span>Активен</span></label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-max-subscribe">Подписать вебхук MAX</button>
-            <button type="button" class="btn btn-primary btn-sm" data-save-api="max">Сохранить MAX</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-max-subscribe">Подписать вебхук</button>
+            <button type="button" class="btn btn-primary btn-sm" data-save-api="max">Сохранить</button>
           </div>
         </div>
       </div>
@@ -2096,60 +2114,60 @@
       <!-- Megafon VATS REST API -->
       <div class="panel">
         <div class="section-title">
-          <span>МегаФон ВАТС (Телефония + Записи)</span>
-          <span class="st-badge ${mf.enabled ? 'st-tone-green' : 'st-tone-muted'}">${mf.enabled ? 'Live ВАТС' : 'Демо-режим'}</span>
+          <span>МегаФон ВАТС</span>
+          <span class="st-badge ${mf.enabled ? 'st-tone-green' : 'st-tone-muted'}">${mf.enabled ? 'Подключён' : 'Не подключён'}</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Кнопка «Позвонить» (<code>cmd=makeCall</code>) соединяет телефон менеджера с клиентом, а после звонка ВАТС присылает запись разговора прямо в CRM.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Исходящие звонки из CRM, карточка входящего вызова и записи разговоров.</p>
         <div class="webhook-copy-row">
           <code class="mono">${esc(origin)}/api/webhooks/megafon</code>
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/megafon">Копировать</button>
         </div>
         <div class="field">
-          <label>Адрес вашей ВАТС</label>
+          <label>Домен ВАТС</label>
           <input id="api-mf-dom" class="input mono" value="${esc(mf.vatsDomain || '')}" placeholder="studio.megapbx.ru" />
         </div>
         <div class="field">
-          <label>Ключ авторизации CRM API ${mf.hasToken ? `(сохранён: ${esc(mf.crmTokenMasked)})` : ''}</label>
-          <input id="api-mf-tok" class="input mono" type="password" placeholder="${mf.hasToken ? 'Оставьте пустым, чтобы не менять' : 'Ключ из раздела «Интеграция с CRM»'}" />
+          <label>Ключ CRM API ${mf.hasToken ? `(сохранён: ${esc(mf.crmTokenMasked)})` : ''}</label>
+          <input id="api-mf-tok" class="input mono" type="password" placeholder="${mf.hasToken ? 'Оставьте пустым, чтобы не менять' : 'Ключ авторизации'}" />
         </div>
         <div class="ops-api-foot">
-          <label class="ops-check-row"><input type="checkbox" id="api-mf-on" ${mf.enabled ? 'checked' : ''} /><span>Включить живые звонки</span></label>
-          <button type="button" class="btn btn-primary btn-sm" data-save-api="megafon">Сохранить МегаФон</button>
+          <label class="ops-check-row"><input type="checkbox" id="api-mf-on" ${mf.enabled ? 'checked' : ''} /><span>Активен</span></label>
+          <button type="button" class="btn btn-primary btn-sm" data-save-api="megafon">Сохранить</button>
         </div>
       </div>
 
       <!-- WhatsApp Business API (WABA) -->
       <div class="panel">
         <div class="section-title">
-          <span>WhatsApp Business API (WABA)</span>
-          <span class="st-badge ${wa.enabled ? 'st-tone-green' : 'st-tone-amber'}">${wa.enabled ? 'Live WABA' : 'Проверка номера'}</span>
+          <span>WhatsApp Business API</span>
+          <span class="st-badge ${wa.enabled ? 'st-tone-green' : 'st-tone-muted'}">${wa.enabled ? 'Подключён' : 'Не подключён'}</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Подключается через официального провайдера в РФ (Wazzup / Chat2Desk). Встроен контроль 24-часового окна и шаблоны WABA.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Официальная интеграция через Wazzup, Chat2Desk или Meta Cloud API.</p>
         <div class="webhook-copy-row">
           <code class="mono">${esc(origin)}/api/webhooks/whatsapp</code>
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/whatsapp">Копировать</button>
         </div>
         <div class="field-row">
           <div class="field">
-            <label>Провайдер WABA</label>
+            <label>Провайдер</label>
             <select id="api-wa-prov" class="input">
-              <option value="wazzup" ${wa.provider === 'wazzup' ? 'selected' : ''}>Wazzup v3 (РФ)</option>
+              <option value="wazzup" ${wa.provider === 'wazzup' ? 'selected' : ''}>Wazzup v3</option>
               <option value="chat2desk" ${wa.provider === 'chat2desk' ? 'selected' : ''}>Chat2Desk</option>
               <option value="meta" ${wa.provider === 'meta' ? 'selected' : ''}>Meta Cloud API</option>
             </select>
           </div>
           <div class="field">
-            <label>Channel ID / Номер</label>
+            <label>Channel ID</label>
             <input id="api-wa-chid" class="input mono" value="${esc(wa.channelId || '')}" placeholder="channel_id" />
           </div>
         </div>
         <div class="field">
-          <label>API Key провайдера ${wa.hasKey ? `(сохранён: ${esc(wa.apiKeyMasked)})` : ''}</label>
-          <input id="api-wa-key" class="input mono" type="password" placeholder="${wa.hasKey ? 'Оставьте пустым, чтобы не менять' : 'API ключ Wazzup / BSP'}" />
+          <label>API Key ${wa.hasKey ? `(сохранён: ${esc(wa.apiKeyMasked)})` : ''}</label>
+          <input id="api-wa-key" class="input mono" type="password" placeholder="${wa.hasKey ? 'Оставьте пустым, чтобы не менять' : 'API ключ'}" />
         </div>
         <div class="ops-api-foot">
-          <label class="ops-check-row"><input type="checkbox" id="api-wa-on" ${wa.enabled ? 'checked' : ''} /><span>Включить WABA</span></label>
-          <button type="button" class="btn btn-primary btn-sm" data-save-api="whatsapp">Сохранить WhatsApp</button>
+          <label class="ops-check-row"><input type="checkbox" id="api-wa-on" ${wa.enabled ? 'checked' : ''} /><span>Активен</span></label>
+          <button type="button" class="btn btn-primary btn-sm" data-save-api="whatsapp">Сохранить</button>
         </div>
       </div>
     `;
@@ -2261,11 +2279,36 @@
       };
     });
 
-    // Open Auth Modal buttons
+    // Open Loyalty Settings Modal button
+    const openLoyBtn = document.getElementById('btn-open-loyalty-settings');
+    if (openLoyBtn) openLoyBtn.onclick = () => openLoyaltySettingsModal();
+    const loyBackdrop = document.getElementById('loyalty-settings-modal');
+    if (loyBackdrop) {
+      loyBackdrop.onclick = (e) => {
+        if (e.target.id === 'loyalty-settings-modal') loyBackdrop.classList.remove('open');
+      };
+    }
+
+    // Top backup button in Team view
+    const topBackupBtn = document.getElementById('btn-run-backup-top');
+    if (topBackupBtn) {
+      topBackupBtn.onclick = async () => {
+        topBackupBtn.disabled = true;
+        const res = await apiJson('/api/ops/backup', { method: 'POST' });
+        topBackupBtn.disabled = false;
+        if (res.ok && res.data?.ok) {
+          await refreshBootstrap();
+          renderSecurityView();
+          toast(`Резервная копия создана: ${res.data.file}`);
+        } else if (!res.blocked && !res.authRequired) {
+          toast(res.data?.error || 'Не удалось создать бэкап');
+        }
+      };
+    }
+
+    // Open Auth Modal button
     const openBtn1 = document.getElementById('btn-open-auth-modal');
-    const openBtn2 = document.getElementById('btn-test-login-sec');
     if (openBtn1) openBtn1.onclick = () => openAuthModal(false);
-    if (openBtn2) openBtn2.onclick = () => openAuthModal(false);
 
     const closeBtn = document.getElementById('btn-close-auth-modal');
     if (closeBtn) closeBtn.onclick = closeAuthModal;

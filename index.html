@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Detailing CRM" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>Detailing Studio CRM — Пульт студии, воронка, приёмка и VIP-возврат</title>
+  <title>Detailing Studio — CRM</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="icon" href="favicon.ico" sizes="any" />
@@ -34,9 +34,9 @@
     <div class="bay-strip" id="bay-strip" aria-label="Пульт боксов в реальном времени"></div>
 
     <div class="bar-right">
-      <button type="button" class="cloud-pill" id="cloud-pill" title="Открыть настройки облачной синхронизации Supabase">
+      <button type="button" class="cloud-pill" id="cloud-pill" title="Настройки облачной синхронизации">
         <span class="cloud-dot"></span>
-        <span id="cloud-status-text">Демо-режим</span>
+        <span id="cloud-status-text">Локально</span>
       </button>
       <button type="button" class="btn btn-primary" id="btn-new-order">+ Новая машина</button>
     </div>
@@ -84,12 +84,12 @@
         <span class="nav-badge">₽</span>
       </button>
       <button type="button" class="nav-item" data-view="security" data-owner-only="1">
-        <span>Команда и защита</span>
+        <span>Команда</span>
         <span class="nav-badge" id="nav-sec-badge">4</span>
       </button>
       <button type="button" class="nav-item" data-view="integrations" data-owner-only="1">
-        <span>Интеграции и API</span>
-        <span class="nav-badge" id="nav-int-badge">0/4</span>
+        <span>Интеграции</span>
+        <span class="nav-badge" id="nav-int-badge">0/8</span>
       </button>
 
       <div class="sidebar-foot">
@@ -108,11 +108,9 @@
       <section class="view active" id="view-pipeline">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Воронка сделок и загрузка боксов</h1>
-            <p class="page-sub">Кликните по любой машине или боксу наверху, чтобы открыть акт приёмки, экономику плёнки и ИИ-отчёт клиенту.</p>
+            <h1 class="page-title">Воронка и боксы</h1>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-ghost" id="btn-sim-tg-lead">Симулировать заявку из TG</button>
             <button type="button" class="btn btn-live" id="btn-daily-tg-top">Отчёт дня в TG</button>
           </div>
         </div>
@@ -135,15 +133,13 @@
       <section class="view" id="view-inbox">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Чаты и телефония студии</h1>
-            <p class="page-sub">Менеджеры отвечают в Авито, MAX, WhatsApp и звонят через МегаФон ВАТС прямо из CRM — без доступа к аккаунтам и без удаления истории.</p>
+            <h1 class="page-title">Чаты и звонки</h1>
           </div>
           <div class="seg-pills" id="inbox-mode-tabs">
             <button type="button" class="seg-btn is-active" data-inbox-tab="chats">Чаты <span class="sp-cnt" id="inbox-tab-chats-cnt">0</span></button>
-            <button type="button" class="seg-btn" data-inbox-tab="calls">Звонки МегаФон <span class="sp-cnt" id="inbox-tab-calls-cnt">0</span></button>
+            <button type="button" class="seg-btn" data-inbox-tab="calls">Звонки <span class="sp-cnt" id="inbox-tab-calls-cnt">0</span></button>
           </div>
         </div>
-        <div id="inbox-role-banner"></div>
         <div id="inbox-chats-pane"></div>
         <div id="inbox-calls-pane" hidden></div>
       </section>
@@ -152,20 +148,22 @@
       <section class="view" id="view-clients">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Клиенты, VIP и программа лояльности</h1>
-            <p class="page-sub">Автоматическое начисление бонусов после завершения заказа, списание при следующем визите и возврат спящих VIP-клиентов.</p>
+            <h1 class="page-title">Клиенты и бонусы</h1>
           </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-open-loyalty-settings" data-owner-only="1">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:5px;vertical-align:-2px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Настройки лояльности
+          </button>
         </div>
         <div id="loyalty-panel"></div>
         <div class="vip-grid" id="vip-grid"></div>
       </section>
 
-      <!-- 3. КАЛЬКУЛЯТОР И КП ЗА 30 СЕКУНД -->
+      <!-- 3. КАЛЬКУЛЯТОР И КП -->
       <section class="view" id="view-calc">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Быстрый расчёт и КП клиенту за 30 секунд</h1>
-            <p class="page-sub">Выберите класс авто и услуги — система сразу посчитает цену клиенту, расход плёнки, маржу студии и соберёт готовый текст для WhatsApp / Telegram.</p>
+            <h1 class="page-title">Калькулятор и КП</h1>
           </div>
         </div>
 
@@ -226,10 +224,9 @@
       <section class="view" id="view-analytics">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Финансы, расход плёнки и выплаты мастерам</h1>
-            <p class="page-sub">Реальная юнит-экономика студии: выручка, закупка полиуретана, проценты оклейщикам и чистая прибыль.</p>
+            <h1 class="page-title">Финансы</h1>
           </div>
-          <button type="button" class="btn btn-live" id="btn-daily-tg-fin">Отправить сводку дня в Telegram</button>
+          <button type="button" class="btn btn-live" id="btn-daily-tg-fin">Отчёт в Telegram</button>
         </div>
 
         <div class="kpi-grid" id="fin-kpi-grid"></div>
@@ -246,24 +243,23 @@
         </div>
       </section>
 
-      <!-- 4.5 КОМАНДА, ПРАВА ДОСТУПА И БЕЗОПАСНОСТЬ (ТОЛЬКО ВЛАДЕЛЕЦ) -->
+      <!-- 4.5 КОМАНДА И ДОСТУПЫ (ТОЛЬКО ВЛАДЕЛЕЦ) -->
       <section class="view" id="view-security">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Команда, права доступа и безопасность</h1>
-            <p class="page-sub">Отдельные учётки сотрудников, мгновенная блокировка уволенного в 1 клик, запрет удаления переписок и выгрузки базы, журнал действий.</p>
+            <h1 class="page-title">Команда и доступы</h1>
           </div>
-          <button type="button" class="btn btn-primary" id="btn-test-login-sec">Проверить вход по логину</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-run-backup-top">Создать резервную копию</button>
         </div>
         <div id="security-workspace"></div>
       </section>
 
-      <!-- 5. ИНТЕГРАЦИИ (Supabase, Telegram Bot, Gemini AI, White-Label) -->
+      <!-- 5. ИНТЕГРАЦИИ -->
       <section class="view" id="view-integrations">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Интеграции и запуск под студию</h1>
-            <p class="page-sub">Подключите облачную БД Supabase, Telegram-бота и Gemini AI за 10 минут — все устройства сотрудников начнут видеть единую живую воронку.</p>
+            <h1 class="page-title">Интеграции</h1>
+            <p class="page-sub">Подключение каналов связи, телефонии, облачной базы и уведомлений.</p>
           </div>
         </div>
 
@@ -273,14 +269,15 @@
           <!-- Supabase -->
           <div class="panel">
             <div class="section-title">
-              <span>1. Облачная база Supabase</span>
+              <span>Облачная база Supabase</span>
               <span class="pill pill-vip" id="sb-badge">Локально</span>
             </div>
-            <p class="page-sub" style="margin-bottom:10px;">Скопируйте SQL-схему, выполните в Supabase → SQL Editor → Run, затем вставьте Project URL и Anon Key.</p>
-            <div class="code-box" id="sql-preview"></div>
-            <div style="display:flex;gap:8px;margin-bottom:12px;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-sql">Скопировать SQL-схему</button>
-            </div>
+            <p class="page-sub" style="margin-bottom:10px;">Синхронизация воронки и заказов между всеми устройствами студии.</p>
+            <details class="sql-details" style="margin-bottom:10px;">
+              <summary class="btn btn-ghost btn-xs" style="display:inline-flex;cursor:pointer;list-style:none;">Показать SQL-схему</summary>
+              <div class="code-box" id="sql-preview" style="margin-top:8px;"></div>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-copy-sql" style="margin-top:6px;">Скопировать SQL</button>
+            </details>
             <div class="field">
               <label for="sb-url">Supabase Project URL</label>
               <input id="sb-url" class="input mono" type="text" placeholder="https://xxxx.supabase.co" />
@@ -290,7 +287,7 @@
               <input id="sb-key" class="input mono" type="password" placeholder="eyJhbGciOi..." />
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary" id="btn-sb-connect">Подключить и синхронизировать</button>
+              <button type="button" class="btn btn-primary" id="btn-sb-connect">Подключить</button>
               <button type="button" class="btn btn-ghost" id="btn-sb-disconnect">Отключить</button>
             </div>
           </div>
@@ -298,33 +295,33 @@
           <!-- Telegram Bot -->
           <div class="panel">
             <div class="section-title">
-              <span>2. Telegram-бот (Уведомления и приём заявок)</span>
+              <span>Telegram-бот</span>
               <span class="pill pill-vip" id="tg-badge">Не подключён</span>
             </div>
-            <p class="page-sub" style="margin-bottom:10px;">Создайте бота в @BotFather, узнайте Chat ID через @userinfobot — бот будет слать отчёт дня, черновики клиентам и принимать заявки с телефона.</p>
+            <p class="page-sub" style="margin-bottom:10px;">Уведомления о новых заявках, приём авто мастерами и ежедневный отчёт по кассе.</p>
             <div class="field">
-              <label for="tg-token">Telegram Bot Token</label>
+              <label for="tg-token">Bot Token</label>
               <input id="tg-token" class="input mono" type="password" placeholder="1234567890:AAF..." />
             </div>
             <div class="field">
-              <label for="tg-chat">Ваш Chat ID (или группы мастеров)</label>
-              <input id="tg-chat" class="input mono" type="text" placeholder="Например: 412891023" />
+              <label for="tg-chat">Chat ID</label>
+              <input id="tg-chat" class="input mono" type="text" placeholder="412891023" />
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-              <button type="button" class="btn btn-primary" id="btn-tg-test">Проверить связь (тест)</button>
+              <button type="button" class="btn btn-primary" id="btn-tg-test">Проверить связь</button>
               <button type="button" class="btn btn-live" id="btn-tg-report">Отчёт дня</button>
-              <button type="button" class="btn btn-ghost" id="btn-tg-webhook">Скопировать setWebhook</button>
+              <button type="button" class="btn btn-ghost" id="btn-tg-webhook">Webhook</button>
             </div>
-            <div class="page-sub" id="tg-webhook-hint">Webhook для Netlify: <code>/api/tg-webhook</code> уже встроен в проект.</div>
+            <div class="page-sub" id="tg-webhook-hint">Endpoint: <code>/api/tg-webhook</code></div>
           </div>
 
           <!-- Gemini AI -->
           <div class="panel">
             <div class="section-title">
-              <span>3. Gemini AI (Отчёты клиентам и возврат VIP)</span>
-              <span class="pill pill-vip" id="ai-badge">Демо-генератор</span>
+              <span>Gemini AI</span>
+              <span class="pill pill-vip" id="ai-badge">Не подключён</span>
             </div>
-            <p class="page-sub" style="margin-bottom:10px;">Без ключа работает встроенный демо-генератор. Вставьте ключ из Google AI Studio, чтобы включить живую генерацию на Gemini 2.5 Flash.</p>
+            <p class="page-sub" style="margin-bottom:10px;">Автоматическая генерация отчётов и сообщений клиентам через Google AI Studio.</p>
             <div class="field">
               <label for="ai-key">Gemini API Key</label>
               <input id="ai-key" class="input mono" type="password" placeholder="AIzaSy..." />
@@ -332,22 +329,22 @@
             <div class="field">
               <label for="ai-model">Модель</label>
               <select id="ai-model" class="input">
-                <option value="gemini-2.5-flash">gemini-2.5-flash (быстрая и бесплатный лимит)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro (максимальное качество)</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
               </select>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-ai-test">Подключить и проверить</button>
+            <button type="button" class="btn btn-primary" id="btn-ai-test">Сохранить и проверить</button>
             <div class="ai-box" id="ai-test-out" style="margin-top:10px;display:none;"></div>
           </div>
 
-          <!-- White-Label & Demo Reset -->
+          <!-- White-Label -->
           <div class="panel">
-            <div class="section-title">4. Брендирование под студию и сброс демо</div>
-            <p class="page-sub" style="margin-bottom:10px;">Передайте в адресной строке <code>?brand=Название&amp;city=Город</code> или укажите ниже — система мгновенно перекрасится под любую студию для показа клиенту.</p>
+            <div class="section-title">Реквизиты студии</div>
+            <p class="page-sub" style="margin-bottom:10px;">Название и город отображаются в интерфейсе, актах приёмки и коммерческих предложениях.</p>
             <div class="field-row">
               <div class="field">
                 <label for="cfg-brand">Название студии</label>
-                <input id="cfg-brand" class="input" type="text" placeholder="RD Tuning" />
+                <input id="cfg-brand" class="input" type="text" placeholder="Detailing Studio" />
               </div>
               <div class="field">
                 <label for="cfg-city">Город</label>
@@ -355,12 +352,12 @@
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-              <button type="button" class="btn btn-primary" id="btn-save-brand">Применить бренд</button>
-              <button type="button" class="btn btn-ghost" id="btn-copy-brand-url">Скопировать ссылку с брендом</button>
+              <button type="button" class="btn btn-primary" id="btn-save-brand">Сохранить</button>
+              <button type="button" class="btn btn-ghost" id="btn-copy-brand-url">Скопировать ссылку</button>
             </div>
             <div style="border-top:1px dashed var(--border);padding-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-danger btn-sm" id="btn-clear-demo">Очистить демо-заказы (начать с нуля)</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-restore-demo">Вернуть демо-данные</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-clear-demo">Очистить заказы</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-restore-demo">Сбросить по умолчанию</button>
             </div>
           </div>
         </div>
@@ -487,44 +484,47 @@
   </nav>
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
 
-  <!-- Модалка входа по логину/паролю (проверка серверной авторизации и блокировки) -->
+  <!-- Модалка настроек программы лояльности -->
+  <div class="modal-backdrop" id="loyalty-settings-modal">
+    <div class="modal" style="max-width:520px;" id="loyalty-settings-modal-body"></div>
+  </div>
+
+  <!-- Модалка входа по логину/паролю -->
   <div class="modal-backdrop" id="auth-login-modal">
-    <div class="modal" style="max-width:420px;">
-      <div class="drawer-head" style="margin-bottom:12px;">
+    <div class="modal" style="max-width:400px;">
+      <div class="drawer-head" style="margin-bottom:14px;">
         <div>
-          <h2 class="page-title" style="font-size:18px;">Вход сотрудника в CRM</h2>
-          <p class="page-sub">Серверная авторизация с мгновенной проверкой блокировки.</p>
+          <h2 class="page-title" style="font-size:18px;">Вход в CRM</h2>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-auth-modal">Закрыть</button>
       </div>
       <form id="auth-login-form">
         <div class="field">
           <label for="auth-login-inp">Логин</label>
-          <input id="auth-login-inp" class="input" type="text" placeholder="owner / alexey / maria" required />
+          <input id="auth-login-inp" class="input" type="text" placeholder="Введите логин" autocomplete="username" required />
         </div>
         <div class="field">
           <label for="auth-pass-inp">Пароль</label>
-          <input id="auth-pass-inp" class="input" type="password" placeholder="••••" required />
+          <input id="auth-pass-inp" class="input" type="password" placeholder="Введите пароль" autocomplete="current-password" required />
         </div>
         <div id="auth-login-err" class="page-sub" style="color:var(--danger);margin-bottom:10px;display:none;"></div>
-        <div class="page-sub" style="margin-bottom:12px;">Демо-учётки: <code>owner / 2026</code> · <code>alexey / 1234</code> · <code>maria / 1234</code></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-auth-logout">Выйти из сессии</button>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-auth-logout">Выйти</button>
           <button type="submit" class="btn btn-primary btn-sm">Войти</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Экран мгновенной блокировки уволенного сотрудника -->
+  <!-- Экран блокировки сотрудника -->
   <div class="blocked-overlay" id="blocked-overlay" hidden>
     <div class="blocked-card">
       <div class="blocked-ic">✕</div>
-      <h2>Доступ заблокирован</h2>
-      <p id="blocked-overlay-msg">Владелец студии отключил доступ для этой учётной записи. Чаты, звонки и база клиентов больше недоступны.</p>
+      <h2>Доступ закрыт</h2>
+      <p id="blocked-overlay-msg">Учётная запись заблокирована администратором.</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
-        <button type="button" class="btn btn-primary" id="btn-blocked-switch-owner">Вернуться как Владелец (демо)</button>
-        <button type="button" class="btn btn-ghost" id="btn-blocked-relogin">Войти под другим логином</button>
+        <button type="button" class="btn btn-primary" id="btn-blocked-relogin">Войти под другой учёткой</button>
+        <button type="button" class="btn btn-ghost" id="btn-blocked-switch-owner">Сменить роль</button>
       </div>
     </div>
   </div>
