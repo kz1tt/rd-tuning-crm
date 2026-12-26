@@ -1,5 +1,5 @@
 // Netlify Function: Отдаёт публичные настройки облака (Supabase URL + Anon Key + флаг серверного TG-бота)
-// Секретный TELEGRAM_BOT_TOKEN НИКОГДА не отдаётся наружу — он остаётся только на сервере в /api/tg-notify и /api/tg-webhook.
+// Секретный TELEGRAM_BOT_TOKEN НИКОГДА не отдаётся наружу - он остаётся только на сервере в /api/tg-notify и /api/tg-webhook.
 export async function handler() {
   const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
   const sbKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();

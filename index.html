@@ -23,21 +23,21 @@
   <header class="studio-bar">
     <button type="button" class="mobile-menu-btn" id="btn-mobile-menu">Меню</button>
 
-    <div class="bar-brand">
-      <div class="brand-mark" id="brand-initials">AP</div>
-      <div>
-        <div class="brand-name" id="brand-name">Detailing Studio</div>
-        <div class="brand-city" id="brand-city">Операционная CRM студии</div>
-      </div>
-    </div>
+    <button type="button" class="bar-brand" id="studio-home" title="На главную" aria-label="На главную, Воронка и боксы">
+      <span class="brand-mark" id="brand-initials" aria-hidden="true">AP</span>
+      <span class="brand-copy">
+        <span class="brand-name" id="brand-name">Detailing Studio</span>
+        <span class="brand-city" id="brand-city">Операционная CRM студии</span>
+      </span>
+    </button>
 
     <div class="bay-strip" id="bay-strip" aria-label="Пульт боксов в реальном времени"></div>
 
     <div class="bar-right">
-      <button type="button" class="cloud-pill" id="cloud-pill" title="Связь с сервером">
+      <div class="cloud-pill" id="cloud-pill" role="status" title="Связь с сервером">
         <span class="cloud-dot"></span>
         <span id="cloud-status-text">Подключение…</span>
-      </button>
+      </div>
       <button type="button" class="btn btn-primary" id="btn-new-order">+ Новая машина</button>
     </div>
   </header>
@@ -89,7 +89,7 @@
       </button>
       <button type="button" class="nav-item" data-view="integrations" data-owner-only="1">
         <span>Интеграции</span>
-        <span class="nav-badge" id="nav-int-badge">0/8</span>
+        <span class="nav-badge" id="nav-int-badge">0/5</span>
       </button>
 
       <div class="sidebar-foot">
@@ -265,20 +265,13 @@
         <div class="page-head">
           <div>
             <h1 class="page-title">Интеграции</h1>
-            <p class="page-sub">Подключение каналов связи, телефонии, облачной базы и уведомлений.</p>
+            <p class="page-sub">Мессенджеры, телефония и настройки студии.</p>
           </div>
         </div>
 
         <div id="ops-api-cards" class="int-grid" style="margin-bottom:16px;"></div>
 
         <div class="int-grid">
-          <div class="panel">
-            <div class="section-title">Общая база студии <span class="pill pill-ok" id="store-status">Подключение…</span></div>
-            <p class="page-sub">Все рабочие места используют одну базу. Резервную копию можно создать в разделе «Команда».</p>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="CrmSync.pull(true)">Обновить данные</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="reset-demo" hidden>Вернуть примеры</button>
-          </div>
-
           <!-- Gemini AI -->
           <div class="panel">
             <div class="section-title">

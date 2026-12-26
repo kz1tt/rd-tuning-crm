@@ -766,7 +766,7 @@
       `Маржа завершённых заказов: ${rub(stat.profit)}`,
       '',
       'Плёнка на складе:',
-      ...rolls.map(r => `• ${r.name} — доступно ${lengthText(r.left)}, в резерве ${lengthText(r.reserved)}, списано ${lengthText(r.used)}`),
+      ...rolls.map(r => `• ${r.name} - доступно ${lengthText(r.left)}, в резерве ${lengthText(r.reserved)}, списано ${lengthText(r.used)}`),
     ].join('\n');
     return { win, stat, prevStat, busyBays, rolls, text };
   }
@@ -809,9 +809,9 @@
     const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (metaTitle) metaTitle.setAttribute('content', cfg.brand);
 
-    const activeInts = [true, cfg.aiConnected].filter(Boolean).length;
+    const activeInts = Number(Boolean(cfg.aiConnected));
     const opsIntCount = window.OPS_MODULE?.getConnectedApiCount?.() || 0;
-    document.getElementById('nav-int-badge').textContent = `${activeInts + opsIntCount}/6`;
+    document.getElementById('nav-int-badge').textContent = `${activeInts + opsIntCount}/5`;
     const rc = document.getElementById('nav-count-rolls');
     if (rc) rc.textContent = (state.rolls || []).length;
   }
@@ -1381,7 +1381,7 @@
     const baySlots=filteredBays.map(bay=>{
       const bookings=activeOrders.filter(o=>+o.bayId===bay.id);
       for(const [start,end] of freeIntervals(bookings))freeRoomItems.push({
-        title:bay.name,sub:Studio.clock(start)+'–'+Studio.clock(end),bayId:bay.id,start,end,freeLabel:'Записать'
+        title:bay.name,sub:Studio.clock(start)+'-'+Studio.clock(end),bayId:bay.id,start,end,freeLabel:'Записать'
       });
       return {bay,blocks:bookings.map(order=>({
         order,startH:Studio.slot(order).start/60,endH:Studio.slot(order).end/60,
@@ -1397,7 +1397,7 @@
           const leftPct = ((blk.startH - 9) / 12) * 100;
           const widthPct = ((blk.endH - blk.startH) / 12) * 100;
           const tone = blk.order.stage === 'qc' ? 'is-qc' : blk.order.stage === 'work' ? 'is-work' : 'is-in';
-          const timeLbl=Studio.clock(Studio.slot(blk.order).start)+'–'+Studio.clock(Studio.slot(blk.order).end);
+          const timeLbl=Studio.clock(Studio.slot(blk.order).start)+'-'+Studio.clock(Studio.slot(blk.order).end);
           const title = blk.isForeign ? `Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
           return `
             <button type="button" class="tl-block ${tone}" data-tl-order="${esc(blk.order.id)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${esc(title)} · ${timeLbl}">
@@ -1487,7 +1487,7 @@
         const cells=days.map((label,i)=>{
           const day=Studio.day(new Date(),i);
           const bookings=state.orders.filter(o=>+o.bayId===bay.id&&Studio.occupied(o,day)).sort((a,b)=>Studio.slot(a).start-Studio.slot(b).start);
-          const items=bookings.map(o=>`<button class="wk-entry" data-tl-order="${esc(o.id)}"><span>${Studio.clock(Studio.slot(o).start)}–${Studio.clock(Studio.slot(o).end)}</span>${esc(o.carModel)}</button>`).join('');
+          const items=bookings.map(o=>`<button class="wk-entry" data-tl-order="${esc(o.id)}"><span>${Studio.clock(Studio.slot(o).start)}-${Studio.clock(Studio.slot(o).end)}</span>${esc(o.carModel)}</button>`).join('');
           const free=freeIntervals(bookings);
           const add=free.length?`<button class="wk-add" data-tl-book-bay="${bay.id}" data-offset="${i}" data-start="${free[0][0]}" data-end="${free[0][1]}">+ Свободно</button>`:'';
           return `<td class="${bookings.length?'wk-busy':'wk-free'}">${items}${add}</td>`;
@@ -1514,7 +1514,7 @@
       <div class="planner-head">
         <div>
           <div class="section-title" style="margin:0;">Планировщик боксов и мастеров</div>
-          <div class="page-sub" style="margin:2px 0 0;">Живая шкала 09:00–21:00 · кликните по машине или свободному окну для записи</div>
+          <div class="page-sub" style="margin:2px 0 0;">Живая шкала 09:00-21:00 · кликните по машине или свободному окну для записи</div>
         </div>
         <div class="planner-controls">
           <div class="seg-pills">
@@ -1704,7 +1704,7 @@
             </select>
           </div>
         </div>
-        ${slotFields(Studio.slot(o))}<p class="page-sub">Время учитывается при выборе бокса. Часы работы 09:00–21:00.</p>
+        ${slotFields(Studio.slot(o))}<p class="page-sub">Время учитывается при выборе бокса. Часы работы 09:00-21:00.</p>
         <div class="field-row">
           <div class="field">
             <label>Ответственный мастер</label>
@@ -3440,7 +3440,12 @@
     const scrim = document.getElementById('sidebar-scrim');
     if (scrim) scrim.onclick = () => toggleMobileSidebar(false);
 
-    document.getElementById('cloud-pill').onclick = () => { if (isOwnerMode()) switchView('integrations'); };
+    document.getElementById('studio-home').onclick = () => {
+      switchView('pipeline');
+      for (const id of ['kanban-board', 'stage-pills', 'bay-strip']) {
+        document.getElementById(id)?.scrollTo({ left: 0, behavior: 'instant' });
+      }
+    };
     document.getElementById('btn-mobile-menu').onclick = () => toggleMobileSidebar();
 
     const jumpKpBtn = document.getElementById('btn-calc-jump-kp');

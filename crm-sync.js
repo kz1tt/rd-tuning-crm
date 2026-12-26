@@ -11,10 +11,8 @@
     const pill=document.getElementById('cloud-pill');
     const text=status==='online'?mode:status==='saving'?'Сохраняем…':'Нет связи';
     label.textContent=text;
-    pill.title=problem||'Общая база студии';
+    pill.title=problem||'Связь с сервером';
     pill.classList.toggle('is-live',status==='online');
-    const info=document.getElementById('store-status');
-    info.textContent=problem||text;
     const warning=document.getElementById('sync-warning');
     warning.hidden=!problem;
     warning.textContent=problem;
@@ -104,13 +102,6 @@
     mode='Онлайн';
     Studio.setZone(data.timeZone);
     document.body.dataset.demo=String(data.demo);
-    const resetDemo=document.getElementById('reset-demo');
-    resetDemo.hidden=!data.demo;
-    resetDemo.onclick=async()=>{
-      if(queue.length||!confirm('Вернуть примеры и удалить изменения только из демонстрационной базы?'))return;
-      const res=await api('/api/ops/reset-demo',{method:'POST'});
-      if(res.ok)location.reload();else B().toast('Не удалось вернуть примеры');
-    };
     queue=JSON.parse(localStorage.getItem(key)||'[]').map(body=>({body}));
     if(queue.length)await flush();
     else await pull(true);
