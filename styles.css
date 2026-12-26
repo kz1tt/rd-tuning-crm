@@ -4875,3 +4875,30 @@ body[data-demo="false"] :is([data-sim-ch],#btn-sim-b24-lead,#btn-sim-tg-lead,#bt
 @media(prefers-reduced-motion:reduce){
   * {animation-duration:0.01ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Keep card & bay text razor-sharp on hover (no GPU layer promotion / subpixel blur) */
+.order-card,
+.order-card:not(.dragging):hover,
+.bay-capsule,
+.bay-capsule:hover {
+  transform: none !important;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+.order-card:not(.dragging):hover {
+  background: #1a1d24;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.72);
+}
+.order-card::before,
+.panel::before,
+.kpi-card::before {
+  display: none !important;
+}
+.order-thumb {
+  contain: paint;
+  isolation: isolate;
+}
+.order-card:hover .order-thumb img {
+  transform: scale(1.03);
+  filter: none !important;
+}
