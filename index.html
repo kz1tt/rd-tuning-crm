@@ -44,9 +44,16 @@
 
   <div class="shell">
     <aside class="sidebar" id="sidebar">
-      <div class="role-switch" role="group" aria-label="Режим роли">
+      <div class="role-switch role-switch-3" role="group" aria-label="Режим роли">
         <button type="button" class="role-btn active" id="role-owner">Владелец</button>
+        <button type="button" class="role-btn" id="role-manager">Менеджер</button>
         <button type="button" class="role-btn" id="role-master">Мастер</button>
+      </div>
+      <div class="role-master-pick hidden-role" id="role-manager-pick">
+        <select id="active-manager-select" class="input" style="width:100%;padding:6px 8px;font-size:12px;">
+          <option value="st-mgr-1">Менеджер: Алексей Соколов</option>
+          <option value="st-mgr-2">Менеджер: Мария Орлова</option>
+        </select>
       </div>
       <div class="role-master-pick hidden-role" id="role-master-pick">
         <select id="active-master-select" class="input" style="width:100%;padding:6px 8px;font-size:12px;">
@@ -60,8 +67,12 @@
         <span>Воронка и боксы</span>
         <span class="nav-badge" id="nav-count-orders">0</span>
       </button>
-      <button type="button" class="nav-item" data-view="clients" data-owner-only="1">
-        <span>Клиенты и VIP</span>
+      <button type="button" class="nav-item" data-view="inbox" data-hide-master="1">
+        <span>Чаты и звонки</span>
+        <span class="nav-badge nav-badge-live" id="nav-count-inbox">0</span>
+      </button>
+      <button type="button" class="nav-item" data-view="clients" data-hide-master="1">
+        <span>Клиенты и бонусы</span>
         <span class="nav-badge" id="nav-count-vip">0</span>
       </button>
       <button type="button" class="nav-item" data-view="calc">
@@ -72,16 +83,21 @@
         <span>Финансы и отчёт</span>
         <span class="nav-badge">₽</span>
       </button>
+      <button type="button" class="nav-item" data-view="security" data-owner-only="1">
+        <span>Команда и защита</span>
+        <span class="nav-badge" id="nav-sec-badge">4</span>
+      </button>
       <button type="button" class="nav-item" data-view="integrations" data-owner-only="1">
-        <span>Интеграции</span>
-        <span class="nav-badge" id="nav-int-badge">0/3</span>
+        <span>Интеграции и API</span>
+        <span class="nav-badge" id="nav-int-badge">0/4</span>
       </button>
 
       <div class="sidebar-foot">
-        <div class="sidebar-kpi">
+        <div class="sidebar-kpi" data-owner-only="1">
           <div class="sidebar-kpi-label" id="side-kpi-label">Чистая маржа по активным</div>
           <div class="sidebar-kpi-val" id="side-margin">0 ₽</div>
         </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-open-auth-modal">Вход по логину</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-daily-tg-side" data-owner-only="1">Отчёт дня в Telegram</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-share-brand" data-owner-only="1">Ссылка с названием студии</button>
       </div>
@@ -115,14 +131,32 @@
         <div class="kanban" id="kanban-board"></div>
       </section>
 
-      <!-- 2. КЛИЕНТЫ И VIP-ВОЗВРАТ -->
+      <!-- 1.5 ЕДИНЫЕ ЧАТЫ (Авито · MAX · WhatsApp) И ТЕЛЕФОНИЯ МЕГАФОН ВАТС -->
+      <section class="view" id="view-inbox">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Чаты и телефония студии</h1>
+            <p class="page-sub">Менеджеры отвечают в Авито, MAX, WhatsApp и звонят через МегаФон ВАТС прямо из CRM — без доступа к аккаунтам и без удаления истории.</p>
+          </div>
+          <div class="seg-pills" id="inbox-mode-tabs">
+            <button type="button" class="seg-btn is-active" data-inbox-tab="chats">Чаты <span class="sp-cnt" id="inbox-tab-chats-cnt">0</span></button>
+            <button type="button" class="seg-btn" data-inbox-tab="calls">Звонки МегаФон <span class="sp-cnt" id="inbox-tab-calls-cnt">0</span></button>
+          </div>
+        </div>
+        <div id="inbox-role-banner"></div>
+        <div id="inbox-chats-pane"></div>
+        <div id="inbox-calls-pane" hidden></div>
+      </section>
+
+      <!-- 2. КЛИЕНТЫ, VIP И ПРОГРАММА ЛОЯЛЬНОСТИ -->
       <section class="view" id="view-clients">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Клиенты, авто и возврат спящих VIP</h1>
-            <p class="page-sub">Система отслеживает контрольные осмотры плёнки (14 дней) и обновление керамики/гидрофоба (6 месяцев), чтобы студия не теряла повторные чеки.</p>
+            <h1 class="page-title">Клиенты, VIP и программа лояльности</h1>
+            <p class="page-sub">Автоматическое начисление бонусов после завершения заказа, списание при следующем визите и возврат спящих VIP-клиентов.</p>
           </div>
         </div>
+        <div id="loyalty-panel"></div>
         <div class="vip-grid" id="vip-grid"></div>
       </section>
 
@@ -210,18 +244,18 @@
             <div id="fin-masters-bars"></div>
           </div>
         </div>
+      </section>
 
-        <!-- Мобильная плавающая плашка итога калькулятора -->
-        <div class="calc-sticky-bar" id="calc-sticky-bar">
+      <!-- 4.5 КОМАНДА, ПРАВА ДОСТУПА И БЕЗОПАСНОСТЬ (ТОЛЬКО ВЛАДЕЛЕЦ) -->
+      <section class="view" id="view-security">
+        <div class="page-head">
           <div>
-            <div class="calc-sticky-lbl">Итого клиенту</div>
-            <div class="calc-sticky-vals">
-              <strong id="calc-sticky-price">0 ₽</strong>
-              <span id="calc-sticky-margin"></span>
-            </div>
+            <h1 class="page-title">Команда, права доступа и безопасность</h1>
+            <p class="page-sub">Отдельные учётки сотрудников, мгновенная блокировка уволенного в 1 клик, запрет удаления переписок и выгрузки базы, журнал действий.</p>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-calc-jump-kp">К готовому КП</button>
+          <button type="button" class="btn btn-primary" id="btn-test-login-sec">Проверить вход по логину</button>
         </div>
+        <div id="security-workspace"></div>
       </section>
 
       <!-- 5. ИНТЕГРАЦИИ (Supabase, Telegram Bot, Gemini AI, White-Label) -->
@@ -232,6 +266,8 @@
             <p class="page-sub">Подключите облачную БД Supabase, Telegram-бота и Gemini AI за 10 минут — все устройства сотрудников начнут видеть единую живую воронку.</p>
           </div>
         </div>
+
+        <div id="ops-api-cards" class="int-grid" style="margin-bottom:16px;"></div>
 
         <div class="int-grid">
           <!-- Supabase -->
@@ -328,18 +364,6 @@
             </div>
           </div>
         </div>
-
-        <!-- Мобильная плавающая плашка итога калькулятора -->
-        <div class="calc-sticky-bar" id="calc-sticky-bar">
-          <div>
-            <div class="calc-sticky-lbl">Итого клиенту</div>
-            <div class="calc-sticky-vals">
-              <strong id="calc-sticky-price">0 ₽</strong>
-              <span id="calc-sticky-margin"></span>
-            </div>
-          </div>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-calc-jump-kp">К готовому КП</button>
-        </div>
       </section>
     </main>
   </div>
@@ -435,12 +459,12 @@
       </span>
       <span class="mob-tab-lbl">Воронка</span>
     </button>
-    <button type="button" class="mob-tab" data-mob-view="clients" data-owner-only="1">
+    <button type="button" class="mob-tab" data-mob-view="inbox" data-hide-master="1">
       <span class="mob-tab-ic">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span class="mob-tab-dot mob-dot-warn" id="mob-count-vip">0</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span class="mob-tab-dot mob-dot-warn" id="mob-count-inbox">0</span>
       </span>
-      <span class="mob-tab-lbl">VIP</span>
+      <span class="mob-tab-lbl">Чаты</span>
     </button>
     <button type="button" class="mob-tab" data-mob-view="calc">
       <span class="mob-tab-ic">
@@ -463,8 +487,51 @@
   </nav>
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
 
+  <!-- Модалка входа по логину/паролю (проверка серверной авторизации и блокировки) -->
+  <div class="modal-backdrop" id="auth-login-modal">
+    <div class="modal" style="max-width:420px;">
+      <div class="drawer-head" style="margin-bottom:12px;">
+        <div>
+          <h2 class="page-title" style="font-size:18px;">Вход сотрудника в CRM</h2>
+          <p class="page-sub">Серверная авторизация с мгновенной проверкой блокировки.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-auth-modal">Закрыть</button>
+      </div>
+      <form id="auth-login-form">
+        <div class="field">
+          <label for="auth-login-inp">Логин</label>
+          <input id="auth-login-inp" class="input" type="text" placeholder="owner / alexey / maria" required />
+        </div>
+        <div class="field">
+          <label for="auth-pass-inp">Пароль</label>
+          <input id="auth-pass-inp" class="input" type="password" placeholder="••••" required />
+        </div>
+        <div id="auth-login-err" class="page-sub" style="color:var(--danger);margin-bottom:10px;display:none;"></div>
+        <div class="page-sub" style="margin-bottom:12px;">Демо-учётки: <code>owner / 2026</code> · <code>alexey / 1234</code> · <code>maria / 1234</code></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-auth-logout">Выйти из сессии</button>
+          <button type="submit" class="btn btn-primary btn-sm">Войти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Экран мгновенной блокировки уволенного сотрудника -->
+  <div class="blocked-overlay" id="blocked-overlay" hidden>
+    <div class="blocked-card">
+      <div class="blocked-ic">✕</div>
+      <h2>Доступ заблокирован</h2>
+      <p id="blocked-overlay-msg">Владелец студии отключил доступ для этой учётной записи. Чаты, звонки и база клиентов больше недоступны.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+        <button type="button" class="btn btn-primary" id="btn-blocked-switch-owner">Вернуться как Владелец (демо)</button>
+        <button type="button" class="btn btn-ghost" id="btn-blocked-relogin">Войти под другим логином</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast">Готово</div>
   <script src="app.js"></script>
+  <script src="ops-module.js"></script>
 </body>
 </html>
 

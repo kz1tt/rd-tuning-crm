@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleOpsRoutes } from './ops-store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 10000);
@@ -157,7 +158,7 @@ function readBody(req) {
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size < 1_000_000) chunks.push(chunk);
+      if (size < 6_000_000) chunks.push(chunk);
     });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
     req.on('error', () => resolve(''));
@@ -1146,8 +1147,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST') return await handleTgWebhook(req, res);
   }
 
+  if (pathname.startsWith('/api/ops/') || pathname.startsWith('/api/webhooks/')) {
+    const handled = await handleOpsRoutes(req, res, pathname, urlObj, readBody);
+    if (handled !== false) return;
+  }
+
   let relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  if (relPath.includes('..') || relPath.startsWith('.git') || relPath.startsWith('netlify') || relPath === 'server.mjs') {
+  if (relPath.includes('..') || relPath.startsWith('.git') || relPath.startsWith('netlify') || relPath.startsWith('data') || relPath === 'server.mjs' || relPath === 'ops-store.mjs') {
     res.writeHead(404);
     return res.end('Not found');
   }
