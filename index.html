@@ -98,7 +98,7 @@
           <div class="sidebar-kpi-val" id="side-margin">0 ₽</div>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-open-auth-modal">Вход по логину</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-daily-tg-side" data-owner-only="1">Отчёт дня в Telegram</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-daily-tg-side" data-owner-only="1">Отчёт дня</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-share-brand" data-owner-only="1">Ссылка с названием студии</button>
       </div>
     </aside>
@@ -111,7 +111,7 @@
             <h1 class="page-title">Воронка и боксы</h1>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-live" id="btn-daily-tg-top">Отчёт дня в TG</button>
+            <button type="button" class="btn btn-live" id="btn-daily-tg-top">Отчёт дня</button>
           </div>
         </div>
 
@@ -226,7 +226,7 @@
           <div>
             <h1 class="page-title">Финансы</h1>
           </div>
-          <button type="button" class="btn btn-live" id="btn-daily-tg-fin">Отчёт в Telegram</button>
+          <button type="button" class="btn btn-live" id="btn-daily-tg-fin">Отчёт дня</button>
         </div>
 
         <div class="kpi-grid" id="fin-kpi-grid"></div>
@@ -271,29 +271,6 @@
             <p class="page-sub">Все рабочие места используют одну базу. Резервную копию можно создать в разделе «Команда».</p>
             <button type="button" class="btn btn-ghost btn-sm" onclick="CrmSync.pull(true)">Обновить данные</button>
             <button type="button" class="btn btn-ghost btn-sm" id="reset-demo" hidden>Вернуть примеры</button>
-          </div>
-
-          <!-- Telegram Bot -->
-          <div class="panel">
-            <div class="section-title">
-              <span>Telegram-бот</span>
-              <span class="pill pill-vip" id="tg-badge">Не подключён</span>
-            </div>
-            <p class="page-sub" style="margin-bottom:10px;">Уведомления о новых заявках, приём авто мастерами и ежедневный отчёт по кассе.</p>
-            <div class="field">
-              <label for="tg-token">Bot Token</label>
-              <input id="tg-token" class="input mono" type="password" placeholder="1234567890:AAF..." />
-            </div>
-            <div class="field">
-              <label for="tg-chat">Chat ID</label>
-              <input id="tg-chat" class="input mono" type="text" placeholder="412891023" />
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-              <button type="button" class="btn btn-primary" id="btn-tg-test">Проверить связь</button>
-              <button type="button" class="btn btn-live" id="btn-tg-report">Отчёт дня</button>
-              <button type="button" class="btn btn-ghost" id="btn-tg-webhook">Webhook</button>
-            </div>
-            <div class="page-sub" id="tg-webhook-hint">Endpoint: <code>/api/tg-webhook</code></div>
           </div>
 
           <!-- Gemini AI -->

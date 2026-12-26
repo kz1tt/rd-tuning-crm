@@ -57,7 +57,7 @@
   const UPSELL_CATALOG = [
     { key: 'лобов', title: 'Бронирование лобового стекла', price: 24000, desc: 'Защита от сколов на трассе в 1 визит: пока авто уже в боксе' },
     { key: 'антидожд', title: 'Антидождь на все стёкла', price: 9500, desc: 'Наносится за 40 минут, маржа студии выше 80%' },
-    { key: 'шумоиз', title: 'Шумоизоляция колёсных арок', price: 28000, desc: 'Популярная допуслуга RD Tuning: комфортная тишина на трассе' },
+    { key: 'шумоиз', title: 'Шумоизоляция колёсных арок', price: 28000, desc: 'Популярная допуслуга студии: комфортная тишина на трассе' },
     { key: 'кож', title: 'Керамическая защита кожи и экранов', price: 18000, desc: 'Защита салона от окрашивания и царапин глянца' },
   ];
 
@@ -341,31 +341,10 @@
       }
     }
 
-    // 3. Add Bitrix24 integration card inside #view-integrations .int-grid
-    const intGrid = document.querySelector('#view-integrations .int-grid');
-    if (intGrid && !document.getElementById('b24-int-card')) {
-      const card = document.createElement('div');
-      card.className = 'panel';
-      card.id = 'b24-int-card';
-      card.innerHTML = `
-        <div class="section-title">
-          <span>Битрикс24</span>
-          <span class="pill pill-vip" id="b24-badge">Не подключён</span>
-        </div>
-        <p class="page-sub" style="margin-bottom:10px;">Двусторонняя синхронизация сделок и этапов через входящий вебхук.</p>
-        <div class="field">
-          <label for="b24-url">Входящий вебхук</label>
-          <input id="b24-url" class="input mono" type="text" placeholder="https://studio.bitrix24.ru/rest/1/xxxx/" />
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <button type="button" class="btn btn-primary" id="btn-b24-connect">Подключить</button>
-        </div>
-        <div class="code-box" id="b24-log" style="max-height:110px;white-space:pre-wrap;word-break:break-word;display:none;"></div>
-      `;
-      intGrid.insertAdjacentElement('afterbegin', card);
-    }
+    // 3. Target static integrations grid (below #ops-api-cards)
+    const intGrid = document.querySelector('#view-integrations .int-grid:not(#ops-api-cards)');
 
-    // 4. Add Telegram Live Preview modal if not present
+    // 4. Add Daily Report / Preview modal if not present
     if (!document.getElementById('tg-preview-modal')) {
       const m = document.createElement('div');
       m.className = 'modal-backdrop';
@@ -456,10 +435,9 @@
         <div class="section-title">
           <span>Ссылки для мастеров</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Персональные веб-ссылки и бот для приёмки авто и списания расхода плёнки с телефона.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Персональные веб-ссылки для приёмки авто и списания расхода плёнки с телефона.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary" id="btn-int-master-links">Открыть ссылки</button>
-          <button type="button" class="btn btn-live" id="btn-int-master-tg">Ссылка TG-бота</button>
         </div>
       `;
       intGrid.appendChild(mc);
@@ -645,40 +623,7 @@
     }
   }
 
-  // ── Telegram Bot Helpers (Real API + Netlify Proxy + Live Preview Modal) ─
-  async function sendTelegram(text) {
-    if(document.body.dataset.demo==='true')return {ok:false,demo:true};
-    // 1. Direct Bot API if user provided token + chatId
-    if (cfg.tgToken && cfg.tgChat) {
-      try {
-        const resp = await fetch(`https://api.telegram.org/bot${cfg.tgToken}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: cfg.tgChat, text }),
-        });
-        const data = await resp.json();
-        return { ok: Boolean(data.ok), desc: data.description || '' };
-      } catch (e) {
-        return { ok: false, desc: e.message };
-      }
-    }
-    // 2. Server-side /api/tg-notify on Render / Netlify
-    if ((cfg.tgChat || cfg.tgServerMode) && window.location.protocol.startsWith('http')) {
-      try {
-        const resp = await fetch('/api/tg-notify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chatId: cfg.tgChat || '', text }),
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          if (data.ok) return { ok: true, server: true };
-        }
-      } catch {}
-    }
-    return { ok: false, demo: true };
-  }
-
+  // ── Daily Report & Period Helpers ───────────────────────────────────────
   function cashFor(from,to){
     return state.orders.reduce((s,o)=>s+Studio.payments(o,from,to),0);
   }
@@ -691,67 +636,96 @@
       profit:sum('profit'),masters:sum('masterPay'),load:Math.round(booked/(BAYS.length*12*60*days)*100),
       waste:done.reduce((s,o)=>s+Number(o.filmWasteMeters||0),0)};
   }
-  function buildDailyReportText() {
-    const {cash:totalRev,profit:totalProfit,film:totalFilmRub,tax:totalTax}=period(Studio.day(),Studio.day());
-    const busyBays=BAYS.filter(b=>state.orders.some(o=>+o.bayId===b.id&&Studio.active(o))).length;
-    const rollsSummary = (state.rolls || [])
-      .map((r) => `• ${r.brand}: осталось ${getRollUsage(r.id).left} м`)
-      .join('\n');
-    return [
-      `📊 Отчёт дня: ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
+  function buildDailyReportData() {
+    const today = period(Studio.day(), Studio.day());
+    const busyBays = BAYS.filter(b => state.orders.some(o => +o.bayId === b.id && Studio.active(o))).length;
+    const rolls = (state.rolls || []).map((r) => {
+      const u = getRollUsage(r.id);
+      return { id: r.id, brand: r.brand, name: r.name, left: u.left, total: Number(r.totalM) || 0, pct: u.pct };
+    });
+    const text = [
+      `Отчёт дня: ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
       `Машин в работе: ${state.orders.length} (занято боксов: ${busyBays}/${BAYS.length})`,
-      'Поступления сегодня: '+rub(totalRev),
-      `Расход плёнки (закупка): ${rub(totalFilmRub)}`,
-      ...(Number(cfg.taxPct) > 0 ? [`Налог (${cfg.taxPct}%): ${rub(totalTax)}`] : []),
-      'Маржа завершённых сегодня заказов: '+rub(totalProfit),
+      'Поступления сегодня: ' + rub(today.cash),
+      `Расход плёнки (закупка): ${rub(today.film)}`,
+      ...(Number(cfg.taxPct) > 0 ? [`Налог (${cfg.taxPct}%): ${rub(today.tax)}`] : []),
+      'Маржа завершённых сегодня заказов: ' + rub(today.profit),
       '',
       'Остатки плёнки на складе:',
-      rollsSummary,
+      ...rolls.map((r) => `• ${r.brand}: осталось ${r.left} м`),
     ].join('\n');
+    return { today, busyBays, rolls, text };
   }
 
-  function showTelegramPreviewModal(title, text) {
+  function showDailyReportModal() {
     const body = document.getElementById('tg-preview-body');
     if (!body) return;
+    const { today, busyBays, rolls, text } = buildDailyReportData();
+    const dateLabel = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+    const subLabel = `${dateLabel} · ${cfg.brand}${cfg.city ? ', ' + cfg.city : ''}`;
+    const rollsHtml = rolls.length
+      ? rolls.map((r) => {
+          const low = r.left <= 6;
+          const leftPct = r.total > 0 ? Math.max(0, Math.min(100, Math.round((r.left / r.total) * 100))) : 0;
+          return `
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
+              <div style="min-width:0;">
+                <div style="font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name || r.brand)}</div>
+                <div style="height:4px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:6px;overflow:hidden;">
+                  <div style="height:100%;width:${leftPct}%;border-radius:99px;background:${low ? '#f59e0b' : '#34d399'};"></div>
+                </div>
+              </div>
+              <div class="mono" style="font-size:13px;font-weight:600;color:${low ? '#fbbf24' : 'var(--ink)'};white-space:nowrap;">${r.left} м</div>
+            </div>
+          `;
+        }).join('')
+      : '<div class="page-sub" style="padding:8px 0;">На складе нет рулонов</div>';
+
     body.innerHTML = `
-      <div class="drawer-head" style="margin-bottom:10px;">
+      <div class="drawer-head" style="margin-bottom:14px;">
         <div>
-          <div class="page-sub" style="margin:0;">Предпросмотр сообщения</div>
-          <h2 class="page-title" style="font-size:18px;margin-top:3px;">${esc(title)}</h2>
+          <h2 class="page-title" style="font-size:18px;">Отчёт дня</h2>
+          <div class="page-sub" style="margin:2px 0 0;">${esc(subLabel)}</div>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-tg-prev">Закрыть</button>
       </div>
-      <div style="background:#17212b;border:1px solid rgba(96,165,250,0.35);border-radius:12px;padding:14px;font-size:13px;line-height:1.55;white-space:pre-wrap;color:#e6eef8;margin:10px 0;">${esc(text)}</div>
-      <p class="page-sub" style="margin-bottom:12px;">Сообщение можно скопировать. Для отправки подключите канал в рабочей базе.</p>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px;">
+        <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
+          <div style="font-size:11.5px;color:var(--muted);">Поступления сегодня</div>
+          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:var(--ink);">${rub(today.cash)}</div>
+        </div>
+        <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
+          <div style="font-size:11.5px;color:var(--muted);">Машин в работе</div>
+          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:var(--ink);">${state.orders.length} <span style="font-size:12px;font-weight:500;color:var(--muted);">· боксы ${busyBays}/${BAYS.length}</span></div>
+        </div>
+        <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
+          <div style="font-size:11.5px;color:var(--muted);">Расход плёнки (закупка)</div>
+          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:var(--ink);">${rub(today.film)}</div>
+        </div>
+        <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
+          <div style="font-size:11.5px;color:var(--muted);">Маржа за сегодня</div>
+          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:${today.profit > 0 ? '#34d399' : 'var(--ink)'};">${rub(today.profit)}</div>
+          ${Number(cfg.taxPct) > 0 ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">Налог (${cfg.taxPct}%): ${rub(today.tax)}</div>` : ''}
+        </div>
+      </div>
+      <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:14px;">
+        <div style="font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:4px;">Остатки плёнки на складе</div>
+        ${rollsHtml}
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-tg-prev">Скопировать текст</button>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-goto-tg-int">К интеграциям</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-copy-tg-prev">Скопировать отчёт</button>
       </div>
     `;
     body.querySelector('#btn-close-tg-prev').onclick = () => document.getElementById('tg-preview-modal').classList.remove('open');
     body.querySelector('#btn-copy-tg-prev').onclick = async () => {
       await copyToClipboard(text);
-      toast('Текст отчёта скопирован');
-    };
-    body.querySelector('#btn-goto-tg-int').onclick = () => {
-      document.getElementById('tg-preview-modal').classList.remove('open');
-      switchView('integrations');
+      toast('Отчёт скопирован');
     };
     document.getElementById('tg-preview-modal').classList.add('open');
   }
 
-  async function triggerDailyReport() {
-    const report = buildDailyReportText();
-    const r = await sendTelegram(report);
-    if (r.ok) {
-      toast('Отчёт дня отправлен в ваш Telegram');
-      return;
-    }
-    if (!r.demo && r.desc) {
-      toast('Ошибка Telegram: ' + r.desc);
-      return;
-    }
-    showTelegramPreviewModal(`${cfg.brand} · Ежедневная сводка`, report);
+  function triggerDailyReport() {
+    showDailyReportModal();
   }
 
   // ── Gemini AI Helpers ────────────────────────────────────────────────────
@@ -786,9 +760,9 @@
     const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (metaTitle) metaTitle.setAttribute('content', cfg.brand);
 
-    const activeInts = [true, cfg.tgConnected, cfg.aiConnected, cfg.b24Connected].filter(Boolean).length;
+    const activeInts = [true, cfg.aiConnected].filter(Boolean).length;
     const opsIntCount = window.OPS_MODULE?.getConnectedApiCount?.() || 0;
-    document.getElementById('nav-int-badge').textContent = `${activeInts + opsIntCount}/8`;
+    document.getElementById('nav-int-badge').textContent = `${activeInts + opsIntCount}/6`;
     const rc = document.getElementById('nav-count-rolls');
     if (rc) rc.textContent = (state.rolls || []).length;
   }
@@ -802,20 +776,12 @@
     return u.toString();
   }
 
-  function buildMasterTgUrl(masterName) {
-    const slugEntry = Object.entries(MASTER_SLUGS).find(([, name]) => name === masterName);
-    const param = slugEntry ? `master_${slugEntry[0]}` : 'master';
-    return `https://t.me/rd_tuningbot?start=${param}`;
-  }
-
   function openMasterLinksModal() {
     const body = document.getElementById('master-links-body');
     if (!body) return;
     const generalUrl = buildMasterWebUrl('');
-    const generalTg = buildMasterTgUrl('');
     const rowsHtml = MASTERS_LIST.map((m) => {
       const mUrl = buildMasterWebUrl(m);
-      const tgUrl = buildMasterTgUrl(m);
       return `
         <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div>
@@ -823,8 +789,7 @@
             <div class="page-sub" style="margin:2px 0 0;">Сразу открывается под него · чужие боксы, цены и телефоны заблокированы</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" data-copy-url="${esc(mUrl)}">Ссылка сайта</button>
-            <button type="button" class="btn btn-live btn-sm" data-copy-url="${esc(tgUrl)}">TG-бот</button>
+            <button type="button" class="btn btn-primary btn-sm" data-copy-url="${esc(mUrl)}">Скопировать</button>
             <a class="btn btn-ghost btn-sm" href="${esc(mUrl)}" target="_blank" rel="noopener">Открыть ↗</a>
           </div>
         </div>
@@ -834,22 +799,21 @@
     body.innerHTML = `
       <div class="drawer-head" style="margin-bottom:12px;">
         <div>
-          <h2 class="page-title" style="font-size:18px;">Удобные ссылки для мастеров</h2>
-          <p class="page-sub">Мастер добавляет авто за 15 секунд с телефона: по ссылке на сайте или прямо в Telegram-боте @rd_tuningbot.</p>
+          <h2 class="page-title" style="font-size:18px;">Ссылки для мастеров</h2>
+          <p class="page-sub">Персональный доступ с телефона для приёмки авто и списания расхода плёнки.</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-mlm">Закрыть</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div style="padding:10px 12px;border:1px solid rgba(52,211,153,0.35);border-radius:10px;background:rgba(52,211,153,0.06);">
-          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">Общая ссылка для мастеров (сайт + выбор имени)</div>
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">Общая ссылка для мастеров</div>
           <div class="mono" style="font-size:11.5px;color:var(--ink-2);word-break:break-all;margin-bottom:8px;">${esc(generalUrl)}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" data-copy-url="${esc(generalUrl)}">Скопировать ссылку сайта</button>
-            <button type="button" class="btn btn-live btn-sm" data-copy-url="${esc(generalTg)}">Скопировать TG-ссылку для мастеров</button>
-            <a class="btn btn-ghost btn-sm" href="${esc(generalUrl)}" target="_blank" rel="noopener">Посмотреть как мастер ↗</a>
+            <button type="button" class="btn btn-primary btn-sm" data-copy-url="${esc(generalUrl)}">Скопировать ссылку</button>
+            <a class="btn btn-ghost btn-sm" href="${esc(generalUrl)}" target="_blank" rel="noopener">Открыть ↗</a>
           </div>
         </div>
-        <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px;">Персональные ссылки (режим владельца заблокирован)</div>
+        <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px;">Персональные ссылки</div>
         ${rowsHtml}
       </div>
     `;
@@ -857,7 +821,7 @@
     body.querySelectorAll('[data-copy-url]').forEach((btn) => {
       btn.onclick = async () => {
         await copyToClipboard(btn.dataset.copyUrl);
-        toast('Ссылка для мастера скопирована: можно переслать в WhatsApp/TG');
+        toast('Ссылка скопирована');
       };
     });
     document.getElementById('master-links-modal').classList.add('open');
@@ -901,7 +865,6 @@
     if (banner) {
       banner.classList.toggle('hidden-role', !masterMode);
       if (masterMode) {
-        const tgUrl = buildMasterTgUrl(activeMasterName);
         banner.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
@@ -910,11 +873,10 @@
                 <strong style="font-size:15px;">${esc(activeMasterName)}</strong>
                 ${roleLocked ? '<span class="pill pill-vip">Личная ссылка</span>' : ''}
               </div>
-              <div class="page-sub" style="margin:4px 0 0;">Принять машину в бокс, списать плёнку и загрузить фото «До/После»: всё сразу видно владельцу.</div>
+              <div class="page-sub" style="margin:4px 0 0;">Приёмка авто в бокс, учёт плёнки и фото «До / После».</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary" id="btn-master-quick-add">+ Принять авто в бокс</button>
-              <a class="btn btn-live" href="${esc(tgUrl)}" target="_blank" rel="noopener">Принять через Telegram</a>
             </div>
           </div>
         `;
@@ -1206,9 +1168,6 @@
           renderAll();
           toast(`Возвращено: ${target.carModel}`);
         });
-        if (cfg.tgToken && cfg.tgChat) {
-          sendTelegram(`Статус обновлён: ${target.carModel} (#${target.id}) -> ${st.label}`);
-        }
       };
 
       colOrders.forEach((o) => {
@@ -1906,7 +1865,6 @@
           <div class="ai-box" id="dr-ai-output">${esc(o.lastAiReport || 'Нажмите «Отчёт «до / после»» или «Текст допродажи», чтобы за 2 секунды подготовить готовое сообщение клиенту.')}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
             <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-ai-report">Скопировать текст</button>
-            <button type="button" class="btn btn-live btn-sm" id="btn-tg-ai-report">Отправить черновик в TG</button>
           </div>
         </div>
       `}
@@ -2307,16 +2265,6 @@
     const cpAi = drawer.querySelector('#btn-copy-ai-report');
     if (cpAi) cpAi.onclick = async () => { await copyToClipboard(drawer.querySelector('#dr-ai-output').textContent); toast('Текст скопирован'); };
 
-    const tgAi = drawer.querySelector('#btn-tg-ai-report');
-    if (tgAi) {
-      tgAi.onclick = async () => {
-        const txt = `Черновик для ${o.clientName} (${o.carModel}):\n\n` + drawer.querySelector('#dr-ai-output').textContent;
-        const r = await sendTelegram(txt);
-        if (r.ok) toast('Черновик отправлен в Telegram');
-        else showTelegramPreviewModal('Черновик сообщения клиенту', txt);
-      };
-    }
-
     drawer.querySelector('#btn-open-tracker').onclick = () => openTrackerModal(o);
     const printBtn = drawer.querySelector('#btn-print-act');
     if (printBtn) printBtn.onclick = () => printAcceptanceAct(o);
@@ -2555,8 +2503,7 @@
         </div>
         <div class="ai-box" id="vip-msg-${esc(c.id)}" style="${c.lastMsg ? '' : 'display:none;'}">${esc(c.lastMsg || '')}</div>
         <div class="client-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
-          <button type="button" class="btn btn-primary btn-sm" data-gen="${esc(c.id)}">Сообщение возврата (AI)</button>
-          <button type="button" class="btn btn-live btn-sm" data-tg="${esc(c.id)}">Черновик в TG</button>
+          <button type="button" class="btn btn-primary btn-sm" data-gen="${esc(c.id)}">Сообщение возврата</button>
           <button type="button" class="btn btn-ghost btn-sm" data-wa="${esc(c.id)}">WhatsApp</button>
         </div>
       `;
@@ -2570,12 +2517,6 @@
         saveState();
         box.textContent = msg;
         toast('Сообщение возврата готово');
-      };
-      card.querySelector('[data-tg]').onclick = async () => {
-        const txt = c.lastMsg || `Напоминание по VIP: ${c.name} (${c.car}): ${c.touchReason}`;
-        const r = await sendTelegram(`Возврат VIP (${c.name}, ${c.phone}):\n\n${txt}`);
-        if (r.ok) toast('Отправлено в Telegram');
-        else showTelegramPreviewModal(`Возврат VIP · ${c.name}`, txt);
       };
       card.querySelector('[data-wa]').onclick = () => {
         const digits = (c.phone || '').replace(/\D/g, '');
@@ -2981,30 +2922,10 @@
 
   // ── Integrations View ────────────────────────────────────────────────────
   function renderIntegrations() {
-    document.getElementById('tg-token').value = cfg.tgToken;
-    document.getElementById('tg-chat').value = cfg.tgChat;
     document.getElementById('ai-key').value = cfg.aiKey;
     document.getElementById('ai-model').value = cfg.aiModel;
     document.getElementById('cfg-brand').value = cfg.brand;
     document.getElementById('cfg-city').value = cfg.city;
-
-    const b24Url = document.getElementById('b24-url');
-    if (b24Url) b24Url.value = cfg.b24Webhook;
-    const b24Badge = document.getElementById('b24-badge');
-    if (b24Badge) {
-      b24Badge.textContent = cfg.b24Connected ? 'Подключён' : 'Не подключён';
-      b24Badge.className = 'pill ' + (cfg.b24Connected ? 'pill-ok' : 'pill-vip');
-    }
-    const b24Log = document.getElementById('b24-log');
-    if (b24Log) {
-      b24Log.textContent = bitrixLogs.join('\n');
-      b24Log.style.display = bitrixLogs.length ? '' : 'none';
-    }
-
-
-    const tgB = document.getElementById('tg-badge');
-    tgB.textContent = cfg.tgConnected ? 'Подключён' : 'Не подключён';
-    tgB.className = 'pill ' + (cfg.tgConnected ? 'pill-ok' : 'pill-vip');
 
     const aiB = document.getElementById('ai-badge');
     aiB.textContent = cfg.aiConnected ? cfg.aiModel : 'Не подключён';
@@ -3238,19 +3159,6 @@
     closeNewOrderModal();
     renderAll();
     accepted.then(ok=>{if(ok)toast('Добавлено: '+newOrder.carModel)});
-
-    if (masterMode && (cfg.tgConnected || cfg.tgServerMode)) {
-      const bayObj = BAYS.find((b) => b.id === bayId);
-      sendTelegram([
-        `🛠 Мастер ${assignedMaster} принял авто в работу (#${newOrder.id})`,
-        `🚗 ${newOrder.carModel}${newOrder.carPlate ? ' · ' + newOrder.carPlate : ''}`,
-        `📦 ${bayObj ? bayObj.name + ' (' + bayObj.spec + ')' : 'Приёмка и осмотр'}`,
-        `🔧 ${newOrder.services.join(', ')}`,
-        meters > 0 ? `🎞 Плёнка: ${rollObj ? rollObj.name : 'PPF'}: ${meters} м` : null,
-        newOrder.notes ? `📝 ${newOrder.notes}` : null,
-        '💰 Укажите сумму клиенту в карточке CRM.',
-      ].filter(Boolean).join('\n'));
-    }
   }
 
   function closeNewOrderModal() {
@@ -3399,8 +3307,6 @@
     if (btnMasterLinks) btnMasterLinks.onclick = openMasterLinksModal;
     const btnIntML = document.getElementById('btn-int-master-links');
     if (btnIntML) btnIntML.onclick = openMasterLinksModal;
-    const btnIntMTg = document.getElementById('btn-int-master-tg');
-    if (btnIntMTg) btnIntMTg.onclick = async () => { await copyToClipboard(buildMasterTgUrl('')); toast('Ссылка на Telegram-бота для мастеров скопирована'); };
     const btnExportCsv = document.getElementById('btn-export-csv');
     if (btnExportCsv) btnExportCsv.onclick = exportOrdersCsv;
 
@@ -3452,43 +3358,7 @@
     const b24DemoBtn = document.getElementById('btn-b24-demo-pull');
     if (b24DemoBtn) b24DemoBtn.onclick = () => { simulateBitrixPull(); switchView('pipeline'); };
 
-    const simTgBtnEl = document.getElementById('btn-sim-tg-lead');
-    if (simTgBtnEl) {
-      simTgBtnEl.onclick = () => {
-        const sample = {
-          id: 'RD-'+CrmSync.uid(),
-          carModel: 'Audi RS6 Performance',
-          carPlate: 'Новая заявка',
-          carColor: 'Nardo Grey',
-          carImage: 'assets/audi-rs6.jpg',
-          clientName: 'Заявка из TG-бота',
-          clientPhone: '+7 918 555-91-10',
-          services: ['Полная оклейка PPF (SunTek)', 'Керамика'],
-          stage: 'new',
-          bayId: null,
-          masterName: 'Не назначен',
-          price: 280000,
-          rollId: '',
-          filmMeters: 16.5,
-          filmWasteMeters: 0,
-          filmCostPerM: 4800,
-          consumablesCost: 8000,
-          masterPct: 28,
-          dueDate: 'Согласовать',
-          source: 'Telegram Bot',
-          bitrixId: '',
-          notes: '',
-          defects: {},
-        };
-        state.orders.unshift(sample);
-        saveState();
-
-        renderAll();
-        toast('Новая заявка добавлена в воронку');
-      };
-    }
-
-    ['btn-daily-tg-top', 'btn-daily-tg-side', 'btn-daily-tg-fin', 'btn-tg-report'].forEach((id) => {
+    ['btn-daily-tg-top', 'btn-daily-tg-side', 'btn-daily-tg-fin'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.onclick = triggerDailyReport;
     });
@@ -3533,34 +3403,6 @@
       accepted.then(ok=>{if(ok)toast('Заявка из калькулятора добавлена в воронку')});
     };
 
-
-    document.getElementById('btn-tg-test').onclick = async () => {
-      cfg.tgToken = document.getElementById('tg-token').value.trim();
-      cfg.tgChat = document.getElementById('tg-chat').value.trim();
-      const testMsg = `${cfg.brand} CRM: проверка связи прошла успешно! Вы будете получать сюда сводку кассы, остатки плёнки и новые заявки.`;
-      if (!cfg.tgChat) {
-        showTelegramPreviewModal(`${cfg.brand} Bot · Проверка связи`, testMsg);
-        return;
-      }
-      const r = await sendTelegram(testMsg);
-      if (r.ok) {
-        cfg.tgConnected = true;
-        cfg.tgServerMode = Boolean(r.server);
-        saveCfg();
-        renderAll();
-        toast('Telegram-бот подключён: сообщение пришло вам в чат!');
-      } else {
-        toast('Ошибка Telegram: ' + (r.desc || 'проверьте Bot Token и нажмите /start в боте'));
-      }
-    };
-
-    document.getElementById('btn-tg-webhook').onclick = async () => {
-      const token = document.getElementById('tg-token').value.trim() || '<BOT_TOKEN>';
-      const origin = window.location.origin.startsWith('http') ? window.location.origin : 'https://ВАШ-САЙТ.netlify.app';
-      const setUrl = `https://api.telegram.org/bot${token}/setWebhook?url=${encodeURIComponent(origin + '/api/tg-webhook')}`;
-      await copyToClipboard(setUrl);
-      toast('Ссылка setWebhook скопирована');
-    };
 
     document.getElementById('btn-ai-test').onclick = async () => {
       cfg.aiKey = document.getElementById('ai-key').value.trim();
@@ -3651,7 +3493,7 @@
       getMaster:()=>activeMasterName,
       setTeam(staff,demo){
         document.querySelectorAll('#btn-daily-tg-top,#btn-daily-tg-fin,#btn-daily-tg-side').forEach(button=>{
-          button.textContent=cfg.tgConnected&&!demo?'Отчёт в Telegram':'Отчёт дня';
+          button.textContent='Отчёт дня';
         });
         if(demo){cfg.aiConnected=false;cfg.b24Connected=false;cfg.tgConnected=false;cfg.tgServerMode=false;cfg.tgToken='';cfg.b24Webhook='';cfg.aiKey=''}else{
           MASTERS_LIST.splice(0,MASTERS_LIST.length,...staff.filter(s=>s.role==='master'&&s.active).map(s=>s.name));
