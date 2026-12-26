@@ -218,14 +218,24 @@
 
       <!-- 4. СТАТИСТИКА И ОТЧЁТ -->
       <section class="view" id="view-analytics">
-        <div class="page-head">
-          <div>
+        <div class="page-head fin-head-bar">
+          <div class="fin-head-left">
             <h1 class="page-title">Статистика и отчёт</h1>
+            <div class="seg-pills fin-period-switch" id="fin-period-switch" role="tablist" aria-label="Период отчёта">
+              <button type="button" class="seg-btn" data-fin-period="day">За день</button>
+              <button type="button" class="seg-btn" data-fin-period="week">За неделю</button>
+              <button type="button" class="seg-btn is-active" data-fin-period="month">За месяц</button>
+            </div>
           </div>
-          <button type="button" class="btn btn-live" id="btn-daily-tg-fin">Отчёт дня</button>
+          <div class="fin-head-actions">
+            <button type="button" class="btn btn-ghost" id="btn-export-csv">Экспорт CSV</button>
+            <button type="button" class="btn btn-live" id="btn-daily-tg-fin">Скопировать отчёт</button>
+          </div>
         </div>
 
-        <div class="kpi-grid" id="fin-kpi-grid"></div>
+        <div id="fin-bento-top" class="bento-top-grid"></div>
+        <div id="fin-bento-mid" class="bento-mid-grid"></div>
+        <div id="fin-charts-section" class="fin-charts-section"></div>
 
         <div class="analytics-grid">
           <div class="panel">

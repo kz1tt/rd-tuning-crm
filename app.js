@@ -636,110 +636,145 @@
       profit:sum('profit'),masters:sum('masterPay'),load:Math.round(booked/(BAYS.length*12*60*days)*100),
       waste:done.reduce((s,o)=>s+Number(o.filmWasteMeters||0),0)};
   }
-  function buildDailyReportData() {
-    const today = period(Studio.day(), Studio.day());
+  function bayMeter(pct) {
+    const filled = Math.round(pct * 24 / 100);
+    return `<div class="tick-bar" style="--ticks:24;" aria-hidden="true">${'<span class="tick is-ok"></span>'.repeat(filled)}${'<span class="tick"></span>'.repeat(24 - filled)}</div>`;
+  }
+
+  const metres = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+  const lengthText = n => metres.format(n) + ' м';
+
+  function filmStock() {
+    return (state.rolls || []).map(r => ({
+      id: r.id, name: r.name || r.brand, costPerM: Number(r.costPerM) || 0,
+      ...Studio.inventory(r, state.orders)
+    }));
+  }
+
+  function rollLabel(roll) {
+    const name = roll.name.replace(/\s*\((\d+)[.,](\d+)\s*м\)\s*$/i, ' · $1,$2 м');
+    return `
+      <svg class="film-outline" viewBox="0 0 46 36" aria-hidden="true" focusable="false"
+        fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+        <g transform="translate(8 20) rotate(-23)">
+          <ellipse rx="5.25" ry="9"/>
+          <ellipse rx="2.1" ry="4.25"/>
+          <path d="M0-9h24a5.25 9 0 0 1 0 18H0"/>
+          <path d="M0 9c2 3.5 6 6 11 6h24c-5 0-9-2.5-11-6"/>
+        </g>
+      </svg>
+      <span class="film-detail">
+        <strong>${esc(name)}</strong>
+        <span class="client-car">Списано ${lengthText(roll.used)}${roll.reserved ? ' · Резерв ' + lengthText(roll.reserved) : ''}</span>
+      </span>
+      <span class="film-amount${roll.left <= 6 ? ' is-low' : ''}">
+        <strong>${lengthText(roll.left)}</strong>
+        <small>${roll.left <= 0 ? 'Закончилась' : roll.left <= 6 ? 'Мало' : 'из ' + lengthText(roll.total)}</small>
+      </span>`;
+  }
+
+  function filmPanel(rolls) {
+    const total = field => lengthText(Studio.meters(rolls.reduce((sum, roll) => sum + roll[field], 0)));
+    const header = `
+      <div class="film-heading">
+        <h2 class="section-title">Плёнка на складе</h2>
+        <button id="btn-bento-open-rolls" type="button">На склад
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>
+        </button>
+      </div>`;
+    if (!rolls.length) return header + '<p class="film-empty">Добавьте первый рулон на складе, чтобы видеть остатки здесь.</p>';
+    return header + `
+      <dl class="film-totals">
+        <div><dt>Доступно</dt><dd>${total('left')}</dd></div>
+        <div><dt>В резерве</dt><dd>${total('reserved')}</dd></div>
+        <div><dt>Списано</dt><dd>${total('used')}</dd></div>
+      </dl>
+      <div class="film-list">
+        ${rolls.map(roll => `
+          <button type="button" class="film-row" data-film-id="${esc(roll.id)}">
+            ${rollLabel(roll)}
+            <svg class="film-chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg>
+          </button>`).join('')}
+      </div>`;
+  }
+
+
+  function getPeriodWindow(mode) {
+    const today = Studio.day();
+    if (mode === 'day') {
+      const prevDay = Studio.day(new Date(), -1);
+      return {
+        key: 'day',
+        title: 'Отчёт за день',
+        cashLabel: 'Поступления за сегодня',
+        dateBadge: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }),
+        from: today,
+        to: today,
+        prevFrom: prevDay,
+        prevTo: prevDay,
+        prevLabel: 'ко вчера',
+      };
+    }
+    if (mode === 'week') {
+      const mondayOffset = (new Date(today).getUTCDay() + 6) % 7;
+      const from = Studio.day(new Date(), -mondayOffset);
+      const prevFrom = Studio.day(new Date(), -mondayOffset - 7);
+      const prevTo = Studio.day(new Date(), -mondayOffset - 1);
+      return {
+        key: 'week',
+        title: 'Отчёт за неделю',
+        cashLabel: 'Поступления за неделю',
+        dateBadge: `${new Date(from).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' })} - ${new Date(today).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`,
+        from,
+        to: today,
+        prevFrom,
+        prevTo,
+        prevLabel: 'к прошлой неделе',
+      };
+    }
+    const from = today.slice(0, 8) + '01';
+    const curMonthDate = new Date(Date.parse(from));
+    const prevMonthEnd = new Date(curMonthDate.getTime() - 86400000);
+    const prevTo = prevMonthEnd.toISOString().slice(0, 10);
+    const prevFrom = prevTo.slice(0, 8) + '01';
+    return {
+      key: 'month',
+      title: 'Отчёт за месяц',
+      cashLabel: 'Поступления за месяц',
+      dateBadge: new Date().toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }),
+      from,
+      to: today,
+      prevFrom,
+      prevTo,
+      prevLabel: 'к прошлому месяцу',
+    };
+  }
+
+  function buildDailyReportData(mode = finReportPeriod) {
+    const win = getPeriodWindow(mode);
+    const stat = period(win.from, win.to);
+    const prevStat = period(win.prevFrom, win.prevTo);
     const busyBays = BAYS.filter(b => state.orders.some(o => +o.bayId === b.id && Studio.active(o))).length;
-    const rolls = (state.rolls || []).map((r) => {
-      const u = getRollUsage(r.id);
-      const total = Number(r.totalM) || 0;
-      const spent = Studio.meters(Math.max(0, total - u.left));
-      return { id: r.id, brand: r.brand, name: r.name, left: u.left, spent, total, pct: u.pct };
-    });
+    const rolls = filmStock();
     const text = [
-      `Отчёт дня: ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
-      `Машин в работе: ${state.orders.length} (занято боксов: ${busyBays}/${BAYS.length})`,
-      'Поступления сегодня: ' + rub(today.cash),
-      `Расход плёнки (закупка): ${rub(today.film)}`,
-      ...(Number(cfg.taxPct) > 0 ? [`Налог (${cfg.taxPct}%): ${rub(today.tax)}`] : []),
-      'Маржа завершённых сегодня заказов: ' + rub(today.profit),
+      `${win.title}: ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
+      `Период: ${win.dateBadge}`,
+      `Активных машин: ${state.orders.filter(o => !Studio.finished(o)).length} (занято боксов: ${busyBays}/${BAYS.length})`,
+      `${win.cashLabel}: ${rub(stat.cash)}`,
+      `Расход плёнки (закупка): ${rub(stat.film)} (${stat.meters.toFixed(1)} м)`,
+      ...(Number(cfg.taxPct) > 0 ? [`Налог (${cfg.taxPct}%): ${rub(stat.tax)}`] : []),
+      `Маржа завершённых заказов: ${rub(stat.profit)}`,
       '',
       'Плёнка на складе:',
-      ...rolls.map((r) => `• ${r.brand}: осталось ${r.left} м, ушло ${r.spent} м`),
+      ...rolls.map(r => `• ${r.name} — доступно ${lengthText(r.left)}, в резерве ${lengthText(r.reserved)}, списано ${lengthText(r.used)}`),
     ].join('\n');
-    return { today, busyBays, rolls, text };
+    return { win, stat, prevStat, busyBays, rolls, text };
   }
 
-  function showDailyReportModal() {
-    const body = document.getElementById('tg-preview-body');
-    if (!body) return;
-    const { today, busyBays, rolls, text } = buildDailyReportData();
-    const dateLabel = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-    const subLabel = `${dateLabel} · ${cfg.brand}${cfg.city ? ', ' + cfg.city : ''}`;
-    const rollsHtml = rolls.length
-      ? rolls.map((r, idx) => {
-          const low = r.left <= 6;
-          const leftPct = r.total > 0 ? Math.max(0, Math.min(100, Math.round((r.left / r.total) * 100))) : 0;
-          const spentPct = r.total > 0 ? Math.max(0, Math.min(100, 100 - leftPct)) : 0;
-          const isLast = idx === rolls.length - 1;
-          return `
-            <div style="padding:9px 0;${isLast ? '' : 'border-bottom:1px solid var(--border);'}">
-              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
-                <div style="font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">${esc(r.name || r.brand)}</div>
-                <div class="mono" style="display:flex;align-items:baseline;gap:10px;white-space:nowrap;font-size:12.5px;font-weight:600;flex-shrink:0;">
-                  <span style="color:${low ? '#fbbf24' : '#34d399'};">${r.left} м</span>
-                  <span style="color:#f87171;">−${r.spent} м</span>
-                </div>
-              </div>
-              <div style="display:flex;gap:2px;height:5px;border-radius:99px;background:rgba(255,255,255,.06);margin-top:7px;overflow:hidden;">
-                ${leftPct > 0 ? `<div style="height:100%;width:${leftPct}%;background:${low ? '#f59e0b' : '#34d399'};border-radius:99px 0 0 99px;"></div>` : ''}
-                ${spentPct > 0 ? `<div style="height:100%;width:${spentPct}%;background:#ef4444;border-radius:0 99px 99px 0;"></div>` : ''}
-              </div>
-            </div>
-          `;
-        }).join('')
-      : '<div class="page-sub" style="padding:8px 0;">На складе нет рулонов</div>';
-
-    body.innerHTML = `
-      <div class="drawer-head" style="margin-bottom:14px;">
-        <div>
-          <h2 class="page-title" style="font-size:18px;">Отчёт дня</h2>
-          <div class="page-sub" style="margin:2px 0 0;">${esc(subLabel)}</div>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-tg-prev">Закрыть</button>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px;">
-        <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
-          <div style="font-size:11.5px;color:var(--muted);">Поступления сегодня</div>
-          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:var(--ink);">${rub(today.cash)}</div>
-        </div>
-        <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
-          <div style="font-size:11.5px;color:var(--muted);">Машин в работе</div>
-          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:var(--ink);">${state.orders.length} <span style="font-size:12px;font-weight:500;color:var(--muted);">· боксы ${busyBays}/${BAYS.length}</span></div>
-        </div>
-        <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
-          <div style="font-size:11.5px;color:var(--muted);">Расход плёнки (закупка)</div>
-          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:var(--ink);">${rub(today.film)}</div>
-        </div>
-        <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
-          <div style="font-size:11.5px;color:var(--muted);">Маржа за сегодня</div>
-          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:${today.profit > 0 ? '#34d399' : 'var(--ink)'};">${rub(today.profit)}</div>
-          ${Number(cfg.taxPct) > 0 ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">Налог (${cfg.taxPct}%): ${rub(today.tax)}</div>` : ''}
-        </div>
-      </div>
-      <div style="padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-          <div style="font-size:12px;font-weight:600;color:var(--ink-2);">Плёнка на складе</div>
-          <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--muted);">
-            <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:7px;height:7px;border-radius:99px;background:#34d399;display:inline-block;"></span>Остаток</span>
-            <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:7px;height:7px;border-radius:99px;background:#ef4444;display:inline-block;"></span>Ушло</span>
-          </div>
-        </div>
-        ${rollsHtml}
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-        <button type="button" class="btn btn-primary btn-sm" id="btn-copy-tg-prev">Скопировать отчёт</button>
-      </div>
-    `;
-    body.querySelector('#btn-close-tg-prev').onclick = () => document.getElementById('tg-preview-modal').classList.remove('open');
-    body.querySelector('#btn-copy-tg-prev').onclick = async () => {
-      await copyToClipboard(text);
-      toast('Отчёт скопирован');
-    };
-    document.getElementById('tg-preview-modal').classList.add('open');
-  }
-
-  function triggerDailyReport() {
-    showDailyReportModal();
+  async function triggerDailyReport() {
+    const { text, win } = buildDailyReportData(finReportPeriod);
+    await copyToClipboard(text);
+    toast(`${win.title} скопирован`);
   }
 
   // ── Gemini AI Helpers ────────────────────────────────────────────────────
@@ -1531,43 +1566,30 @@
     const grid = document.getElementById('rolls-grid');
     if (!kpi || !grid) return;
 
-    let totalLeftM = 0;
-    let totalLeftRub = 0;
-    let totalUsedM = 0;
-    let lowCount = 0;
-
-    (state.rolls || []).forEach((r) => {
-      const u = getRollUsage(r.id);
-      totalLeftM += u.left;
-      totalUsedM += u.used;
-      totalLeftRub += u.left * (Number(r.costPerM) || 0);
-      if (u.left <= 6) lowCount++;
-    });
+    const rolls = filmStock();
+    const available = rolls.reduce((sum, r) => sum + r.left, 0);
+    const reserved = rolls.reduce((sum, r) => sum + r.reserved, 0);
+    const totalLeftRub = rolls.reduce((sum, r) => sum + r.left * r.costPerM, 0);
+    const used = rolls.reduce((sum, r) => sum + r.used, 0);
+    const lowCount = rolls.filter(r => r.left <= 6).length;
 
     kpi.innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Остаток плёнки на складе</div><div class="kpi-value">${totalLeftM.toFixed(1)} пог. м</div><div class="kpi-foot">${(state.rolls || []).length} активных рулонов</div></div>
-      <div class="kpi-card"><div class="kpi-label">Денег в остатках плёнки</div><div class="kpi-value">${rub(totalLeftRub)}</div><div class="kpi-foot">По вашим закупочным ценам</div></div>
-      <div class="kpi-card"><div class="kpi-label">Списано мастерами</div><div class="kpi-value" style="color:var(--accent);">${totalUsedM.toFixed(1)} пог. м</div><div class="kpi-foot">Автоматически из карточек машин</div></div>
-      <div class="kpi-card"><div class="kpi-label">Заканчиваются (&lt; 6 м)</div><div class="kpi-value" style="color:${lowCount ? 'var(--danger)' : 'var(--live)'};">${lowCount} рул.</div><div class="kpi-foot">${lowCount ? 'Пора докупить рулон' : 'Запаса достаточно'}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Доступно на складе</div><div class="kpi-value">${lengthText(available)}</div><div class="kpi-foot">В резерве ${lengthText(reserved)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Стоимость остатка</div><div class="kpi-value">${rub(totalLeftRub)}</div><div class="kpi-foot">По закупочной цене, без резерва</div></div>
+      <div class="kpi-card"><div class="kpi-label">Списано</div><div class="kpi-value">${lengthText(used)}</div><div class="kpi-foot">С учётом обрезков</div></div>
+      <div class="kpi-card"><div class="kpi-label">Осталось 6 м или меньше</div><div class="kpi-value" style="color:${lowCount ? 'var(--warn)' : 'var(--ink)'};">${lowCount} рул.</div><div class="kpi-foot">${!rolls.length ? 'Пока нет рулонов' : lowCount ? 'Пора пополнить запас' : 'Запаса достаточно'}</div></div>
     `;
 
     grid.innerHTML = '';
-    (state.rolls || []).forEach((r) => {
-      const u = getRollUsage(r.id);
-      const isLow = u.left <= 6;
+    (state.rolls || []).forEach((r, i) => {
+      const u = rolls[i];
       const card = document.createElement('article');
-      card.className = 'panel client-card';
+      card.className = 'panel client-card roll-card';
+      card.dataset.rollId = r.id;
+      card.tabIndex = -1;
+      card.setAttribute('aria-label', r.name);
       card.innerHTML = `
-        <div class="client-top">
-          <div>
-            <div class="client-name">${esc(r.name)}</div>
-            <div class="client-car">Доступно <strong class="mono">${u.left} м</strong> из ${u.total} м · резерв ${u.reserved} м · списано ${u.used} м</div>
-          </div>
-          <span class="pill ${isLow ? 'pill-due' : 'pill-ok'}">${u.pct}%</span>
-        </div>
-        <div class="bar-track" style="height:10px;">
-          <div class="bar-fill" style="width:${u.pct}%;background:${isLow ? 'var(--danger)' : 'var(--live)'};"></div>
-        </div>
+        <div class="roll-card-head">${rollLabel(u)}</div>
         <div class="field-row" style="margin-top:4px;">
           <div class="field" style="margin:0;">
             <label>Закупка за 1 пог. м (₽)</label>
@@ -1578,7 +1600,7 @@
             <input type="number" step="0.5" class="input mono" data-roll-total="${esc(r.id)}" value="${r.totalM}" />
           </div>
         </div>
-        <div style="font-size:12px;color:var(--muted);">В деньгах на полке: <strong class="mono" style="color:var(--ink);">${rub(u.left * (Number(r.costPerM) || 0))}</strong></div>
+        <div style="font-size:12px;color:var(--muted);">Доступный остаток на сумму <strong class="mono" style="color:var(--ink);">${rub(u.left * (Number(r.costPerM) || 0))}</strong></div>
       `;
       card.querySelector('[data-roll-cost]').onchange = (e) => {
         r.costPerM = Number(e.target.value) || 0;
@@ -2617,89 +2639,84 @@
   }
 
   // ── Analytics View (Talmo-style interactive charts + period switcher) ────
+  let finReportPeriod = 'month'; // 'day' | 'week' | 'month'
   let finChartMetric = 'revenue'; // 'revenue' | 'profit' | 'film' | 'load'
   let finChartWeeks = 6; // 6 | 12
   let finSelectedBar = null;
 
+  function buildRecentActivity(from, to) {
+    const events = [];
+    const today = Studio.day();
+    const fmtWhen = (iso) => {
+      if (!iso) return 'Сегодня';
+      const d = Studio.day(new Date(iso));
+      if (d === today) return 'Сегодня';
+      if (d === Studio.day(new Date(), -1)) return 'Вчера';
+      return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+    };
+    (state.orders || []).forEach((o) => {
+      (o.payments || []).forEach((p) => {
+        if (!p || !Number(p.amount)) return;
+        const d = p.at ? Studio.day(new Date(p.at)) : today;
+        events.push({
+          ts: p.at ? Date.parse(p.at) : Date.now(),
+          day: d,
+          inPeriod: d >= from && d <= to,
+          type: 'pay',
+          orderId: o.id,
+          title: o.carModel || 'Автомобиль',
+          sub: `${o.clientName || 'Клиент'} · Оплата · ${fmtWhen(p.at)}`,
+          amountText: `+${rub(p.amount)}`,
+          metaText: '',
+        });
+      });
+      const totalM = Studio.meters((Number(o.filmMeters) || 0) + (Number(o.filmWasteMeters) || 0));
+      if (o.rollId && totalM > 0 && o.stage !== 'new') {
+        const roll = getRoll(o.rollId);
+        const at = o.completedAt || o.updatedAt || o.createdAt;
+        const d = at ? Studio.day(new Date(at)) : today;
+        const cost = Math.round(totalM * (Number(o.filmCostPerM) || Number(roll?.costPerM) || 4800));
+        events.push({
+          ts: (at ? Date.parse(at) : Date.now()) - 1000,
+          day: d,
+          inPeriod: d >= from && d <= to,
+          type: 'film',
+          orderId: o.id,
+          title: o.carModel || 'Автомобиль',
+          sub: `${roll ? roll.brand : 'PPF'} · ${o.stage === 'inspect' ? 'Резерв' : 'Списано'} · ${fmtWhen(at)}`,
+          amountText: `−${totalM} м`,
+          metaText: rub(cost),
+        });
+      }
+    });
+    events.sort((a, b) => b.ts - a.ts);
+    const inWin = events.filter((e) => e.inPeriod);
+    return {
+      items: (inWin.length ? inWin : events).slice(0, 6),
+      fallbackAll: inWin.length === 0 && events.length > 0,
+    };
+  }
+
   function renderAnalytics() {
-    const today=Studio.day();
-    const month=period(today.slice(0,8)+'01',today);
-    const {cash:totalRev,film:totalFilm,meters:totalFilmMeters,masters:totalMasters,tax:totalTax,profit:totalProfit}=month;
-    const due=state.orders.reduce((sum,o)=>sum+Studio.due(o),0);
-    const marginPctAll=month.sales?Math.round(totalProfit/month.sales*100):0;
+    const today = Studio.day();
+    const { win, stat, prevStat, busyBays, rolls } = buildDailyReportData(finReportPeriod);
+    const monthStat = finReportPeriod === 'month' ? stat : period(today.slice(0, 8) + '01', today);
+    const due = state.orders.reduce((sum, o) => sum + Studio.due(o), 0);
+    const marginPct = stat.sales ? Math.round((stat.profit / stat.sales) * 100) : 0;
     const taxPct = Math.max(0, Math.min(50, Number(cfg.taxPct) || 0));
     const curSym = getCurObj().sym;
     const planTarget = Number(cfg.planTarget) || 2500000;
-    const planPct = Math.min(100, Math.round((totalRev / Math.max(1, planTarget)) * 100));
+    const planPct = Math.min(100, Math.round((monthStat.cash / Math.max(1, planTarget)) * 100));
+    const deltaCash = prevStat.cash > 0 ? Math.round(((stat.cash - prevStat.cash) / prevStat.cash) * 100) : null;
 
-    let planBox = document.getElementById('fin-plan-box');
-    const finGrid = document.getElementById('fin-kpi-grid');
-    if (!planBox && finGrid) {
-      planBox = document.createElement('div');
-      planBox.id = 'fin-plan-box';
-      planBox.className = 'panel';
-      planBox.style.marginBottom = '16px';
-      finGrid.insertAdjacentElement('beforebegin', planBox);
-    }
-    if (planBox) {
-      const pCirc = 175.93;
-      const pOffset = (pCirc * (1 - planPct / 100)).toFixed(2);
-      planBox.innerHTML = `
-        <div class="fin-plan-top">
-          <div class="fin-plan-ring-wrap">
-            <div class="fin-ring" aria-hidden="true">
-              <svg viewBox="0 0 64 64"><circle class="fr-bg" cx="32" cy="32" r="28"/><circle class="fr-fg" cx="32" cy="32" r="28" stroke-dasharray="175.93" stroke-dashoffset="${pOffset}"/></svg>
-              <span>${planPct}%</span>
-            </div>
-            <div>
-              <div class="section-title" style="margin-bottom:4px;">Финансовый план месяца</div>
-              <div class="fin-plan-sub">
-                <span>Выполнено: <strong class="mono">${rub(totalRev)}</strong></span>
-                <span class="fin-sep">·</span>
-                <span>Осталось: <strong class="mono">${rub(Math.max(0, planTarget - totalRev))}</strong></span>
-              </div>
-            </div>
-          </div>
-          <div class="fin-plan-goal">
-            <label for="inp-plan-target">Цель (${esc(curSym)})</label>
-            <input id="inp-plan-target" class="input mono" type="number" step="100000" value="${Math.round(planTarget * getCurObj().rate)}" />
-          </div>
-        </div>
-        <div class="bar-track" style="height:6px;margin:14px 0;"><div class="bar-fill" style="width:${planPct}%;background:var(--live);"></div></div>
-        <div class="fin-tax-row">
-          <div class="fin-tax-lbl">Налог с выручки (%)</div>
-          <div class="fin-tax-controls">
-            ${[0, 6, 15, 20].map((v) => `<button type="button" class="btn btn-sm ${taxPct === v ? 'btn-primary' : 'btn-ghost'}" data-tax-preset="${v}">${v}%</button>`).join('')}
-            <input id="inp-tax-pct" class="input mono" type="number" min="0" max="50" step="1" value="${taxPct}" aria-label="Свой процент налога" />
-          </div>
-        </div>
-      `;
-      planBox.querySelector('#inp-plan-target').onchange = (e) => {
-        const entered = Number(e.target.value) || 0;
-        cfg.planTarget = Math.max(100000, Math.round(entered / getCurObj().rate) || 2500000);
-        saveCfg();saveStudioSettings();
+    document.querySelectorAll('#fin-period-switch [data-fin-period]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.finPeriod === finReportPeriod);
+      btn.onclick = () => {
+        if (finReportPeriod === btn.dataset.finPeriod) return;
+        finReportPeriod = btn.dataset.finPeriod;
         renderAnalytics();
       };
-      planBox.querySelectorAll('[data-tax-preset]').forEach((btn) => {
-        btn.onclick = () => {
-          const prevTax = cfg.taxPct;
-          cfg.taxPct = Number(btn.dataset.taxPreset) || 0;
-        saveCfg();saveStudioSettings();
-          renderAll();
-          toast(cfg.taxPct > 0 ? `Налог установлен: ${cfg.taxPct}%` : 'Учёт налога отключён (0%)', () => {
-            cfg.taxPct = prevTax;
-        saveCfg();saveStudioSettings();
-            renderAll();
-            toast(`Налог возвращён: ${prevTax}%`);
-          });
-        };
-      });
-      planBox.querySelector('#inp-tax-pct').onchange = (e) => {
-        cfg.taxPct = Math.max(0, Math.min(50, Number(e.target.value) || 0));
-        saveCfg();saveStudioSettings();
-        renderAll();
-      };
-    }
+    });
 
     const ordWord = (n) => {
       const m10 = n % 10, m100 = n % 100;
@@ -2707,25 +2724,197 @@
       if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'заказа';
       return 'заказов';
     };
-    document.getElementById('fin-kpi-grid').innerHTML = `
-      <div class="kpi-card kpi-hero-accent">
-        <div class="kpi-label">Маржа за месяц</div>
-        <div class="kpi-value" style="color:var(--live);">${rub(totalProfit)}</div>
-        <div class="kpi-foot">${marginPctAll}% · завершено ${month.count} ${ordWord(month.count)}</div>
-      </div>
-      <div class="kpi-card"><div class="kpi-label">Поступления за месяц</div><div class="kpi-value">${rub(totalRev)}</div><div class="kpi-foot">Остаток по заказам ${rub(due)}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Закупка плёнки</div><div class="kpi-value" style="color:var(--accent);">${rub(totalFilm)}</div><div class="kpi-foot">Расход ${totalFilmMeters.toFixed(1)} пог. м</div></div>
-      <div class="kpi-card"><div class="kpi-label">Фонд оплаты мастерам</div><div class="kpi-value">${rub(totalMasters)}</div><div class="kpi-foot">${taxPct > 0 ? 'Налог ' + taxPct + '%: ' + rub(totalTax) : 'Без учёта налога'}</div></div>
-    `;
 
-    // Interactive Talmo-style Charts Panel (Area/Line + Weekly Bars)
-    let chartsSec = document.getElementById('fin-charts-section');
-    if (!chartsSec && finGrid) {
-      chartsSec = document.createElement('div');
-      chartsSec.id = 'fin-charts-section';
-      chartsSec.className = 'fin-charts-section';
-      finGrid.insertAdjacentElement('afterend', chartsSec);
+    const bentoTop = document.getElementById('fin-bento-top');
+    if (bentoTop) {
+      const freeBays = Math.max(0, BAYS.length - busyBays);
+      const bayPct = Math.round((busyBays / Math.max(1, BAYS.length)) * 100);
+      const deltaBadge = deltaCash !== null
+        ? `<span class="bento-delta ${deltaCash >= 0 ? 'is-up' : 'is-down'}">${deltaCash >= 0 ? '+' : ''}${deltaCash}% ${win.prevLabel}</span>`
+        : `<span class="bento-date-pill">${esc(win.dateBadge)}</span>`;
+
+      const bayRowsHtml = BAYS.map((b) => {
+        const occ = state.orders.find((o) => +o.bayId === b.id && Studio.active(o));
+        if (occ) {
+          const pr = calcOrderProgress(occ);
+          return `
+            <button type="button" class="bento-bay-row" data-bento-order="${esc(occ.id)}">
+              <span class="bento-bay-dot is-busy"></span>
+              <span class="bento-bay-lbl">${esc(b.name)}</span>
+              <span class="bento-bay-car">${esc(occ.carModel)}</span>
+              <span class="bento-bay-step mono">${pr.done}/${pr.total}</span>
+            </button>
+          `;
+        }
+        return `
+          <div class="bento-bay-row is-free">
+            <span class="bento-bay-dot is-free"></span>
+            <span class="bento-bay-lbl">${esc(b.name)}</span>
+            <span class="bento-bay-car">Свободен</span>
+            <span class="bento-bay-step">Готов</span>
+          </div>
+        `;
+      }).join('');
+
+      bentoTop.innerHTML = `
+        <div class="panel bento-card bento-hero-cash">
+          <div class="bento-head">
+            <span class="bento-kicker">${esc(win.cashLabel)}</span>
+            ${deltaBadge}
+          </div>
+          <div class="bento-hero-row">
+            <div class="bento-hero-val mono">${rub(stat.cash)}</div>
+            <div class="bento-hero-note">${stat.count ? `Завершено ${stat.count} ${ordWord(stat.count)}` : `Период: ${esc(win.dateBadge)}`}</div>
+          </div>
+          <div class="bento-sub-strip">
+            <div class="bento-sub-cell">
+              <span>Маржа периода</span>
+              <strong class="mono" style="color:var(--live);">${rub(stat.profit)}</strong>
+              <em>${stat.sales ? `${marginPct}% от закрытых` : 'По закрытым авто'}</em>
+            </div>
+            <div class="bento-sub-cell">
+              <span>К оплате по заказам</span>
+              <strong class="mono">${rub(due)}</strong>
+              <em>${state.orders.length} ${ordWord(state.orders.length)} в базе</em>
+            </div>
+            <div class="bento-sub-cell">
+              <span>Фонд мастерам</span>
+              <strong class="mono">${rub(stat.masters)}</strong>
+              <em>${taxPct > 0 ? `Налог ${taxPct}%: ${rub(stat.tax)}` : 'Налог 0%'}</em>
+            </div>
+          </div>
+          <div class="bento-plan-foot">
+            <div class="bento-plan-head">
+              <div class="bento-plan-lbl">
+                <span>План месяца</span>
+                <strong class="mono">${planPct}%</strong>
+                <span class="bento-plan-amt mono">${rub(monthStat.cash)} / ${rub(planTarget)}</span>
+              </div>
+              <div class="bento-plan-controls">
+                <label class="bento-mini-inp">
+                  <span>Цель (${esc(curSym)})</span>
+                  <input id="inp-plan-target" class="input mono" type="number" step="100000" value="${Math.round(planTarget * getCurObj().rate)}" />
+                </label>
+              </div>
+            </div>
+            <div class="bar-track" style="height:5px;margin:8px 0 10px;"><div class="bar-fill" style="width:${planPct}%;background:var(--live);"></div></div>
+            <div class="fin-tax-row">
+              <div class="fin-tax-lbl">Налог с выручки (%)</div>
+              <div class="fin-tax-controls">
+                ${[0, 6, 15, 20].map((v) => `<button type="button" class="btn btn-sm ${taxPct === v ? 'btn-primary' : 'btn-ghost'}" data-tax-preset="${v}">${v}%</button>`).join('')}
+                <input id="inp-tax-pct" class="input mono" type="number" min="0" max="50" step="1" value="${taxPct}" aria-label="Свой процент налога" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel bento-card bento-hero-ops">
+          <div class="bento-head">
+            <span class="bento-kicker">Загрузка боксов сейчас</span>
+            <span class="bento-status-pill ${freeBays ? 'is-free' : 'is-full'}">${freeBays ? `Свободно: ${freeBays}` : 'Все боксы заняты'}</span>
+          </div>
+          <div class="bento-frac-row">
+            <div class="bento-frac mono">${busyBays}<span class="bento-frac-dim"> / ${BAYS.length}</span></div>
+            <span class="bento-frac-cap">боксов в работе · ${bayPct}%</span>
+          </div>
+          ${bayMeter(bayPct)}
+          <div class="bento-bays-list">${bayRowsHtml}</div>
+          <div class="bento-sub-strip bento-sub-strip-2" style="margin-top:auto;">
+            <div class="bento-sub-cell">
+              <span>Закупка плёнки</span>
+              <strong class="mono" style="color:#f87171;">${rub(stat.film)}</strong>
+              <em>${stat.meters.toFixed(1)} пог. м за период</em>
+            </div>
+            <div class="bento-sub-cell">
+              <span>Активных машин</span>
+              <strong class="mono">${state.orders.filter((o) => !Studio.finished(o)).length}</strong>
+              <em>Всего в базе ${state.orders.length}</em>
+            </div>
+          </div>
+        </div>
+      `;
+
+      bentoTop.querySelectorAll('[data-bento-order]').forEach((btn) => {
+        btn.onclick = () => openOrderDrawer(btn.dataset.bentoOrder);
+      });
+
+      bentoTop.querySelector('#inp-plan-target').onchange = (e) => {
+        const entered = Number(e.target.value) || 0;
+        cfg.planTarget = Math.max(100000, Math.round(entered / getCurObj().rate) || 2500000);
+        saveCfg(); saveStudioSettings();
+        renderAnalytics();
+      };
+      bentoTop.querySelectorAll('[data-tax-preset]').forEach((btn) => {
+        btn.onclick = () => {
+          const prevTax = cfg.taxPct;
+          cfg.taxPct = Number(btn.dataset.taxPreset) || 0;
+          saveCfg(); saveStudioSettings();
+          renderAll();
+          toast(cfg.taxPct > 0 ? `Налог установлен: ${cfg.taxPct}%` : 'Учёт налога отключён (0%)', () => {
+            cfg.taxPct = prevTax;
+            saveCfg(); saveStudioSettings();
+            renderAll();
+            toast(`Налог возвращён: ${prevTax}%`);
+          });
+        };
+      });
+      bentoTop.querySelector('#inp-tax-pct').onchange = (e) => {
+        cfg.taxPct = Math.max(0, Math.min(50, Number(e.target.value) || 0));
+        saveCfg(); saveStudioSettings();
+        renderAll();
+      };
     }
+
+    const bentoMid = document.getElementById('fin-bento-mid');
+    if (bentoMid) {
+      const { items: activity, fallbackAll } = buildRecentActivity(win.from, win.to);
+      const activityHtml = activity.length
+        ? activity.map((ev) => `
+            <button type="button" class="activity-row" data-act-order="${esc(ev.orderId)}">
+              <span class="activity-ic ${ev.type === 'pay' ? 'is-pay' : 'is-film'}" aria-hidden="true">${ev.type === 'pay' ? '₽' : '−'}</span>
+              <span class="activity-main">
+                <strong>${esc(ev.title)}</strong>
+                <span>${esc(ev.sub)}</span>
+              </span>
+              <span class="activity-amt mono ${ev.type === 'pay' ? 'is-pay' : 'is-film'}">
+                <strong>${esc(ev.amountText)}</strong>
+                ${ev.metaText ? `<em>${esc(ev.metaText)}</em>` : ''}
+              </span>
+            </button>
+          `).join('')
+        : '<div class="page-sub" style="padding:12px 0;">Пока нет операций по оплатам и расходу плёнки.</div>';
+
+      bentoMid.innerHTML = `
+        <div class="panel bento-card film-stock">${filmPanel(rolls)}</div>
+
+        <div class="panel bento-card">
+          <div class="bento-head">
+            <span class="section-title" style="margin:0;">Последние операции</span>
+            <span class="bento-date-pill">${fallbackAll ? 'Все записи' : esc(win.dateBadge)}</span>
+          </div>
+          <div class="activity-list">${activityHtml}</div>
+        </div>
+      `;
+
+      const openRollsBtn = bentoMid.querySelector('#btn-bento-open-rolls');
+      if (openRollsBtn) openRollsBtn.onclick = () => switchView('rolls');
+      bentoMid.querySelectorAll('[data-film-id]').forEach(row => {
+        row.onclick = () => {
+          switchView('rolls');
+          const card = Array.from(document.querySelectorAll('#rolls-grid [data-roll-id]'))
+            .find(item => item.dataset.rollId === row.dataset.filmId);
+          if (!card) return;
+          card.focus({ preventScroll: true });
+          card.scrollIntoView({ block: 'center', behavior: 'instant' });
+        };
+      });
+      bentoMid.querySelectorAll('[data-act-order]').forEach((row) => {
+        row.onclick = () => openOrderDrawer(row.dataset.actOrder);
+      });
+    }
+
+    // Interactive Charts Panel (Area/Line + Weekly Bars)
+    const chartsSec = document.getElementById('fin-charts-section');
     if (chartsSec) {
       const nW = finChartWeeks;
       const mondayOffset=(new Date(today).getUTCDay()+6)%7;
@@ -3506,8 +3695,8 @@
       },
       getMaster:()=>activeMasterName,
       setTeam(staff,demo){
-        document.querySelectorAll('#btn-daily-tg-top,#btn-daily-tg-fin,#btn-daily-tg-side').forEach(button=>{
-          button.textContent='Отчёт дня';
+        document.querySelectorAll('#btn-daily-tg-fin').forEach(button=>{
+          button.textContent='Скопировать отчёт';
         });
         if(demo){cfg.aiConnected=false;cfg.b24Connected=false;cfg.tgConnected=false;cfg.tgServerMode=false;cfg.tgToken='';cfg.b24Webhook='';cfg.aiKey=''}else{
           MASTERS_LIST.splice(0,MASTERS_LIST.length,...staff.filter(s=>s.role==='master'&&s.active).map(s=>s.name));
