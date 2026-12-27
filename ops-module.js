@@ -356,9 +356,10 @@
     return { key: pKey || lowName, name: name || 'Клиент', phone: phone || '', balance: 0, totalEarned: 0, totalSpent: 0 };
   }
 
+  function wabaTemplates(){return document.body.dataset.demo==='true'?WABA_TEMPLATES:(ops.integrations?.whatsapp?.templates||[]).map(t=>({...t,label:t.name+' · '+t.language}));}
   function getWabaState(chat) {
     if (!chat || chat.channel !== 'whatsapp') return { isWaba: false, open: true, label: '' };
-    if (!chat.wabaWindowUntil) return { isWaba: true, open: true, label: 'Окно 24ч открыто' };
+    if (!(Date.parse(chat.wabaWindowUntil)>Date.now())) return {isWaba:true,open:false,label:'Окно 24ч закрыто · нужен шаблон WABA'};
     const diffMs = new Date(chat.wabaWindowUntil).getTime() - Date.now();
     if (diffMs <= 0) {
       return { isWaba: true, open: false, label: 'Окно 24ч закрыто · нужен шаблон WABA' };
@@ -685,10 +686,11 @@
             </div>
             <div class="waba-tpl-row">
               <select id="waba-tpl-select" class="input" style="flex:1;">
-                ${WABA_TEMPLATES.map((t) => `<option value="${esc(t.id)}" ${ops.selectedWabaTpl === t.id ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+                ${wabaTemplates().map((t) => `<option value="${esc(t.id)}" ${ops.selectedWabaTpl === t.id ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
               </select>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-send-waba-tpl">Отправить шаблон</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-send-waba-tpl" ${wabaTemplates().length?'':'disabled'}>Отправить шаблон</button>
             </div>
+            ${!wabaTemplates().length?'<p class="page-sub">Владелец должен загрузить одобренные текстовые шаблоны через проверку WhatsApp.</p>':''}
           </div>
         `
         : `
@@ -1224,22 +1226,23 @@
       const tplBtn = container.querySelector('#btn-send-waba-tpl');
       if (tplBtn) {
         tplBtn.onclick = async () => {
-          const tpl = WABA_TEMPLATES.find((t) => t.id === ops.selectedWabaTpl) || WABA_TEMPLATES[0];
-          await sendChatReply(activeChat, tpl.text, true);
+          const tpl = wabaTemplates().find(t=>t.id===tplSel?.value)||wabaTemplates()[0];
+          if(tpl)await sendChatReply(activeChat,tpl.text,true,[],tpl.id);
         };
       }
     }
   }
 
   const pendingReplies=new Map();
-  async function sendChatReply(chat,text,asTemplate,images=[]){
-    const signature=JSON.stringify([text,asTemplate,images]);
+  async function sendChatReply(chat,text,asTemplate,images=[],templateId=''){
+    if(chat.channel==='whatsapp'&&document.body.dataset.demo!=='true'&&asTemplate&&!templateId){toast('Откройте диалог и выберите одобренный шаблон WhatsApp');return;}
+    const signature=JSON.stringify([text,asTemplate,images,templateId]);
     const old=pendingReplies.get(chat.id);
     if(old?.busy)return;
     const requestId=old?.signature===signature?old.requestId:CrmSync.uid();
     pendingReplies.set(chat.id,{signature,requestId,busy:true});
     const res=await apiJson('/api/ops/chats/'+encodeURIComponent(chat.id)+'/reply',{
-      method:'POST',body:JSON.stringify({requestId,text,images,asTemplate:Boolean(asTemplate)})
+      method:'POST',body:JSON.stringify({requestId,text,images,asTemplate:Boolean(asTemplate),templateId})
     });
     if(res.blocked||res.authRequired){pendingReplies.delete(chat.id);return}
     const current=ops.chats.find(c=>c.id===chat.id);
@@ -2016,38 +2019,31 @@
         </div>
       </div>
 
-      <!-- WhatsApp Business API (WABA) -->
+      <!-- Direct WhatsApp Business Cloud API -->
       <div class="panel">
         <div class="section-title">
-          <span>WhatsApp Business API</span>
-          <span class="st-badge ${wa.enabled ? 'st-tone-green' : 'st-tone-muted'}">${wa.enabled ? 'Подключён' : 'Не подключён'}</span>
+          <span>WhatsApp Business · Cloud API</span>
+          <span class="st-badge ${wa.enabled && wa.wabaStatus==='verified' ? 'st-tone-green' : 'st-tone-muted'}">${wa.enabled ? (wa.wabaStatus==='verified'?'Ключ проверен':'Требуется проверка') : 'Не подключён'}</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Официальная интеграция через Wazzup, Chat2Desk или Meta Cloud API.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Прямое подключение через Meta, без посредников. В демо ключи не подключаются. Клиент настраивает свой бизнес-аккаунт и подписку на события messages.</p>
         <div class="webhook-copy-row">
           <code class="mono">${esc(origin)}/api/webhooks/whatsapp</code>
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/whatsapp">Копировать</button>
         </div>
         <div class="field-row">
-          <div class="field">
-            <label>Провайдер</label>
-            <select id="api-wa-prov" class="input">
-              <option value="wazzup" ${wa.provider === 'wazzup' ? 'selected' : ''}>Wazzup v3</option>
-              <option value="chat2desk" ${wa.provider === 'chat2desk' ? 'selected' : ''}>Chat2Desk</option>
-              <option value="meta" ${wa.provider === 'meta' ? 'selected' : ''}>Meta Cloud API</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Channel ID</label>
-            <input id="api-wa-chid" class="input mono" value="${esc(wa.channelId || '')}" placeholder="channel_id" />
-          </div>
+          <div class="field"><label>Phone Number ID (не номер телефона)</label><input id="api-wa-phone" class="input mono" inputmode="numeric" value="${esc(wa.phoneId||'')}" /></div>
+          <div class="field"><label>WhatsApp Business Account ID (WABA ID)</label><input id="api-wa-waba" class="input mono" inputmode="numeric" value="${esc(wa.wabaId||'')}" /></div>
         </div>
-        <div class="field">
-          <label>API Key ${wa.hasKey ? `(сохранён: ${esc(wa.apiKeyMasked)})` : ''}</label>
-          <input id="api-wa-key" class="input mono" type="password" placeholder="${wa.hasKey ? 'Оставьте пустым, чтобы не менять' : 'API ключ'}" />
-        </div>
+        <div class="field"><label>Access Token ${wa.hasKey?'· сохранён':''}</label><input id="api-wa-key" class="input mono" type="password" autocomplete="off" placeholder="${wa.hasKey?'Оставьте пустым, чтобы не менять':'Токен Meta'}" /></div>
+        <div class="field"><label>App Secret ${wa.hasAppSecret?'· сохранён':''}</label><input id="api-wa-app-secret" class="input mono" type="password" autocomplete="off" placeholder="Секрет приложения Meta" /></div>
+        <div class="field"><label>Verify Token ${wa.hasVerifyToken?'· сохранён':''}</label><input id="api-wa-verify" class="input mono" type="password" autocomplete="off" placeholder="Придумайте случайную строку от 12 символов и укажите в Meta" /></div>
+        <div class="field"><label>Версия Graph API</label><input id="api-wa-version" class="input mono" value="${esc(wa.apiVersion||'v27.0')}" /></div>
+        <p class="page-sub">${wa.phoneDisplay?esc(wa.phoneDisplay)+' · ':''}Загружено одобренных текстовых шаблонов: ${wa.templates?.length||0}. Без переменных и кнопок.</p>
         <div class="ops-api-foot">
           <label class="ops-check-row"><input type="checkbox" id="api-wa-on" ${wa.enabled ? 'checked' : ''} /><span>Активен</span></label>
           <button type="button" class="btn btn-primary btn-sm" data-save-api="whatsapp">Сохранить</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-wa-check">Проверить ключ</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-wa-forget">Удалить ключ</button>
         </div>
       </div>
     `;
@@ -2067,7 +2063,7 @@
         avSyncBtn.disabled = false;
         if (res.ok && res.data?.ok) {
           await refreshBootstrap();
-          toast(`Авито подключён: загружено чатов ${res.data.imported}${res.data.webhookSubscribed ? ', вебхук активен' : ''}`);
+          toast(`Авито: добавлено ${res.data.imported}, всего ${res.data.total}${res.data.webhookSubscribed ? ', вебхук активен' : ', вебхук не подтверждён'}${res.data.warning ? ' · '+res.data.warning : ''}`);
         } else if (!res.blocked && !res.authRequired) {
           toast(res.data?.error || 'Сохраните ключи Авито перед синхронизацией');
         }
@@ -2089,6 +2085,9 @@
       };
     }
 
+    const waCheck=host.querySelector('#btn-wa-check');
+    waCheck.onclick=async()=>{waCheck.disabled=true;const res=await apiJson('/api/ops/integrations/whatsapp/check',{method:'POST',body:'{}'});waCheck.disabled=false;if(res.ok){ops.integrations=res.data.integrations;renderOpsIntegrations();toast(res.data.message)}else toast(res.data?.error||'Не удалось проверить WhatsApp');};
+    host.querySelector('#btn-wa-forget').onclick=async()=>{if(!confirm('Отключить WhatsApp и удалить сохранённые ключи? История останется.'))return;const res=await apiJson('/api/ops/integrations',{method:'PATCH',body:JSON.stringify({channel:'whatsapp',config:{forget:true}})});if(res.ok){ops.integrations=res.data.integrations;renderOpsIntegrations();toast('Ключи удалены')}else toast(res.data?.error||'Не удалось удалить ключи');};
     host.querySelectorAll('[data-save-api]').forEach((btn) => {
       btn.onclick = async () => {
         const ch = btn.dataset.saveApi;
@@ -2114,9 +2113,12 @@
         } else if (ch === 'whatsapp') {
           config = {
             enabled: host.querySelector('#api-wa-on').checked,
-            provider: host.querySelector('#api-wa-prov').value,
-            channelId: host.querySelector('#api-wa-chid').value,
-            apiKey: host.querySelector('#api-wa-key').value,
+            phoneId:host.querySelector('#api-wa-phone').value,
+            wabaId:host.querySelector('#api-wa-waba').value,
+            token:host.querySelector('#api-wa-key').value,
+            appSecret:host.querySelector('#api-wa-app-secret').value,
+            verifyToken:host.querySelector('#api-wa-verify').value,
+            apiVersion:host.querySelector('#api-wa-version').value,
           };
         }
         const res = await apiJson('/api/ops/integrations', {

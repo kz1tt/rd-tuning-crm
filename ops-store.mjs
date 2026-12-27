@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 
 
 import * as vk from './vk.mjs';
+import * as wa from './whatsapp.mjs';
+import {listChats as listAvitoChats} from './avito-import.mjs';
 import { ingest } from './vk-inbox.mjs';
 import { privateDemo, openStore, dataDir as DATA_DIR, mediaDir as UPLOADS_DIR, backupDir as BACKUPS_DIR, demo, exportSnapshot,filename } from './storage.mjs';
 import { changeStore } from './crm-service.mjs';
@@ -207,14 +209,7 @@ function defaultOpsDb() {
         vatsDomain: '',
         crmToken: '',
       },
-      whatsapp: {
-        enabled: false,
-        provider: 'wazzup', // 'wazzup' | 'chat2desk' | 'meta'
-        apiKey: '',
-        channelId: '',
-        phoneDisplay: '',
-        wabaStatus: 'pending_check', // 'pending_check' | 'verified' | 'limited'
-      },
+      whatsapp: { enabled:false, provider:'meta', phoneId:'', wabaId:'', templates:[], wabaStatus:'pending_check' },
     },
     loyalty: {
       rules: {
@@ -439,6 +434,7 @@ export function loadOpsDb(){
   db.crmState ||= {orders:[],rolls:[],clients:[]};
   db.crmState.settings ||= [{id:'studio',brand:'LSK Detailing',city:'',taxPct:0,planTarget:2500000}];
   db.autoLeads ||= [];
+  if(db.integrations.whatsapp?.provider!=='meta' || !db.integrations.whatsapp?.token) db.integrations.whatsapp={enabled:false,provider:'meta',templates:[],wabaStatus:'pending_check'};
   for(const o of db.crmState.orders){
     o.version ||= 1;
     o.payments ||= [];
@@ -756,62 +752,6 @@ async function dispatchMaxReply(chat, text, savedImages = []) {
   }
 }
 
-async function dispatchWhatsappReply(chat, text, savedImages = [], publicOrigin = '', tplOpts = {}) {
-  const cfg = loadOpsDb().integrations.whatsapp;
-  if (!cfg.enabled || !cfg.apiKey || !chat.externalChatId) {
-    return { live: false, mode: 'demo' };
-  }
-  try {
-    if (cfg.provider === 'wazzup') {
-      let lastStatus = 200;
-      let allOk = true;
-      for (const img of savedImages) {
-        const absUrl = /^https?:\/\//i.test(img.url) ? img.url : (publicOrigin ? `${publicOrigin}${img.url}` : '');
-        if (!absUrl || absUrl.includes('127.0.0.1') || absUrl.includes('localhost')) continue;
-        const ir = await fetch('https://api.wazzup24.com/v3/message', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            channelId: cfg.channelId,
-            chatType: 'whatsapp',
-            chatId: normPhone(chat.clientPhone || chat.externalChatId),
-            contentUri: absUrl,
-          }),
-        });
-        lastStatus = ir.status;
-        if (!ir.ok) allOk = false;
-      }
-      if (text) {
-        const msgBody = {
-          channelId: cfg.channelId,
-          chatType: 'whatsapp',
-          chatId: normPhone(chat.clientPhone || chat.externalChatId),
-        };
-        if (tplOpts.asTemplate && tplOpts.templateGuid) {
-          msgBody.templateId = tplOpts.templateGuid;
-          msgBody.templateValues = tplOpts.templateValues || [chat.clientName || 'Клиент'];
-        } else {
-          msgBody.text = text;
-        }
-        const r = await fetch('https://api.wazzup24.com/v3/message', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${cfg.apiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(msgBody),
-        });
-        lastStatus = r.status;
-        if (!r.ok) allOk = false;
-      }
-      return { live: allOk, status: lastStatus, mode: 'live_wazzup' };
-    }
-    return { live: false, mode: 'configured_' + cfg.provider };
-  } catch (e) {
-    return { live: false, error: e.message };
-  }
-}
-
 async function dispatchMegafonMakeCall(ext, phone) {
   const cfg = loadOpsDb().integrations.megafon;
   if (!cfg.enabled || !cfg.vatsDomain || !cfg.crmToken) {
@@ -868,7 +808,7 @@ function sanitizeIntegrations(integ, isOwner) {
       vk:view, avito: { enabled: !!integ.avito.enabled },
       max: { enabled: !!integ.max.enabled },
       megafon: { enabled: !!integ.megafon.enabled },
-      whatsapp: { enabled: !!integ.whatsapp.enabled, provider: integ.whatsapp.provider, wabaStatus: integ.whatsapp.wabaStatus },
+      whatsapp: wa.describe(integ.whatsapp,false),
     };
   }
   return {
@@ -893,15 +833,7 @@ function sanitizeIntegrations(integ, isOwner) {
       crmTokenMasked: maskSecret(integ.megafon.crmToken),
       hasToken: !!integ.megafon.crmToken,
     },
-    whatsapp: {
-      enabled: !!integ.whatsapp.enabled,
-      provider: integ.whatsapp.provider || 'wazzup',
-      apiKeyMasked: maskSecret(integ.whatsapp.apiKey),
-      hasKey: !!integ.whatsapp.apiKey,
-      channelId: integ.whatsapp.channelId || '',
-      phoneDisplay: integ.whatsapp.phoneDisplay || '',
-      wabaStatus: integ.whatsapp.wabaStatus || 'pending_check',
-    },
+    whatsapp: wa.describe(integ.whatsapp,true),
   };
 }
 
@@ -1103,6 +1035,22 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     res.end(confirmation?cfg.confirmation:'ok');
     return true;
   }
+  if(pathname==='/api/webhooks/whatsapp'){
+    if(demo)return jsonOut(res,404,{ok:false});
+    const cfg=store.integrations.whatsapp;
+    if(req.method==='GET'){
+      const challenge=wa.verify(cfg,urlObj.searchParams);
+      res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end(challenge);return true;
+    }
+    if(req.method==='POST'){
+      const raw=await readBody(req);
+      wa.authenticate(cfg,raw,req.headers['x-hub-signature-256']);
+      let body;try{body=JSON.parse(raw)}catch{return jsonOut(res,400,{ok:false,error:'Неверный формат уведомления.'})}
+      wa.ingest(store,body,saveOpsDb);
+      return jsonOut(res,200,{ok:true});
+    }
+    return jsonOut(res,405,{ok:false});
+  }
   if(pathname.startsWith('/api/webhooks/')){
     const ch=pathname.slice('/api/webhooks/'.length);
     if(privateDemo || (!demo && !store.integrations[ch]?.enabled))return jsonOut(res,404,{ok:false});
@@ -1234,71 +1182,6 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     store.chats.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
     saveOpsDb();
     addAudit('MAX Bot API', 'system', `Новое сообщение в MAX: ${chat.clientName}`);
-    return jsonOut(res, 200, { ok: true, chatId: chat.id, orderId: chat.orderId });
-  }
-
-  if (pathname === '/api/webhooks/whatsapp' && req.method === 'POST') {
-    const raw = await readBody(req);
-    const body = parseReqBody(raw, req.headers['content-type'] || '');
-    // Wazzup v3 webhook verification ping
-    if (body.test === true) {
-      return jsonOut(res, 200, { ok: true });
-    }
-    // Wazzup v3 message delivery status callbacks (sent / delivered / read)
-    if (Array.isArray(body.statuses) && body.statuses.length && !Array.isArray(body.messages)) {
-      for (const st of body.statuses) {
-        for (const ch of store.chats) {
-          const target = (ch.messages || []).find((m) => m.externalId && m.externalId === st.messageId);
-          if (target) target.status = st.status || 'delivered';
-        }
-      }
-      saveOpsDb();
-      return jsonOut(res, 200, { ok: true });
-    }
-    const msg0 = Array.isArray(body.messages) ? body.messages[0] : body;
-    const phone = String(msg0.chatId || msg0.phone || body.clientPhone || '+7 915 410-22-90');
-    const extId = normPhone(phone) + '@c.us';
-    const text = String(msg0.text || body.text || 'Добрый день! Подскажите по записи на полировку.').trim();
-    const clientName = String(msg0.contact?.name || body.clientName || 'Клиент WhatsApp');
-    const carHint = String(body.carHint || 'Запрос WhatsApp');
-
-    let chat = store.chats.find((c) => c.channel === 'whatsapp' && (c.externalChatId === extId || normPhone(c.clientPhone) === normPhone(phone)));
-    if (!chat) {
-      chat = {
-        id: 'ch-wa-' + Date.now(),
-        channel: 'whatsapp',
-        externalChatId: extId,
-        listingTitle: 'WhatsApp Business API',
-        clientName,
-        clientPhone: phone,
-        carHint,
-        orderId: '',
-        unread: 0,
-        wabaWindowUntil: nowIso(24 * 60),
-        updatedAt: new Date().toISOString(),
-        messages: [],
-      };
-      store.chats.unshift(chat);
-    }
-    chat.wabaWindowUntil = nowIso(24 * 60); // Refresh 24h WABA window on client reply!
-    const waImgUrl = body.imageUrl || msg0.contentUri || '';
-    const attachments = waImgUrl ? [{ type: 'image', url: String(waImgUrl), name: 'Фото WhatsApp' }] : [];
-    chat.messages.push({ id: 'm-' + Date.now(), dir: 'in', text, at: new Date().toISOString(), sender: chat.clientName, ...(attachments.length ? { attachments } : {}) });
-    chat.unread = (chat.unread || 0) + 1;
-    chat.updatedAt = new Date().toISOString();
-    if (!store.crmState.orders.some(o=>o.id===chat.orderId && o.stage!=='ready')) {
-      if(chat.orderId) chat.pastOrders=[...new Set([...(chat.pastOrders||[]),chat.orderId])];
-      chat.orderId = createAutoPipelineLead(store, {
-        source: 'WhatsApp',
-        clientName: chat.clientName,
-        clientPhone: chat.clientPhone,
-        carModel: chat.carHint,
-        notes: `WhatsApp: ${text}`,
-      });
-    }
-    store.chats.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-    saveOpsDb();
-    addAudit('WhatsApp WABA', 'system', `Входящее WhatsApp (окно 24ч открыто): ${chat.clientName}`);
     return jsonOut(res, 200, { ok: true, chatId: chat.id, orderId: chat.orderId });
   }
 
@@ -1477,6 +1360,22 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res,200,{ok:true,integrations:sanitizeIntegrations(integrations,true)});
   }
 
+  const waMedia=pathname.match(/^\/api\/ops\/wa-media\/(\d{1,32})$/);
+  if(waMedia && req.method==='GET'){
+    const cfg=store.integrations.whatsapp;
+    if(demo||!cfg.enabled||!store.chats.some(c=>c.waPhoneId===cfg.phoneId&&c.messages.some(m=>m.attachments?.some(a=>a.mediaId===waMedia[1]))))return jsonOut(res,404,{ok:false});
+    const image=await wa.downloadImage(cfg,waMedia[1]);
+    res.writeHead(200,{'Content-Type':image.mime,'Content-Length':image.buffer.length,'Cache-Control':'private, max-age=300','X-Content-Type-Options':'nosniff'});res.end(image.buffer);return true;
+  }
+  if(pathname==='/api/ops/integrations/whatsapp/check' && req.method==='POST'){
+    if(!isOwner || !actor.authenticated)return jsonOut(res,403,{ok:false,error:'Войдите как владелец.'});
+    const old=store.integrations.whatsapp, checked=await wa.check(old);
+    if(store.integrations.whatsapp!==old)return jsonOut(res,409,{ok:false,error:'Настройки изменились, повторите проверку.'});
+    const integrations={...store.integrations,whatsapp:{...old,...checked}};
+    saveOpsDb({...store,integrations});store.integrations=integrations;
+    return jsonOut(res,200,{ok:true,integrations:sanitizeIntegrations(integrations,true),message:'Номер и токен проверены. Проверьте подписку Webhook и обмен сообщениями.'});
+  }
+
   // Bootstrap all ops data (supports lightweight ?rev=N polling!)
   if (pathname === '/api/ops/bootstrap' && req.method === 'GET') {
     refreshBalances(store);
@@ -1581,20 +1480,20 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const savedImages = [];
     for (const item of rawImages) {
       if (item?.dataUrl) {
-        const saved = saveChatImageDataUrl(item.dataUrl, item.name, chat.channel==='whatsapp'?store.security.mediaSecret:'');
+        const saved = saveChatImageDataUrl(item.dataUrl, item.name);
         if (saved) savedImages.push(saved);
       } else if (item?.url && /^(assets\/|\/api\/ops\/media\/|https?:\/\/)/i.test(String(item.url))) {
-        const img=chat.channel==='vk'?orderPhoto(chat,item.url):{url:String(item.url)};
+        const img=['vk','whatsapp'].includes(chat.channel)?orderPhoto(chat,item.url):{url:String(item.url)};
         if(img)savedImages.push({...img,type:'image',name:String(item.name||'Фото').slice(0,80)});
       }
     }
 
     if (rawImages.length!==savedImages.length)return jsonOut(res,422,{ok:false,error:'Проверьте фото. Поддерживаются файлы до 3,5 МБ.'});
-    if (!text && !savedImages.length) {
+    if (!text && !savedImages.length && !(chat.channel==='whatsapp'&&body.asTemplate)) {
       return jsonOut(res, 400, { ok: false, error: 'Введите текст или прикрепите фото' });
     }
 
-    if (chat.channel === 'whatsapp' && chat.wabaWindowUntil && new Date(chat.wabaWindowUntil).getTime() < Date.now() && !body.asTemplate) {
+    if (chat.channel === 'whatsapp' && !(Date.parse(chat.wabaWindowUntil)>Date.now()) && !body.asTemplate) {
       return jsonOut(res, 409, { ok: false, wabaExpired: true, error: '24-часовое окно WhatsApp закрыто: отправьте одобренный шаблон WABA' });
     }
 
@@ -1612,11 +1511,8 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     if (chat.channel === 'avito') delivery = await dispatchAvitoReply(chat, text, savedImages);
     else if (chat.channel === 'max') delivery = await dispatchMaxReply(chat, text, savedImages);
     else if (chat.channel === 'whatsapp') {
-      delivery = await dispatchWhatsappReply(chat, text, savedImages, publicOrigin, {
-        asTemplate: Boolean(body.asTemplate),
-        templateGuid: body.templateGuid || '',
-        templateValues: Array.isArray(body.templateValues) ? body.templateValues : [chat.clientName || 'Клиент'],
-      });
+      if(body.asTemplate&&!body.templateId)return jsonOut(res,422,{ok:false,error:'Выберите одобренный шаблон в чате.'});
+      delivery=await wa.send(store.integrations.whatsapp,chat,text,savedImages,body.asTemplate?String(body.templateId):'');
     }
 
     }
@@ -1633,7 +1529,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const msg = {
       id: 'm-' + Date.now(),
       dir: 'out',
-      text,
+      text:delivery.text || text,
       at: new Date().toISOString(),
       sender: senderName,
       senderRole,
@@ -1848,13 +1744,11 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       if (d.crmToken) store.integrations.megafon.crmToken = String(d.crmToken).trim();
       addAudit(actor.user?.name, 'owner', `Обновил настройки МегаФон ВАТС API (${store.integrations.megafon.enabled ? 'вкл' : 'выкл'})`);
     } else if (ch === 'whatsapp') {
-      store.integrations.whatsapp.enabled = Boolean(d.enabled);
-      if (d.provider) store.integrations.whatsapp.provider = String(d.provider).trim();
-      if (d.apiKey) store.integrations.whatsapp.apiKey = String(d.apiKey).trim();
-      if (d.channelId !== undefined) store.integrations.whatsapp.channelId = String(d.channelId).trim();
-      if (d.phoneDisplay !== undefined) store.integrations.whatsapp.phoneDisplay = String(d.phoneDisplay).trim();
-      if (d.wabaStatus) store.integrations.whatsapp.wabaStatus = String(d.wabaStatus).trim();
-      addAudit(actor.user?.name, 'owner', `Обновил настройки WhatsApp WABA (${store.integrations.whatsapp.provider})`);
+      const cfg=wa.settings(store.integrations.whatsapp,d);
+      const integrations={...store.integrations,whatsapp:cfg};
+      saveOpsDb({...store,integrations});store.integrations=integrations;
+      addAudit(actor.user?.name,'owner',cfg.enabled?'Включён WhatsApp Cloud API':'WhatsApp отключён');
+      return jsonOut(res,200,{ok:true,integrations:sanitizeIntegrations(integrations,true)});
     } else {
       return jsonOut(res, 400, { ok: false, error: 'Неизвестный канал' });
     }
@@ -1898,38 +1792,26 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
         });
         webhookSubscribed = wr.ok;
       }
-      // Pull latest chats history from Avito
-      let imported = 0;
-      const lr = await fetch(`https://api.avito.ru/messenger/v2/accounts/${encodeURIComponent(cfg.userId)}/chats?limit=20`, {
-        headers: { Authorization: `Bearer ${cfg.oauthToken}` },
-      });
-      if (lr.ok) {
-        const lj = await lr.json();
-        for (const c of (lj.chats || [])) {
-          if (store.chats.some((x) => x.channel === 'avito' && x.externalChatId === c.id)) continue;
-          const other = (c.users || []).find((u) => String(u.id) !== String(cfg.userId));
-          const lastText = c.last_message?.content?.text || 'Диалог из Авито';
-          store.chats.unshift({
-            id: 'ch-avito-' + c.id,
-            channel: 'avito',
-            externalChatId: c.id,
-            listingTitle: c.context?.value?.title || 'Объявление Авито',
-            clientName: other?.name || 'Клиент Авито',
-            clientPhone: '',
-            carHint: c.context?.value?.title || 'Запрос с Авито',
-            orderId: '',
-            unread: c.last_message?.direction === 'in' ? 1 : 0,
-            wabaWindowUntil: null,
-            updatedAt: c.updated ? new Date(c.updated * 1000).toISOString() : new Date().toISOString(),
-            messages: [{ id: 'm-av-' + Date.now() + imported, dir: c.last_message?.direction === 'out' ? 'out' : 'in', text: lastText, at: new Date().toISOString(), sender: other?.name || 'Клиент Авито' }],
-          });
-          imported += 1;
-        }
+      // Import every page available from the API; never delete existing conversations.
+      let imported=0;
+      const listing=await listAvitoChats(cfg);
+      for(const c of listing.chats){
+        if(store.chats.some(x=>x.channel==='avito'&&String(x.externalChatId)===String(c.id)))continue;
+        const other=(c.users||[]).find(u=>String(u.id)!==String(cfg.userId));
+        const last=c.last_message;
+        const lastText=String(last?.content?.text||'').trim();
+        const time=Number(c.updated)*1000;
+        const updatedAt=new Date(Number.isFinite(time)&&time>0?time:Date.now()).toISOString();
+        const messages=last?[{id:'m-av-'+crypto.randomUUID(),externalId:String(last.id||''),dir:last.direction==='out'?'out':'in',text:lastText||'[Сообщение Авито]',at:updatedAt,sender:last.direction==='out'?'Студия':other?.name||'Клиент Авито'}]:[];
+        store.chats.push({id:'ch-avito-'+String(c.id),channel:'avito',externalChatId:String(c.id),listingTitle:c.context?.value?.title||'Объявление Авито',clientName:other?.name||'Клиент Авито',clientPhone:'',carHint:c.context?.value?.title||'Запрос с Авито',orderId:'',unread:last?.direction==='in'?1:0,wabaWindowUntil:null,updatedAt,messages});
+        imported++;
       }
+      store.chats.sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
+      const warning=listing.error||(listing.limited?'Достигнут предел пагинации Авито; ранее сохранённые диалоги не удалены.':'');
       cfg.enabled = true;
       saveOpsDb();
       addAudit(actor.user?.name, 'owner', `Синхронизировал Авито API (вебхук: ${webhookSubscribed ? 'да' : 'нужен HTTPS'}, импорт чатов: ${imported})`);
-      return jsonOut(res, 200, { ok: true, webhookSubscribed, imported });
+      return jsonOut(res, 200, { ok: true, webhookSubscribed, imported, total:store.chats.filter(c=>c.channel==='avito').length, complete:listing.complete, warning });
     } catch (e) {
       return jsonOut(res, 502, { ok: false, error: 'Ошибка сети Авито: ' + e.message });
     }

@@ -120,3 +120,12 @@ test('VK chat, first lead and Long Poll cursor commit together and recover after
   const updated=commit(snapshot.crmState,edit(snapshot.crmState.orders[0],{stage:'inspect'}));
   assert.equal(Studio.boardOrders(updated.orders)[0].id,snapshot.chats[0].orderId);
 });
+
+test('Avito chat list traverses pages and exposes partial failures',async()=>{
+  const {listChats}=await import('../avito-import.mjs');
+  const cfg={userId:'123',oauthToken:'synthetic'};
+  const offsets=[];
+  const fetcher=async url=>{const offset=Number(new URL(url).searchParams.get('offset'));offsets.push(offset);return new Response(JSON.stringify({chats:Array.from({length:Math.min(100,235-offset)},(_,i)=>({id:String(offset+i)}))}));};
+  const result=await listChats(cfg,fetcher);assert.deepEqual(offsets,[0,100,200]);assert.equal(result.chats.length,235);assert.equal(result.complete,true);
+  const incomplete=await listChats(cfg,async url=>new URL(url).searchParams.get('offset')==='0'?fetcher(url):new Response('{}',{status:429}));assert.equal(incomplete.chats.length,100);assert.equal(incomplete.complete,false);assert.match(incomplete.error,/429/);
+});
