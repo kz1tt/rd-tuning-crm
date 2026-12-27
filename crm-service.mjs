@@ -58,7 +58,7 @@ export function applyChanges(state,commands,user,at=new Date().toISOString()){
     }
     const row=old?{...old}:{id,createdAt:at};
     for(const [field,value] of Object.entries(values)){
-      if(D.serverFields.has(field)||field==='id')continue;
+      if(D.serverFields.has(field)||field==='id'||field==='bonusRedeemed')continue;
       if(kind==='orders'&&!owner && (staffCosts.includes(field)||master&&masterLocked.includes(field)))continue;
       if(old&&(!Object.hasOwn(was,field)||!D.eq(old[field],was[field])&&!D.eq(old[field],value)))conflict();
       row[field]=value;

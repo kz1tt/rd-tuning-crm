@@ -546,7 +546,7 @@ body:has(#role-master.active) #kpi-grid .kpi-card:last-child { --icon: url("data
 .kanban {
   grid-area: board;
   display: grid;
-  grid-template-columns: repeat(5, minmax(190px, 1fr));
+  grid-template-columns: repeat(var(--board-columns,5), minmax(190px, 1fr));
   gap: clamp(10px, 1vw, 22px);
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -1188,7 +1188,7 @@ body:has(.drawer-backdrop.open, .modal-backdrop.open) { overflow: hidden; }
   }
   .bay-strip::-webkit-scrollbar { display: none; }
   .bay-capsule, .col { scroll-snap-align: start; }
-  .kanban { grid-template-columns: repeat(5, minmax(235px, 1fr)); gap: 14px; }
+  .kanban { grid-template-columns: repeat(var(--board-columns,5), minmax(235px, 1fr)); gap: 14px; }
   .col-head { min-height: 23px; }
   .calc-layout, .analytics-grid, .int-grid { grid-template-columns: minmax(0, 1fr); }
   #view-pipeline .page-head > :first-child::after { width: 33%; }
@@ -1210,7 +1210,7 @@ body:has(.drawer-backdrop.open, .modal-backdrop.open) { overflow: hidden; }
   .kpi-label::before { display: none; }
   .kpi-value { font-size: 22px; }
   .page-title { font-size: 23px; }
-  .kanban { grid-template-columns: repeat(5, 245px); }
+  .kanban { grid-template-columns: repeat(var(--board-columns,5), 245px); }
   #view-pipeline .page-head > :first-child::after { top: 0; }
 }
 @media (max-width: 700px) {
@@ -1236,7 +1236,7 @@ body:has(.drawer-backdrop.open, .modal-backdrop.open) { overflow: hidden; }
   .kpi-label::before { display: block; }
   .kanban-tools { min-width: 0; }
   #master-filter { width: 144px; padding-left: 10px; background-image: var(--arrow); background-position: right 8px center; }
-  .kanban { grid-template-columns: repeat(5, min(77vw, 292px)); gap: 12px; }
+  .kanban { grid-template-columns: repeat(var(--board-columns,5), min(77vw, 292px)); gap: 12px; }
   .col { gap: 10px; }
   .order-body { min-height: auto; }
   .order-client { font-size: 12.5px; }
@@ -5547,4 +5547,28 @@ body[data-demo="false"] :is([data-sim-ch],#btn-sim-b24-lead,#btn-sim-tg-lead,#bt
 .film-amount small.is-spent {
   color: #f87171;
   font-weight: 600;
+}
+
+.ch-vk{background:#0077ff;color:#fff}
+.vk-panel{min-width:0}
+.vk-panel .page-sub{margin:8px 0 14px;line-height:1.55}
+.vk-panel .ops-check-row{margin:14px 0}
+.vk-panel .ops-api-foot,.vk-panel .section-title{flex-wrap:wrap;gap:10px}
+.vk-panel .st-badge{white-space:normal;overflow-wrap:anywhere}
+.vk-panel .field{min-width:0}
+.vk-send-error{padding:10px;color:var(--danger);font-size:13px}
+@media(max-width:640px){
+ .vk-panel .field-row{display:block}
+ .vk-panel .input{font-size:16px}
+ .vk-panel .btn{min-height:44px}
+}
+
+.kanban[data-board-mode="home"] { --board-columns:4 }
+#view-pipeline .page-head > :first-child { display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px }
+#board-switch { flex-shrink:0; position:relative }
+#board-switch .seg-btn { min-height:34px }
+.order-source.src-vk { background:#126fde; color:white }
+@media(max-width:620px){
+  #board-switch { width:100% }
+  #board-switch .seg-btn { flex:1 1 50%; min-height:38px }
 }

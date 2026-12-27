@@ -1034,7 +1034,7 @@ export const server = http.createServer(async (req, res) => {
   }
 
   let relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  const webFiles=['index.html','styles.css','app.js','ops-module.js','crm-domain.js','crm-sync.js','manifest.webmanifest','favicon.ico'];
+  const webFiles=['index.html','styles.css','app.js','ops-module.js','vk-ui.js','crm-domain.js','crm-sync.js','manifest.webmanifest','favicon.ico'];
   if (!webFiles.includes(relPath) && !/^assets\/[a-zA-Z0-9_-]+\.(jpg|svg|png)$/.test(relPath)) {
     res.writeHead(404);
     return res.end('Not found');

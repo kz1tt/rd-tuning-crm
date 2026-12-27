@@ -100,6 +100,7 @@
   let cfg = loadCfg();
   let state={orders:[],clients:[],rolls:[],settings:[]};
   let activeView = 'pipeline';
+  let boardMode = 'home';
   let activeOrderId = null;
   let calcClassId = 'suv';
   let calcSelected = new Set(['ppf_risk', 'ceramic']);
@@ -768,7 +769,7 @@
     const text = [
       `${win.title}: ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
       `Период: ${win.dateBadge}`,
-      `Активных машин: ${state.orders.filter(o => !Studio.finished(o)).length} (занято боксов: ${busyBays}/${BAYS.length})`,
+      `Активных машин: ${state.orders.filter(o => Studio.accepted(o)&&!Studio.finished(o)).length} (занято боксов: ${busyBays}/${BAYS.length})`,
       `${win.cashLabel}: ${rub(stat.cash)}`,
       `Расход плёнки (закупка): ${rub(stat.film)} (${stat.meters.toFixed(1)} м)`,
       ...(Number(cfg.taxPct) > 0 ? [`Налог (${cfg.taxPct}%): ${rub(stat.tax)}`] : []),
@@ -831,7 +832,7 @@
 
     const activeInts = Number(Boolean(cfg.aiConnected));
     const opsIntCount = window.OPS_MODULE?.getConnectedApiCount?.() || 0;
-    document.getElementById('nav-int-badge').textContent = `${activeInts + opsIntCount}/5`;
+    document.getElementById('nav-int-badge').textContent = `${activeInts + opsIntCount}/6`;
     const rc = document.getElementById('nav-count-rolls');
     if (rc) rc.textContent = (state.rolls || []).length;
   }
@@ -970,6 +971,7 @@
       const el = document.getElementById(id);
       if (el) el.classList.toggle('hidden-role', masterMode);
     });
+    if(masterMode && boardMode==='all'){boardMode='home';mobileStageFilter='all'}
     if (masterMode && ['inbox', 'rolls', 'clients', 'analytics', 'security', 'integrations'].includes(activeView)) {
       switchView('pipeline');
     } else if (managerMode && ['rolls', 'analytics', 'security', 'integrations'].includes(activeView)) {
@@ -991,6 +993,13 @@
     const masterMode = isMasterMode();
     BAYS.forEach((bay) => {
       const order=state.orders.find(o=>Number(o.bayId)===bay.id&&Studio.active(o));
+      if(order && reservedOnly(order)){
+        const reserved=document.createElement('div');
+        reserved.className='bay-capsule is-busy';
+        reserved.innerHTML=`<div class="bay-info"><div class="bay-top">${esc(bay.name)} · ${esc(bay.spec)}</div><div class="bay-car">Время забронировано</div></div>`;
+        strip.appendChild(reserved);
+        return;
+      }
       const isForeign = Boolean(masterMode && order && order.masterName !== activeMasterName);
       const prog = order ? calcOrderProgress(order) : null;
       const btn = document.createElement('button');
@@ -1026,14 +1035,15 @@
   }
 
   function renderKpis() {
-    const visible = getVisibleOrders();
+    const accepted=Studio.boardOrders(getVisibleOrders());
+    const visible=accepted.filter(o=>!Studio.finished(o));
     const totalRev = visible.reduce((s, o) => s + (Number(o.price) || 0), 0);
     const totalProfit = visible.reduce((s, o) => s + calcOrderEcon(o).profit, 0);
     const totalFilmM = visible.filter(o=>Studio.mode(o)==='used').reduce((s, o) => s + calcOrderEcon(o).totalMeters, 0);
     const totalMasterPay = visible.reduce((s, o) => s + calcOrderEcon(o).masterPay, 0);
     const avgMargin = totalRev > 0 ? Math.round((totalProfit / totalRev) * 100) : 0;
-    const busyBays=BAYS.filter(b=>state.orders.some(o=>+o.bayId===b.id&&Studio.active(o))).length;
-    const vipDue = state.clients.filter((c) => c.nextTouchDays <= 0).length;
+    const busyBays=BAYS.filter(b=>visible.some(o=>+o.bayId===b.id&&Studio.active(o))).length;
+    const vipDue = Studio.customers(state).filter(c=>c.nextTouchDays!=null && c.nextTouchDays<=0).length;
 
     document.getElementById('nav-count-orders').textContent = visible.length;
     document.getElementById('nav-count-vip').textContent = vipDue;
@@ -1077,8 +1087,8 @@
     }
 
     if (isManagerMode()) {
-      const readyCnt = visible.filter((o) => o.stage === 'ready').length;
-      const newCnt = visible.filter((o) => o.stage === 'new').length;
+      const readyCnt = accepted.length-visible.length;
+      const inspectCnt=visible.filter(o=>o.stage==='inspect').length;
       document.getElementById('kpi-grid').innerHTML = `
         <div class="kpi-card">
           <div class="kpi-label">Заказы в работе</div>
@@ -1097,9 +1107,9 @@
           </div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Новые заявки</div>
-          <div class="kpi-value">${newCnt}</div>
-          <div class="kpi-foot">Ожидают записи</div>
+          <div class="kpi-label">На приёмке</div>
+          <div class="kpi-value">${inspectCnt} авто</div>
+          <div class="kpi-foot">Приёмка и осмотр</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Готово к выдаче</div>
@@ -1112,9 +1122,9 @@
 
     document.getElementById('kpi-grid').innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Поступило сегодня</div>
-        <div class="kpi-value">${rub(cashFor(Studio.day(),Studio.day()))}</div>
-        <div class="kpi-foot">К оплате по заказам ${rub(state.orders.reduce((s,o)=>s+Studio.due(o),0))}</div>
+        <div class="kpi-label">Сегодня по принятым авто</div>
+        <div class="kpi-value">${rub(accepted.reduce((sum,o)=>sum+Studio.payments(o,Studio.day(),Studio.day()),0))}</div>
+        <div class="kpi-foot">К оплате по заказам ${rub(accepted.reduce((s,o)=>s+Studio.due(o),0))}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Плановая маржа заказов</div>
@@ -1133,9 +1143,9 @@
         </div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Спящие VIP на возврат</div>
-        <div class="kpi-value">${vipDue} авто</div>
-        <div class="kpi-foot alert">Пора звать на обновление керамики/PPF</div>
+        <div class="kpi-label">Пора связаться</div>
+        <div class="kpi-value">${vipDue} чел.</div>
+        <div class="kpi-foot alert">Клиенты к контрольному визиту</div>
       </div>
     `;
   }
@@ -1143,12 +1153,25 @@
   function renderMasterFilter() {
     const sel = document.getElementById('master-filter');
     const cur = sel.value || 'all';
-    const masters = [...new Set(state.orders.map((o) => o.masterName).filter(Boolean))];
+    const masters = [...new Set(Studio.boardOrders(getVisibleOrders(),boardMode).map(o=>o.masterName).filter(Boolean))];
     sel.innerHTML = '<option value="all">Все мастера</option>' + masters.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
     if (masters.includes(cur)) sel.value = cur;
   }
 
   let mobileStageFilter = 'all';
+  function selectBoard(scope='home'){
+    boardMode=scope==='all'&&!isMasterMode()?'all':'home';
+    mobileStageFilter='all';
+    document.getElementById('order-search').value='';
+    document.getElementById('master-filter').value='all';
+    renderMasterFilter();
+    renderBayStrip();
+    renderKanban();
+    document.getElementById('kanban-board').scrollLeft=0;
+    document.getElementById('stage-pills').scrollLeft=0;
+  }
+  function reservedOnly(o){return boardMode==='home' && !Studio.accepted(o)}
+
 
   // Progressive clockwise status pie SVG icon (0% -> 25% -> 50% -> 75% -> checkmark, @tranmautritam craft)
   const STAGE_PIE_PCT = { new: 0, inspect: 25, work: 50, qc: 75, ready: 100 };
@@ -1188,11 +1211,19 @@
     const pillsWrap = document.getElementById('stage-pills');
     board.innerHTML = '';
 
+    board.dataset.boardMode=boardMode;
+    document.querySelectorAll('[data-board]').forEach(btn=>{
+      const selected=btn.dataset.board===boardMode;
+      btn.classList.toggle('is-active',selected);
+      btn.setAttribute('aria-pressed',String(selected));
+    });
+    const orders=Studio.boardOrders(getVisibleOrders(),boardMode);
     const stageCounts = [];
     let totalShown = 0;
 
     STAGES.forEach((st) => {
-      const colOrders = state.orders.filter((o) => {
+      if(boardMode==='home' && st.id==='new')return;
+      const colOrders = orders.filter((o) => {
         if (o.stage !== st.id) return false;
         if (master !== 'all' && o.masterName !== master) return false;
         if (q) {
@@ -1245,7 +1276,7 @@
         const prepay = Number(o.prepayment) || 0;
         const bayObj = BAYS.find((b) => b.id === Number(o.bayId));
         const srcLow = String(o.source || '').toLowerCase();
-        const srcClass = srcLow.includes('авито') || srcLow.includes('avito')
+        const srcClass = srcLow.includes('вконтакте')?'src-vk':srcLow.includes('авито') || srcLow.includes('avito')
           ? 'src-avito'
           : srcLow === 'max'
             ? 'src-max'
@@ -1396,7 +1427,7 @@
     const hours = [9, 11, 13, 15, 17, 19, 21];
     const hoursHeadHtml = hours.map((h) => `<span>${String(h).padStart(2, '0')}:00</span>`).join('');
 
-    const totalBookedHours=Number((activeOrders.reduce((sum,o)=>sum+Studio.slot(o).end-Studio.slot(o).start,0)/60).toFixed(1));
+    const totalBookedHours=Number((activeOrders.filter(o=>!reservedOnly(o)).reduce((sum,o)=>sum+Studio.slot(o).end-Studio.slot(o).start,0)/60).toFixed(1));
     const freeRoomItems=[];
     const baySlots=filteredBays.map(bay=>{
       const bookings=activeOrders.filter(o=>+o.bayId===bay.id);
@@ -1418,6 +1449,7 @@
           const widthPct = ((blk.endH - blk.startH) / 12) * 100;
           const tone = blk.order.stage === 'qc' ? 'is-qc' : blk.order.stage === 'work' ? 'is-work' : 'is-in';
           const timeLbl=Studio.clock(Studio.slot(blk.order).start)+'-'+Studio.clock(Studio.slot(blk.order).end);
+          if(reservedOnly(blk.order))return `<div class="tl-block is-in" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%"><span class="tl-block-car">Забронировано</span><span class="tl-block-time">${timeLbl}</span></div>`;
           const title = blk.isForeign ? `Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
           return `
             <button type="button" class="tl-block ${tone}" data-tl-order="${esc(blk.order.id)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${esc(title)} · ${timeLbl}">
@@ -1507,7 +1539,7 @@
         const cells=days.map((label,i)=>{
           const day=Studio.day(new Date(),i);
           const bookings=state.orders.filter(o=>+o.bayId===bay.id&&Studio.occupied(o,day)).sort((a,b)=>Studio.slot(a).start-Studio.slot(b).start);
-          const items=bookings.map(o=>`<button class="wk-entry" data-tl-order="${esc(o.id)}"><span>${Studio.clock(Studio.slot(o).start)}-${Studio.clock(Studio.slot(o).end)}</span>${esc(o.carModel)}</button>`).join('');
+          const items=bookings.map(o=>reservedOnly(o)?`<div class="wk-entry"><span>${Studio.clock(Studio.slot(o).start)}-${Studio.clock(Studio.slot(o).end)}</span>Забронировано</div>`:`<button class="wk-entry" data-tl-order="${esc(o.id)}"><span>${Studio.clock(Studio.slot(o).start)}-${Studio.clock(Studio.slot(o).end)}</span>${esc(o.carModel)}</button>`).join('');
           const free=freeIntervals(bookings);
           const add=free.length?`<button class="wk-add" data-tl-book-bay="${bay.id}" data-offset="${i}" data-start="${free[0][0]}" data-end="${free[0][1]}">+ Свободно</button>`:'';
           return `<td class="${bookings.length?'wk-busy':'wk-free'}">${items}${add}</td>`;
@@ -2498,57 +2530,21 @@
     const grid = document.getElementById('vip-grid');
     grid.innerHTML = '';
 
-    // Merge static VIP clients + live cars from state.orders (supports multiple cars per client!)
-    const byKey = new Map();
-    state.clients.forEach((c) => {
-      const key = (c.phone || c.name).replace(/\D/g, '') || c.name.toLowerCase();
-      byKey.set(key, { ...c, cars: [c.car + (c.plate ? ' · ' + c.plate : '')] });
-    });
-    state.orders.forEach((o) => {
-      if (!o.clientName || o.clientName.startsWith('Заявка')) return;
-      const key = String(o.clientPhone||'').replace(/\D/g,'').replace(/^8(\d{10})$/,'7$1') || o.clientName.toLowerCase();
-      const carLabel = o.carModel + (o.carPlate ? ' · ' + o.carPlate : '');
-      if (byKey.has(key)) {
-        const entry = byKey.get(key);
-        entry.ltv=(Number(entry.ltv)||0)+(Number(o.prepayment)||0);
-        if(o.completedAt)entry.visits=(entry.visits||0)+1;
-        if (!entry.cars.some((x) => x.startsWith(o.carModel))) {
-          entry.cars.push(carLabel);
-
-        }
-      } else {
-        byKey.set(key, {
-          id: 'CL-' + o.id,
-          name: o.clientName,
-          phone: o.clientPhone || '',
-          car: o.carModel,
-          plate: o.carPlate || '',
-          cars: [carLabel],
-          ltv: Number(o.prepayment) || 0,
-          visits: o.completedAt?1:0,
-          lastService: (o.services || [])[0] || 'Детейлинг',
-          lastVisitDate: o.completedAt?new Date(o.completedAt).toLocaleDateString('ru-RU'):'Активный заказ',
-          nextTouchDays: 14,
-          touchReason: 'Контрольный осмотр через 14 дней после выдачи авто',
-          vip: (Number(o.price) || 0) >= 150000,
-        });
-      }
-    });
-
-    [...byKey.values()].forEach((c) => {
-      const isDue = c.nextTouchDays <= 0;
+    Studio.customers(state).forEach((c) => {
+      const isDue = c.nextTouchDays != null && c.nextTouchDays <= 0;
       const multiCars = c.cars && c.cars.length > 1;
       const card = document.createElement('article');
       card.className = 'panel client-card';
+      card.dataset.orders=JSON.stringify(c.orderIds);
       card.dataset.clientPhone = c.phone || '';
       card.dataset.clientName = c.name || '';
       card.innerHTML = `
         <div class="client-top">
           <div>
             <div class="client-name">${esc(c.name)} ${multiCars ? `<span class="pill pill-vip" style="margin-left:4px;">${c.cars.length} авто</span>` : ''}</div>
-            <div class="client-car">${multiCars ? c.cars.map((x) => esc(x)).join(' / ') : `${esc(c.car)} · <span class="mono">${esc(c.plate)}</span>`}</div>
+            <div class="client-car">${multiCars ? c.cars.map((x) => esc(x)).join(' / ') : `${esc(c.car)} · <span class="mono">${esc(c.plate||'')}</span>`}</div>
           </div>
-          <span class="pill ${isDue ? 'pill-due' : 'pill-ok'}">${isDue ? 'Пора вернуть' : 'Через ' + c.nextTouchDays + ' дн.'}</span>
+          <span class="pill ${isDue ? 'pill-due' : 'pill-ok'}">${isDue ? 'Пора вернуть' : c.nextTouchDays==null ? 'В работе' : 'Через ' + c.nextTouchDays + ' дн.'}</span>
         </div>
         <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-2);">
           <span>LTV: <strong class="mono" style="color:var(--ink);">${rub(c.ltv)}</strong> (${c.visits} виз.)</span>
@@ -2567,10 +2563,11 @@
         const box = card.querySelector(`#vip-msg-${c.id}`);
         box.style.display = 'block';
         box.textContent = 'Подбираем деликатное сообщение для VIP-клиента...';
-        const fallback = `${c.name.split(' ')[0]}, добрый день! С вами управляющий ${cfg.brand}.\n\nПосмотрели по истории обслуживания: на вашем ${c.car} делали «${c.lastService}» уже ${c.lastVisitDate}. Чтобы покрытие дальше держало сильный гидрофоб, рекомендуем заехать на плановую профилактику: для постоянных клиентов делаем комплексную мойку и обновление топа за 3 часа.\n\nПодсказать свободное окно на этой неделе?`;
-        const msg = await callGemini(`Напиши деликатное сообщение возврата от "${cfg.brand}" клиенту ${c.name} (${c.car}, ${c.lastService} ${c.lastVisitDate}). 3 предложения.`, fallback);
+        const balance=window.OPS_MODULE?.balanceFor?.(c.phone,c.name)?.balance||0;
+        const bonus=balance?' У вас на счёте '+rub(balance)+' бонусами.':'';
+        const purpose=c.nextTouchDays==null?'Уточним детали записи?':'Приглашаем на обслуживание. '+c.touchReason+'. Подобрать удобное время?';
+        const msg=c.name.split(' ')[0]+', добрый день! Это '+cfg.brand+'. '+c.car+'. '+purpose+bonus;
         c.lastMsg = msg;
-        saveState();
         box.textContent = msg;
         toast('Сообщение возврата готово');
       };
@@ -2847,7 +2844,7 @@
             </div>
             <div class="bento-sub-cell">
               <span>Активных машин</span>
-              <strong class="mono">${state.orders.filter((o) => !Studio.finished(o)).length}</strong>
+              <strong class="mono">${state.orders.filter(o => Studio.accepted(o)&&!Studio.finished(o)).length}</strong>
               <em>Всего в базе ${state.orders.length}</em>
             </div>
           </div>
@@ -3381,14 +3378,15 @@
     const accepted=saveState();
     closeNewOrderModal();
     renderAll();
-    accepted.then(ok=>{if(ok)toast('Добавлено: '+newOrder.carModel)});
+    accepted.then(ok=>{if(ok)toast(newOrder.stage==='new'?'Заявка сохранена в разделе «Вся воронка»':'Добавлено: '+newOrder.carModel)});
   }
 
   function closeNewOrderModal() {
     document.getElementById('new-order-modal').classList.remove('open');
   }
 
-  function switchView(viewId) {
+  function switchView(viewId,scope='home') {
+    if(viewId==='pipeline')selectBoard(scope);
     activeView = viewId;
     document.body.dataset.activeView = viewId;
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
@@ -3437,6 +3435,11 @@
 
   function init() {
     ensureDynamicContainers();
+    let calendarDay=Studio.day();
+    setInterval(()=>{
+      const latest=Studio.day();
+      if(latest!==calendarDay){calendarDay=latest;renderKpis();renderClients()}
+    },60000);
     document.body.dataset.activeView = activeView;
     renderAll();
     loadChannels();
@@ -3460,6 +3463,7 @@
     const scrim = document.getElementById('sidebar-scrim');
     if (scrim) scrim.onclick = () => toggleMobileSidebar(false);
 
+    document.querySelectorAll('[data-board]').forEach(btn=>{btn.onclick=()=>selectBoard(btn.dataset.board)});
     document.getElementById('studio-home').onclick = () => {
       switchView('pipeline');
       for (const id of ['kanban-board', 'stage-pills', 'bay-strip']) {
@@ -3584,7 +3588,7 @@
     const b24ConnBtn = document.getElementById('btn-b24-connect');
     if (b24ConnBtn) b24ConnBtn.onclick = connectBitrix24;
     const b24DemoBtn = document.getElementById('btn-b24-demo-pull');
-    if (b24DemoBtn) b24DemoBtn.onclick = () => { simulateBitrixPull(); switchView('pipeline'); };
+    if (b24DemoBtn) b24DemoBtn.onclick = () => { simulateBitrixPull(); switchView('pipeline','all'); };
 
     ['btn-daily-tg-top', 'btn-daily-tg-side', 'btn-daily-tg-fin'].forEach((id) => {
       const el = document.getElementById(id);
@@ -3627,7 +3631,7 @@
       state.orders.unshift(order);
       const accepted=saveState();
       renderAll();
-      switchView('pipeline');
+      switchView('pipeline','all');
       accepted.then(ok=>{if(ok)toast('Заявка из калькулятора добавлена в воронку')});
     };
 

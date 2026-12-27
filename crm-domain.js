@@ -14,6 +14,10 @@
   const eq = (a,b) => JSON.stringify(a??null) === JSON.stringify(b??null);
   const due = o => Math.max(0, (Number(o.price)||0)-(Number(o.bonusRedeemed)||0)-(Number(o.prepayment)||0));
   const finished = o => o.stage === 'ready';
+  const accepted = o => ['inspect','work','qc','ready'].includes(o.stage);
+  function boardOrders(orders,scope='home'){
+    return scope==='all'?orders:orders.filter(accepted);
+  }
   const occupied = (o, date=day()) => !!o.bayId && !finished(o) && (!o.slot || o.slot.day===date);
   const active = o => occupied(o) && (!o.slot || (nowMinutes()>=o.slot.start && nowMinutes()<o.slot.end));
   const slot = o => o.slot || {day:day(),start:540,end:1260};
@@ -76,6 +80,42 @@
       return d>=from && d<=to ? sum+Number(p.amount) : sum;
     },0);
   }
-  globalThis.Studio={keys,day,setZone(z){zone=z||zone},clock,minutes,nowMinutes,eq,due,finished,slot,occupied,active,
+  // Compare calendar dates in the studio's zone, not the manager's device zone.
+  function customers(state,now=new Date()){
+    const byKey=new Map();
+    const key=(phone,id)=>String(phone||'').replace(/\D/g,'').replace(/^8(\d{10})$/,'7$1') || 'order:'+id;
+    const label=(car,plate)=>car+(plate?' · '+plate:'');
+    for(const c of state.clients){
+      byKey.set(key(c.phone,c.id),{...c,cars:[label(c.car,c.plate)],orderIds:[]});
+    }
+    const today=Date.parse(day(now));
+    for(const o of state.orders){
+      if(!o.clientName || o.clientName.startsWith('Заявка'))continue;
+      const k=key(o.clientPhone,o.id);
+      const c=byKey.get(k)||{id:'CL-'+o.id,name:o.clientName,phone:o.clientPhone||'',
+        car:o.carModel,plate:o.carPlate,cars:[],orderIds:[],ltv:0,visits:0,nextTouchDays:null,
+        lastVisitDate:'Активный заказ',touchReason:'Контрольный осмотр после выдачи'};
+      c.orderIds.push(o.id);
+      const car=label(o.carModel,o.carPlate);
+      if(!c.cars.includes(car))c.cars.push(car);
+      c.ltv=(Number(c.ltv)||0)+(Number(o.prepayment)||0);
+      if(finished(o) && Number.isFinite(Date.parse(o.completedAt))){
+        c.visits=(c.visits||0)+1;
+        const at=Date.parse(o.completedAt);
+        if(c.latest==null || at>c.latest){
+          c.latest=at;
+          c.car=o.carModel;c.plate=o.carPlate;
+          c.lastService=o.services?.[0]||'Детейлинг';
+          const date=day(new Date(at));
+          c.lastVisitDate=date.split('-').reverse().join('.');
+          c.nextTouchDays=14-Math.round((today-Date.parse(date))/86400000);
+          c.touchReason='Контрольный осмотр через 14 дней после выдачи авто';
+        }
+      }
+      byKey.set(k,c);
+    }
+    return [...byKey.values()];
+  }
+  globalThis.Studio={accepted,boardOrders,customers,keys,day,setZone(z){zone=z||zone},clock,minutes,nowMinutes,eq,due,finished,slot,occupied,active,
     bookingError,inventory,mode,stockError,changes,payments,serverFields,meters};
 })();

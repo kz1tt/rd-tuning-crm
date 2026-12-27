@@ -46,7 +46,8 @@
         const item=queue[0];
         const res=await api(endpoint,{method:'PATCH',body:JSON.stringify(item.body),signal:AbortSignal.timeout(10000)});
         if(current!==key)return;
-        if(!res.ok&&(res.status>=500||res.status===401||res.blocked))throw Error();
+        if(res.ok ? !res.data?.ok || !res.data.state :
+          res.status>=500 || [401,408,429].includes(res.status) || res.blocked)throw Error();
         queue.shift();
         persist();
         if(res.ok) latest=res.data;
@@ -84,7 +85,7 @@
       const res=await api(endpoint+'?rev='+(force?0:revision),{signal:AbortSignal.timeout(9000)});
       if(snap!==epoch||queue.length||(!force&&B().editing()))return;
       if(res.authRequired||res.blocked)return;
-      if(!res.ok)throw Error();
+      if(!res.ok||!res.data?.ok||(!res.data.unchanged&&!res.data.state))throw Error();
       if(!res.data.unchanged)receive(res.data,force);
       else notify('online');
     }catch{notify('offline','Нет связи с сервером. Повторяем подключение…')}

@@ -6,7 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 const project=path.dirname(fileURLToPath(import.meta.url));
 if(!['studio','demo'].includes(process.env.CRM_MODE||'demo')) throw Error('CRM_MODE должен быть demo или studio.');
 export const demo=process.env.CRM_MODE!=='studio';
-export const dataDir=path.resolve(process.env.CRM_DATA_DIR || path.join(project,demo?'data/demo':'data/studio'));
+export const privateDemo=demo && process.env.CRM_DEMO_VK==='1';
+export const dataDir=path.resolve(process.env.CRM_DATA_DIR || path.join(project,privateDemo?'data/vk-demo':demo?'data/demo':'data/studio'));
 export const filename=path.join(dataDir,'studio.sqlite');
 export const mediaDir=path.join(dataDir,'uploads');
 export const backupDir=path.resolve(process.env.CRM_BACKUP_DIR || path.join(dataDir,'backups'));
@@ -90,6 +91,7 @@ export function exportSnapshot(data,folder=mediaDir) {
 export function restoreSnapshot(snapshot,dir=dataDir) {
   if(snapshot.format!=='rd-studio-1'||snapshot.mode!==(demo?'demo':'studio'))throw Error('Проверьте формат копии и CRM_MODE.');
   const data=validate(snapshot.data);
+  if(demo && !!data.security.privateDemo!==privateDemo)throw Error('Для этой копии проверьте CRM_DEMO_VK.');
   if(fs.existsSync(dir)&&fs.readdirSync(dir).length)throw Error('Для восстановления нужен новый пустой каталог CRM_DATA_DIR.');
   fs.mkdirSync(path.join(dir,'uploads'),{recursive:true});
   for(const [name,value] of Object.entries(snapshot.media||{})){

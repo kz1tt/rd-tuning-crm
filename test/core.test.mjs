@@ -81,3 +81,24 @@ test('A role-specific view does not erase purchase prices and salary',()=>{
   const edited=commit(start,edit(current,{notes:'По звонку',consumablesCost:0,masterPct:0}),{role:'manager'});
   assert.deepEqual([edited.orders[0].consumablesCost,edited.orders[0].masterPct],[8000,28]);
 });
+
+test('Main board excludes all new requests, including priced leads, while full funnel keeps them',()=>{
+  const rows=['new','inspect','work','qc','ready'].map((stage,i)=>({id:i,stage,price:i?10:50000}));
+  const home=Studio.boardOrders(rows);
+  assert.deepEqual(home.map(r=>r.stage),['inspect','work','qc','ready']);
+  assert.equal(home.filter(o=>!Studio.finished(o)).reduce((sum,o)=>sum+o.price,0),30);
+  assert.equal(Studio.boardOrders(rows,'all').length,5);
+  rows[0].stage='inspect';
+  assert.equal(Studio.boardOrders(rows).length,5);
+  rows[0].stage='new';
+  assert.equal(Studio.boardOrders(rows).length,4);
+});
+test('Follow-up is calculated from release date in the studio timezone',()=>{
+  const state=empty();
+  state.orders.push({id:'check',clientName:'Тест',clientPhone:'71111111111',stage:'ready',
+    completedAt:'2026-01-01T22:00:00Z',prepayment:5000,carModel:'Тест'});
+  const contact=when=>Studio.customers(state,new Date(when))[0];
+  assert.equal(contact('2026-01-01T22:02:00Z').nextTouchDays,14);
+  assert.equal(contact('2026-01-15T20:59:59Z').nextTouchDays,1);
+  assert.equal(contact('2026-01-15T21:00:00Z').nextTouchDays,0);
+});

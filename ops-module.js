@@ -2,6 +2,7 @@
   'use strict';
 
   const CHANNEL_META = {
+    vk: {label:'ВКонтакте', badgeClass:'ch-vk',note:'Сообщения сообщества'},
     avito: { label: 'Авито', badgeClass: 'ch-avito', note: 'Авито Messenger API' },
     max: { label: 'MAX', badgeClass: 'ch-max', note: 'MAX Business Bot API' },
     whatsapp: { label: 'WhatsApp', badgeClass: 'ch-wa', note: 'WhatsApp Business API' },
@@ -289,6 +290,7 @@
       return { ok: false, blocked: true, status: 403, data };
     }
     if (resp.status === 401 && data.authRequired) {
+      if(ops.sessionUser){ops.sessionUser=null;location.reload()}
       ops.security.requireLogin = true;
       CrmSync.reset();
       ops.sessionUser = null;
@@ -346,13 +348,6 @@
     const pKey = normPhone(phone);
     if (pKey && balances[pKey]) return { key: pKey, ...balances[pKey] };
     const lowName = String(name || '').trim().toLowerCase();
-    if (!pKey && lowName) {
-      for (const [k, v] of Object.entries(balances)) {
-        if (String(v.name || '').trim().toLowerCase() === lowName) {
-          return { key: k, ...v };
-        }
-      }
-    }
     return { key: pKey || lowName, name: name || 'Клиент', phone: phone || '', balance: 0, totalEarned: 0, totalSpent: 0 };
   }
 
@@ -415,7 +410,7 @@
 
   function getConnectedApiCount() {
     const it = ops.integrations || {};
-    return [it.avito?.enabled, it.max?.enabled, it.megafon?.enabled, it.whatsapp?.enabled].filter(Boolean).length;
+    return [it.vk?.enabled, it.avito?.enabled, it.max?.enabled, it.megafon?.enabled, it.whatsapp?.enabled].filter(Boolean).length;
   }
 
   async function refreshBootstrap({ silent = true, poll = false } = {}) {
@@ -445,7 +440,9 @@
     ops.staff = Array.isArray(d.staff) ? d.staff : [];
     ops.integrations = d.integrations || ops.integrations;
     ops.loyalty = d.loyalty || ops.loyalty;
+    const errors=new Map(ops.chats.filter(c=>c.sendError).map(c=>[c.id,c.sendError]));
     ops.chats = Array.isArray(d.chats) ? d.chats : [];
+    for(const c of ops.chats)if(errors.has(c.id))c.sendError=errors.get(c.id);
     ops.calls = Array.isArray(d.calls) ? d.calls : [];
     ops.auditLogs = Array.isArray(d.auditLogs) ? d.auditLogs : [];
     ops.incomingCall = (d.incomingCall && d.incomingCall.id !== ops.dismissedCallId) ? d.incomingCall : null;
@@ -480,7 +477,14 @@
     }
 
     await CrmSync.connect(d);
-    renderCurrentViewIfOps();
+    if(!poll && d.sessionUser?.role==='owner' && location.hash==='#vk'){
+      history.replaceState(null,'',location.pathname+location.search);
+      B().switchView('integrations');
+    }
+    if(poll && B().getActiveView?.()==='integrations'){
+      const status=document.getElementById('vk-status');
+      if(status)status.textContent=ops.integrations.vk?.status||'Демо';
+    }else if(!poll || !activeEl?.closest?.('#side-create-deal-form, #view-security form'))renderCurrentViewIfOps();
 
     if (wasInReply) {
       const inp = document.getElementById('chat-reply-input');
@@ -590,6 +594,7 @@
     const counts = {
       all: ops.chats.length,
       unread: ops.chats.filter((c) => Number(c.unread) > 0).length,
+      vk: ops.chats.filter(c=>c.channel==='vk').length,
       avito: ops.chats.filter((c) => c.channel === 'avito').length,
       max: ops.chats.filter((c) => c.channel === 'max').length,
       whatsapp: ops.chats.filter((c) => c.channel === 'whatsapp').length,
@@ -636,7 +641,7 @@
               <span class="msg-author">${esc(m.sender || (m.dir === 'out' ? 'Менеджер' : activeChat.clientName))}</span>
               ${m.dir === 'out' && m.senderRole ? `<span class="msg-role-tag">${m.senderRole === 'owner' ? 'Владелец' : 'Менеджер'}</span>` : ''}
               ${m.template ? '<span class="msg-role-tag is-tpl">Шаблон WABA</span>' : ''}
-              <span class="msg-time mono">${esc(fmtTime(m.at))}${m.dir === 'out' ? ` <span class="msg-tick ${m.status === 'read' ? 'is-read' : ''}">${m.status === 'delivered' || m.status === 'read' ? '✓✓' : '✓'}</span>` : ''}</span>
+              <span class="msg-time mono">${esc(fmtTime(m.at))}${m.dir === 'out' ? ` <span class="msg-tick ${m.status === 'read' ? 'is-read' : ''}">${m.status==='saved'?'Только в CRM':m.status==='delivered'||m.status==='read'?'✓✓':'✓'}</span>` : ''}</span>
             </div>
             ${imgsHtml}
             ${m.text ? `<div class="msg-text">${esc(m.text)}</div>` : ''}
@@ -650,6 +655,14 @@
         ? ((linkedOrder.photos && linkedOrder.photos.length ? linkedOrder.photos[linkedOrder.photos.length - 1].src : '') || '')
         : '';
 
+      if (ops.kpChatId !== activeChat.id) {
+        ops.pendingPhotos=[];
+        ops.draftText='';
+        ops.kpSelected=new Set(['ppf_risk']);
+        ops.kpChatId = activeChat.id;
+        ops.kpClassId = guessClassForCar(linkedOrder?.carModel || activeChat.carHint);
+      }
+
       const pendingStripHtml = ops.pendingPhotos.length
         ? `<div class="chat-attach-strip">${ops.pendingPhotos.map((p, idx) => `
             <div class="chat-attach-thumb">
@@ -658,11 +671,6 @@
             </div>
           `).join('')}</div>`
         : '';
-
-      if (ops.kpChatId !== activeChat.id) {
-        ops.kpChatId = activeChat.id;
-        ops.kpClassId = guessClassForCar(linkedOrder?.carModel || activeChat.carHint);
-      }
 
       const composerHtml = waba.isWaba && !waba.open
         ? `
@@ -681,7 +689,8 @@
         : `
           ${orderPhotoUrl ? `<div class="quick-reply-row"><button type="button" class="qr-chip is-photo-qr" id="btn-attach-order-photo">+ Фото из заказа #${esc(activeChat.orderId)}</button></div>` : ''}
           ${pendingStripHtml}
-          <form class="chat-composer" id="chat-reply-form">
+          ${activeChat.sendError?`<div role="alert" class="vk-send-error">${esc(activeChat.sendError)}</div>`:''}
+          <form class="chat-composer"  id="chat-reply-form">
             <input type="file" id="chat-photo-input" accept="image/*" multiple hidden />
             <button type="button" class="btn btn-ghost btn-attach-photo" id="btn-chat-attach-photo" title="Прикрепить фото">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 16-5-5-6 6-2.5-2.5L3 19"/></svg>
@@ -697,6 +706,7 @@
             <button type="button" class="btn btn-ghost btn-sm chat-back-mob" id="btn-chat-back-mob">← Чаты</button>
             <div>
               <div class="chat-thread-title">
+                ${activeChat.avatar ? `<img src="${esc(activeChat.avatar)}" referrerpolicy="no-referrer" width="30" height="30" style="border-radius:50%" alt="">` : ''}
                 <strong>${esc(activeChat.clientName)}</strong>
                 <span class="ch-pill ${ch.badgeClass}">${esc(ch.label)}</span>
               </div>
@@ -865,6 +875,7 @@
             <input type="text" id="chat-search-input" class="input" value="${esc(ops.chatSearch)}" placeholder="Поиск по чатам..." />
           </div>
           <div class="inbox-filters">
+            <button type="button" class="pf-chip ${ops.chatFilter==='vk'?'is-active':''}" data-ch-filter="vk">ВК ${counts.vk}</button>
             <button type="button" class="pf-chip ${ops.chatFilter === 'all' && !ops.unreadOnly ? 'is-active' : ''}" data-ch-filter="all">Все <span class="sp-cnt">${counts.all}</span></button>
             <button type="button" class="pf-chip ${ops.unreadOnly ? 'is-active' : ''}" id="btn-ch-unread-only">Новые <span class="sp-cnt">${counts.unread}</span></button>
             <button type="button" class="pf-chip ${ops.chatFilter === 'avito' ? 'is-active' : ''}" data-ch-filter="avito">Авито</button>
@@ -915,11 +926,6 @@
       };
     });
 
-    // Webhook simulators (hit REAL server webhook endpoints!)
-    container.querySelectorAll('[data-sim-ch]').forEach((btn) => {
-      btn.onclick = () => simulateInboundWebhook(btn.dataset.simCh);
-    });
-
     // Thread selection
     container.querySelectorAll('[data-chat-id]').forEach((btn) => {
       btn.onclick = async () => {
@@ -964,31 +970,19 @@
         openOrdBtn.onclick = () => B().openOrderDrawer?.(activeChat.orderId);
       }
 
-      const toOrdBtn = container.querySelector('#btn-chat-to-order');
-      if (toOrdBtn) {
-        toOrdBtn.onclick = async () => {
-          const chLbl = CHANNEL_META[activeChat.channel]?.label || activeChat.channel;
-          const lastIn = [...(activeChat.messages || [])].reverse().find((m) => m.dir === 'in');
-          const order = B().createOrderFromChannel?.({
-            carModel: activeChat.carHint || 'Новый авто (' + chLbl + ')',
-            clientName: activeChat.clientName,
-            clientPhone: activeChat.clientPhone,
-            services: ['Оклейка / Детейлинг (из ' + chLbl + ')'],
-            price: 0,
-            source: chLbl,
-            notes: lastIn ? `Запрос из ${chLbl}: ${lastIn.text}` : `Создано из чата ${chLbl}`,
-          });
-          if (order) {
-            activeChat.orderId = order.id;
-            await apiJson(`/api/ops/chats/${encodeURIComponent(activeChat.id)}/link`, {
-              method: 'POST',
-              body: JSON.stringify({ orderId: order.id }),
-            });
-            renderInbox();
-            toast(`Заказ #${order.id} создан в воронке из ${chLbl}`);
-          }
-        };
+      async function createDeal(fields={}){
+        const result=await apiJson(`/api/ops/chats/${encodeURIComponent(activeChat.id)}/deal`,{
+          method:'POST',body:JSON.stringify(fields)
+        });
+        if(!result.ok||!result.data?.orderId) return toast(result.data?.error||'Не удалось создать заявку');
+        activeChat.orderId=result.data.orderId;
+        ops.sideTab='deal';
+        await CrmSync.pull(true);
+        await refreshBootstrap();
+        toast(result.data.created?'Заявка №'+result.data.number+' создана в воронке':'Для этого чата уже есть заявка');
       }
+      const toOrdBtn = container.querySelector('#btn-chat-to-order');
+      if(toOrdBtn)toOrdBtn.onclick=()=>createDeal();
 
       container.querySelectorAll('.msg-photo-img').forEach((img) => {
         img.onclick = () => openChatLightbox(img.dataset.lightboxSrc, img.dataset.lightboxCap);
@@ -1171,30 +1165,11 @@
       if (createDealForm) {
         createDealForm.onsubmit = async (e) => {
           e.preventDefault();
-          const chLbl = CHANNEL_META[activeChat.channel]?.label || activeChat.channel;
           const carVal = (container.querySelector('#side-new-car')?.value || '').trim() || activeChat.carHint || 'Новый авто';
           const svcsRaw = (container.querySelector('#side-new-svcs')?.value || '').trim();
           const svcs = svcsRaw ? svcsRaw.split(',').map((s) => s.trim()).filter(Boolean) : ['Уточнить услуги'];
           const priceVal = Number(container.querySelector('#side-new-price')?.value) || 0;
-          const order = B().createOrderFromChannel?.({
-            carModel: carVal,
-            clientName: activeChat.clientName,
-            clientPhone: activeChat.clientPhone,
-            services: svcs,
-            price: priceVal,
-            source: chLbl,
-            notes: '',
-          });
-          if (order) {
-            activeChat.orderId = order.id;
-            activeChat.carHint = carVal;
-            await apiJson(`/api/ops/chats/${encodeURIComponent(activeChat.id)}/link`, {
-              method: 'POST',
-              body: JSON.stringify({ orderId: order.id }),
-            });
-            renderInbox();
-            toast(`Заявка #${order.id} создана в воронке`);
-          }
+          await createDeal({carModel:carVal,services:svcs,price:priceVal});
         };
       }
 
@@ -1246,26 +1221,7 @@
             renderInbox();
             toast(`Сделка #${activeChat.orderId} обновлена (${rub(built.total)})`);
           } else {
-            const chLbl = CHANNEL_META[activeChat.channel]?.label || activeChat.channel;
-            const order = B().createOrderFromChannel?.({
-              carModel: activeChat.carHint || 'Новый авто',
-              clientName: activeChat.clientName,
-              clientPhone: activeChat.clientPhone,
-              services: svcs,
-              price: built.total,
-              source: chLbl,
-              notes: '',
-            });
-            if (order) {
-              activeChat.orderId = order.id;
-              await apiJson(`/api/ops/chats/${encodeURIComponent(activeChat.id)}/link`, {
-                method: 'POST',
-                body: JSON.stringify({ orderId: order.id }),
-              });
-              ops.sideTab = 'deal';
-              renderInbox();
-              toast(`Создана сделка #${order.id} (${rub(built.total)})`);
-            }
+            await createDeal({services:svcs,price:built.total});
           }
         };
       }
@@ -1295,81 +1251,39 @@
     }
   }
 
-  async function sendChatReply(chat, text, asTemplate, images = []) {
-    const actor = getActiveStaffActor();
-    const role = B().getRole ? B().getRole() : 'owner';
-    const res = await apiJson(`/api/ops/chats/${encodeURIComponent(chat.id)}/reply`, {
-      method: 'POST',
-      body: JSON.stringify({
-        text,
-        images,
-        asTemplate: Boolean(asTemplate),
-        senderName: actor?.name || (role === 'owner' ? 'Владелец студии' : 'Менеджер'),
-        senderRole: role,
-      }),
+  const pendingReplies=new Map();
+  async function sendChatReply(chat,text,asTemplate,images=[]){
+    const signature=JSON.stringify([text,asTemplate,images]);
+    const old=pendingReplies.get(chat.id);
+    if(old?.busy)return;
+    const requestId=old?.signature===signature?old.requestId:CrmSync.uid();
+    pendingReplies.set(chat.id,{signature,requestId,busy:true});
+    const res=await apiJson('/api/ops/chats/'+encodeURIComponent(chat.id)+'/reply',{
+      method:'POST',body:JSON.stringify({requestId,text,images,asTemplate:Boolean(asTemplate)})
     });
-    if (res.blocked) return;
-    if (!res.ok || !res.data?.ok) {
-      toast(res.data?.error || 'Не удалось отправить сообщение');
+    if(res.blocked||res.authRequired){pendingReplies.delete(chat.id);return}
+    const current=ops.chats.find(c=>c.id===chat.id);
+    if(!res.ok||!res.data?.message){
+      pendingReplies.set(chat.id,{signature,requestId,busy:false});
+      if(current)current.sendError=res.data?.error||'Нет подтверждения отправки. Проверьте переписку.';
+      toast(current?.sendError||'Ошибка отправки');
       renderInbox();
       return;
     }
-    ops.pendingPhotos = [];
-    ops.draftText = '';
-    chat.messages.push(res.data.message);
-    chat.unread = 0;
-    chat.updatedAt = res.data.message.at;
+    pendingReplies.delete(chat.id);
+    if(ops.activeChatId===chat.id && ops.draftText.trim()===text.trim()){
+      ops.draftText='';ops.pendingPhotos=[];
+    }
+    const m=res.data.message;
+    if(current){
+      delete current.sendError;
+      if(!current.messages.some(x=>x.id===m.id))current.messages.push(m);
+      current.unread=0;
+      current.updatedAt=m.at;
+    }
     syncBadges();
     renderInbox();
-    const modeHint = res.data.delivery?.live ? 'отправлено через живой API' : 'сохранено в CRM';
-    const phNote = images.length ? ` + ${images.length} фото` : '';
-    toast(`Ответ в ${CHANNEL_META[chat.channel]?.label || chat.channel}${phNote} (${modeHint})`);
-  }
-
-  async function simulateInboundWebhook(channel) {
-    const samples = {
-      avito: {
-        chatId: 'avito_demo_' + Math.floor(100 + Math.random() * 899),
-        clientName: 'Александр М.',
-        clientPhone: '+7 916 408-72-19',
-        carHint: 'BMW X6 G06 2024',
-        listingTitle: 'Оклейка полиуретановой плёнкой PPF SunTek',
-        text: 'Добрый день! Сколько стоит оклеить зоны риска и лобовое на BMW X6? Прикрепил фото машины.',
-        imageUrl: 'assets/bmw-m4.jpg',
-      },
-      max: {
-        chatId: 'max_demo_' + Math.floor(100 + Math.random() * 899),
-        clientName: 'Кирилл Денисов',
-        clientPhone: '+7 926 710-44-31',
-        carHint: 'Li Auto L7 Ultra',
-        text: 'Здравствуйте! Пишу через MAX: нужна полная оклейка матовым полиуретаном и шумоизоляция арок.',
-      },
-      whatsapp: {
-        clientName: 'Игорь Савельев',
-        clientPhone: '+7 903 511-20-30',
-        carHint: 'Mercedes-AMG G63',
-        text: 'Добрый день! Подскажите, во сколько сегодня можно забрать Гелик? Хочу списать накопленные бонусы.',
-      },
-    };
-    const payload = samples[channel] || samples.avito;
-    const resp = await fetch(`/api/webhooks/${channel}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok && data.ok) {
-      await refreshBootstrap();
-      if (data.chatId) {
-        ops.activeChatId = data.chatId;
-        ops.chatFilter = 'all';
-        ops.activeInboxTab = 'chats';
-        ops.mobileThreadOpen = true;
-      }
-      renderInbox();
-      const ordTag = data.orderId ? ` · заявка #${data.orderId} сразу в воронке` : '';
-      toast(`Новое сообщение (${CHANNEL_META[channel]?.label || channel})${ordTag}`);
-    }
+    toast(res.data.delivery?.live?'Ответ принят каналом '+CHANNEL_META[chat.channel].label:'Сохранено только в демо. Клиенту не отправлено.');
   }
 
   function renderCallsPane(container) {
@@ -1588,7 +1502,7 @@
             <input type="number" id="lr-min-order" class="input mono" min="0" step="500" value="${Number(r.minOrderSum) || 0}" />
           </div>
           <div class="field" style="margin:0;justify-content:center;gap:8px;">
-            <label class="ops-check-row"><input type="checkbox" id="lr-auto-ready" ${r.autoCreditOnReady ? 'checked' : ''} /><span>Автоначисление на «Готово»</span></label>
+            <label class="ops-check-row"><input type="checkbox" id="lr-auto-ready" ${r.autoCreditOnReady ? 'checked' : ''} /><span>Начисление после готовности и полной оплаты</span></label>
             <label class="ops-check-row"><input type="checkbox" id="lr-enabled" ${r.enabled ? 'checked' : ''} /><span>Программа включена</span></label>
           </div>
         </div>
@@ -1649,7 +1563,9 @@
       const name = card.dataset.clientName || '';
       const acct = findClientBalance(phone, name);
       const clientCalls = ops.calls.filter((c) => (phone && normPhone(c.phone) === normPhone(phone)) || (name && c.clientName && c.clientName.toLowerCase() === name.toLowerCase()));
-      const clientChat = ops.chats.find((c) => (phone && normPhone(c.clientPhone) === normPhone(phone)) || (name && c.clientName && c.clientName.toLowerCase() === name.toLowerCase()));
+      const orders=JSON.parse(card.dataset.orders||'[]');
+      const clientChat = ops.chats.find(c=>orders.includes(c.orderId) || c.pastOrders?.some(id=>orders.includes(id))) ||
+        ops.chats.find(c=>normPhone(phone)&&normPhone(c.clientPhone)===normPhone(phone));
       const bar = document.createElement('div');
       bar.className = 'client-loyalty-bar';
       bar.innerHTML = `
@@ -1668,7 +1584,7 @@
       if (chatJump && clientChat) {
         chatJump.onclick = () => {
           ops.activeInboxTab = 'chats';
-          ops.activeChatId = clientChat.id;
+          ops.chatFilter='all';ops.unreadOnly=false;ops.chatSearch='';ops.activeChatId = clientChat.id;
           ops.mobileThreadOpen = true;
           B().switchView?.('inbox');
         };
@@ -1683,13 +1599,14 @@
           const res = await apiJson('/api/ops/loyalty/tx', {
             method: 'POST',
             body: JSON.stringify({
-              type: 'adjust',
+              type: 'adjust',requestId:CrmSync.uid(),
               phone: acct.phone || phone,
               clientName: acct.name || name,
               amount: 500,
               note: 'Ручное начисление владельцем',
             }),
           });
+          if(!res.ok){toast(res.data?.error||'Бонусы не начислены');return}
           if (res.ok && res.data?.ok) {
             ops.loyalty = res.data.loyalty;
             renderLoyaltyPanel();
@@ -1710,11 +1627,8 @@
     // 1. Call + Open Chat actions right below Client/Phone fields
     const actSlot = drawer.querySelector('#dr-ops-actions');
     if (actSlot) {
-      const matchChat = ops.chats.find((c) => (
-        (c.orderId && c.orderId === order.id) ||
-        (order.clientPhone && normPhone(c.clientPhone) === normPhone(order.clientPhone)) ||
-        (c.clientName && order.clientName && c.clientName.toLowerCase() === order.clientName.toLowerCase())
-      ));
+      const matchChat = ops.chats.find(c=>c.orderId===order.id || c.pastOrders?.includes(order.id)) ||
+        ops.chats.find(c=>normPhone(order.clientPhone)&&normPhone(c.clientPhone)===normPhone(order.clientPhone));
       actSlot.innerHTML = `
         ${order.clientPhone ? '<button type="button" class="btn btn-live btn-sm" id="btn-dr-megafon-call">Позвонить (МегаФон ВАТС)</button>' : ''}
         ${matchChat ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-dr-open-chat">Открыть чат (${esc(CHANNEL_META[matchChat.channel]?.label || matchChat.channel)})</button>` : ''}
@@ -1733,7 +1647,7 @@
         chatBtn.onclick = () => {
           document.getElementById('order-drawer-backdrop')?.classList.remove('open');
           ops.activeInboxTab = 'chats';
-          ops.activeChatId = matchChat.id;
+          ops.chatFilter='all';ops.unreadOnly=false;ops.chatSearch='';ops.activeChatId = matchChat.id;
           ops.mobileThreadOpen = true;
           B().switchView?.('inbox');
         };
@@ -1750,11 +1664,8 @@
         (pNorm && normPhone(c.phone) === pNorm) ||
         (lowName && c.clientName && c.clientName.toLowerCase() === lowName)
       ));
-      const matchedChat = ops.chats.find((c) => (
-        (c.orderId && c.orderId === order.id) ||
-        (pNorm && normPhone(c.clientPhone) === pNorm) ||
-        (lowName && c.clientName && c.clientName.toLowerCase() === lowName)
-      ));
+      const matchedChat = ops.chats.find(c=>c.orderId===order.id || c.pastOrders?.includes(order.id)) ||
+        ops.chats.find(c=>normPhone(order.clientPhone)&&normPhone(c.clientPhone)===normPhone(order.clientPhone));
       const acct = findClientBalance(order.clientPhone, order.clientName);
 
       if (matchedCalls.length || matchedChat) {
@@ -1805,8 +1716,8 @@
       const acct = findClientBalance(order.clientPhone, order.clientName);
       const price = Number(order.price) || 0;
       const maxAllowed=rules.enabled?Math.max(0,Math.min(Studio.due(order),acct.balance,Math.round(price*Number(rules.maxRedeemPct||0)/100)-Number(order.bonusRedeemed||0))):0;
-      const estCashback = rules.enabled && price >= (Number(rules.minOrderSum) || 0)
-        ? Math.round(price * ((Number(rules.cashbackPct) || 5) / 100))
+      const estCashback = rules.enabled && rules.autoCreditOnReady && price >= (Number(rules.minOrderSum) || 0)
+        ? Math.round((price-(order.bonusRedeemed||0))*Number(rules.cashbackPct||0)/100)
         : 0;
       const alreadyCredited = (ops.loyalty?.creditedOrderIds || []).includes(order.id);
 
@@ -1817,9 +1728,9 @@
               <div class="dr-loy-title">Программа лояльности клиента</div>
               <div class="dr-loy-sub">
                 Баланс: <strong class="mono" style="color:var(--ink);">${rub(acct.balance)}</strong>
-                · ${alreadyCredited
+                · ${!normPhone(order.clientPhone)?'Укажите телефон для бонусов':alreadyCredited
                   ? '<span style="color:var(--live);">Кэшбэк по заказу начислен</span>'
-                  : (estCashback > 0 ? `После выдачи начислим <strong class="mono" style="color:var(--live);">+${rub(estCashback)}</strong> (${Number(rules.cashbackPct) || 5}%)` : 'Кэшбэк не начисляется')}
+                  : (estCashback > 0 ? `После полной оплаты и готовности начислим <strong class="mono" style="color:var(--live);">+${rub(estCashback)}</strong> (${Number(rules.cashbackPct) || 0}%)` : 'Кэшбэк не начисляется')}
               </div>
             </div>
             ${maxAllowed > 0 ? `
@@ -1832,10 +1743,12 @@
       const redBtn = loySlot.querySelector('#btn-dr-redeem-bonus');
       if (redBtn) {
         redBtn.onclick = async () => {
+          if(CrmSync.pending()){toast('Дождитесь сохранения заказа');return}
+          redBtn.disabled=true;
           const res = await apiJson('/api/ops/loyalty/tx', {
             method: 'POST',
             body: JSON.stringify({
-              type: 'redeem',
+              type: 'redeem',requestId:CrmSync.uid(),
               phone: acct.phone || order.clientPhone,
               clientName: acct.name || order.clientName,
               amount: maxAllowed,
@@ -1848,6 +1761,7 @@
             await CrmSync.pull(true);
             toast(`Списано ${rub(maxAllowed)} бонусов в счёт заказа #${order.id}`);
           } else if (!res.blocked) {
+            redBtn.disabled=false;
             toast(res.data?.error || 'Не удалось списать бонусы');
           }
         };
@@ -2038,6 +1952,7 @@
     const mx = ops.integrations?.max || {};
     const mf = ops.integrations?.megafon || {};
     const wa = ops.integrations?.whatsapp || {};
+    window.mountVk(document.getElementById('vk-panel'),ops.integrations?.vk||{},apiJson,refreshBootstrap,toast);
 
     host.innerHTML = `
       <!-- Avito Messenger API -->
@@ -2353,14 +2268,9 @@
     const logoutBtn = document.getElementById('btn-auth-logout');
     if (logoutBtn) {
       logoutBtn.onclick = async () => {
-        await fetch('/api/ops/auth/logout', { method: 'POST' });
-        ops.sessionUser = null;
-        B().setSessionLock?.(false);
-        document.getElementById('auth-login-modal')?.classList.remove('open');
-        B().setRole?.('owner');
-        ops.rev = 0;
-        await refreshBootstrap();
-        toast('Сессия завершена');
+        const result=await apiJson('/api/ops/auth/logout',{method:'POST'});
+        if(result.ok)location.reload();
+        else toast('Выход не подтверждён. Повторите после восстановления связи.');
       };
     }
 
@@ -2392,6 +2302,7 @@
     apiJson,
     updateLoyalty: data=>{ops.loyalty=data},
     getConnectedApiCount,
+    balanceFor:findClientBalance,
     renderView: (viewId) => {
       if (viewId === 'inbox') renderInbox();
       if (viewId === 'clients') { renderLoyaltyPanel(); enhanceClientCards(); }
