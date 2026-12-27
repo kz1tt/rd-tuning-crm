@@ -221,6 +221,11 @@
   const rub = (n) => (B().rub ? B().rub(n) : `${Math.round(Number(n) || 0).toLocaleString('ru-RU')} ₽`);
   const toast = (m, undoFn) => (B().toast ? B().toast(m, undoFn) : null);
 
+  function chatOrderNumber(id) {
+    const order=B().getOrders?.().find(o=>o.id===id);
+    return order?B().displayNumber(order):'…';
+  }
+
   function normPhone(p) {
     return String(p || '').replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1');
   }
@@ -581,7 +586,7 @@
       if (ops.unreadOnly && !(Number(c.unread) > 0)) return false;
       if (q) {
         const hay = [
-          c.clientName, c.clientPhone, c.carHint, c.listingTitle, c.orderId, c.assignedTo,
+          c.clientName, c.clientPhone, c.carHint, c.listingTitle, c.orderId, c.orderId && chatOrderNumber(c.orderId), c.assignedTo,
           ...(c.messages || []).map((m) => m.text),
         ].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
@@ -616,7 +621,7 @@
                 <span>${esc(c.clientName)}</span>
                 ${c.unread > 0 ? `<span class="chat-unread">${c.unread}</span>` : ''}
               </div>
-              <div class="chat-item-car">${esc(c.carHint || c.listingTitle || '')}${c.orderId ? ` · <span class="mono" style="color:var(--live);">#${esc(c.orderId)}</span>` : ''}</div>
+              <div class="chat-item-car">${esc(c.carHint || c.listingTitle || '')}${c.orderId ? ` · <span class="mono" style="color:var(--live);">#${esc(chatOrderNumber(c.orderId))}</span>` : ''}</div>
               <div class="chat-item-preview">${lastMsg ? (lastMsg.dir === 'out' ? `<span style="color:var(--muted);">Вы: </span>` : '') + (lastMsg.attachments?.length ? '<span class="chat-prev-photo">[Фото] </span>' : '') + esc(lastMsg.text || (lastMsg.attachments?.length ? 'Фотография' : '')) : 'Нет сообщений'}</div>
             </button>
           `;
@@ -687,7 +692,7 @@
           </div>
         `
         : `
-          ${orderPhotoUrl ? `<div class="quick-reply-row"><button type="button" class="qr-chip is-photo-qr" id="btn-attach-order-photo">+ Фото из заказа #${esc(activeChat.orderId)}</button></div>` : ''}
+          ${orderPhotoUrl ? `<div class="quick-reply-row"><button type="button" class="qr-chip is-photo-qr" id="btn-attach-order-photo">+ Фото из заказа #${esc(chatOrderNumber(activeChat.orderId))}</button></div>` : ''}
           ${pendingStripHtml}
           ${activeChat.sendError?`<div role="alert" class="vk-send-error">${esc(activeChat.sendError)}</div>`:''}
           <form class="chat-composer"  id="chat-reply-form">
@@ -722,7 +727,7 @@
             </button>
             ${activeChat.clientPhone ? `<button type="button" class="btn btn-live btn-sm" id="btn-chat-call">Позвонить</button>` : ''}
             <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'calc' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-calc">Калькулятор</button>
-            <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'deal' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-deal">${linkedOrder ? `#${esc(linkedOrder.id)}` : '+ В воронку'}</button>
+            <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'deal' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-deal">${linkedOrder ? `#${esc(B().displayNumber(linkedOrder))}` : '+ В воронку'}</button>
           </div>
         </div>
 
@@ -753,7 +758,7 @@
           <div class="side-deal-body">
             <div class="side-deal-head">
               <div>
-                <div class="mono" style="font-size:11.5px;color:var(--accent);font-weight:700;">#${esc(linkedOrder.id)}</div>
+                <div class="mono" style="font-size:11.5px;color:var(--accent);font-weight:700;">#${esc(B().displayNumber(linkedOrder))}</div>
                 <div style="font-size:15px;font-weight:700;margin-top:2px;">${esc(linkedOrder.carModel)}</div>
               </div>
               <span class="tag">${esc(linkedOrder.source || 'CRM')}</span>
@@ -965,11 +970,6 @@
         });
       }
 
-      const openOrdBtn = container.querySelector('#btn-chat-open-order');
-      if (openOrdBtn) {
-        openOrdBtn.onclick = () => B().openOrderDrawer?.(activeChat.orderId);
-      }
-
       async function createDeal(fields={}){
         const result=await apiJson(`/api/ops/chats/${encodeURIComponent(activeChat.id)}/deal`,{
           method:'POST',body:JSON.stringify(fields)
@@ -981,8 +981,6 @@
         await refreshBootstrap();
         toast(result.data.created?'Заявка №'+result.data.number+' создана в воронке':'Для этого чата уже есть заявка');
       }
-      const toOrdBtn = container.querySelector('#btn-chat-to-order');
-      if(toOrdBtn)toOrdBtn.onclick=()=>createDeal();
 
       container.querySelectorAll('.msg-photo-img').forEach((img) => {
         img.onclick = () => openChatLightbox(img.dataset.lightboxSrc, img.dataset.lightboxCap);
@@ -1019,9 +1017,9 @@
           const inp = container.querySelector('#chat-reply-input');
           if (inp) ops.draftText = inp.value;
           if (src.startsWith('data:')) {
-            ops.pendingPhotos.push({ dataUrl: src, name: `${linkedOrder.carModel} (#${linkedOrder.id})` });
+            ops.pendingPhotos.push({ dataUrl: src, name: `${linkedOrder.carModel} (#${B().displayNumber(linkedOrder)})` });
           } else {
-            ops.pendingPhotos.push({ url: src, name: `${linkedOrder.carModel} (#${linkedOrder.id})` });
+            ops.pendingPhotos.push({ url: src, name: `${linkedOrder.carModel} (#${B().displayNumber(linkedOrder)})` });
           }
           renderInbox();
         };
@@ -1127,38 +1125,22 @@
       }
 
       // Live Pipeline updates directly from Chat Side Panel
-      const stageSel = container.querySelector('#side-deal-stage');
-      if (stageSel && activeChat.orderId) {
-        stageSel.onchange = () => {
-          B().updateOrderFromChat?.(activeChat.orderId, { stage: stageSel.value });
-          renderInbox();
-          toast('Этап сделки обновлён в воронке');
-        };
+      async function saveDeal(patch,message){
+        const saved=await B().updateOrderFromChat?.(activeChat.orderId,patch);
+        if(ops.activeChatId===activeChat.id)renderInbox();
+        if(saved)toast(message);
       }
-      const baySel = container.querySelector('#side-deal-bay');
-      if (baySel && activeChat.orderId) {
-        baySel.onchange = () => {
-          B().updateOrderFromChat?.(activeChat.orderId, { bayId: baySel.value ? Number(baySel.value) : null });
-          renderInbox();
-          toast('Бокс обновлён');
+      if(activeChat.orderId){
+        const bind=(selector,field,message,convert=value=>value)=>{
+          const control=container.querySelector(selector);
+          if(control)control.onchange=()=>saveDeal({[field]:convert(control.value)},message);
         };
-      }
-      const masterSel = container.querySelector('#side-deal-master');
-      if (masterSel && activeChat.orderId) {
-        masterSel.onchange = () => {
-          B().updateOrderFromChat?.(activeChat.orderId, { masterName: masterSel.value });
-          renderInbox();
-          toast('Мастер назначен');
-        };
-      }
-      const savePriceBtn = container.querySelector('#btn-side-save-price');
-      const priceInp = container.querySelector('#side-deal-price');
-      if (savePriceBtn && priceInp && activeChat.orderId) {
-        savePriceBtn.onclick = () => {
-          B().updateOrderFromChat?.(activeChat.orderId, { price: Number(priceInp.value) || 0 });
-          renderInbox();
-          toast('Сумма обновлена в воронке');
-        };
+        bind('#side-deal-stage','stage','Этап сделки обновлён в воронке');
+        bind('#side-deal-bay','bayId','Бокс обновлён',value=>value?Number(value):null);
+        bind('#side-deal-master','masterName','Мастер назначен');
+        const savePriceBtn=container.querySelector('#btn-side-save-price');
+        const priceInp=container.querySelector('#side-deal-price');
+        if(savePriceBtn&&priceInp)savePriceBtn.onclick=()=>saveDeal({price:Number(priceInp.value)||0},'Сумма обновлена в воронке');
       }
 
       const createDealForm = container.querySelector('#side-create-deal-form');
@@ -1216,10 +1198,8 @@
           if (!built.picked.length) { toast('Выберите хотя бы 1 услугу'); return; }
           const svcs = built.picked.map((p) => p.title);
           if (activeChat.orderId && (B().getOrders?.() || []).some((x) => x.id === activeChat.orderId)) {
-            B().updateOrderFromChat?.(activeChat.orderId, { price: built.total, services: svcs });
-            ops.sideTab = 'deal';
-            renderInbox();
-            toast(`Сделка #${activeChat.orderId} обновлена (${rub(built.total)})`);
+            ops.sideTab='deal';
+            await saveDeal({price:built.total,services:svcs},`Сделка #${chatOrderNumber(activeChat.orderId)} обновлена (${rub(built.total)})`);
           } else {
             await createDeal({services:svcs,price:built.total});
           }
@@ -1343,7 +1323,7 @@
                   <div class="call-row-btns">
                     <button type="button" class="btn btn-live btn-sm" data-call-back="${esc(c.id)}">Позвонить</button>
                     ${c.orderId
-                      ? `<button type="button" class="btn btn-ghost btn-sm" data-call-open-ord="${esc(c.orderId)}">#${esc(c.orderId)}</button>`
+                      ? `<button type="button" class="btn btn-ghost btn-sm" data-call-open-ord="${esc(c.orderId)}">#${esc(chatOrderNumber(c.orderId))}</button>`
                       : `<button type="button" class="btn btn-ghost btn-sm" data-call-to-ord="${esc(c.id)}">+ В воронку</button>`}
                   </div>
                 </div>
@@ -2162,6 +2142,7 @@
     const errEl = document.getElementById('auth-login-err');
     if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
     if (closeBtn) closeBtn.style.display = locked ? 'none' : '';
+    document.getElementById('btn-auth-logout').style.display=ops.sessionUser?'':'none';
     modal?.classList.add('open');
   }
 

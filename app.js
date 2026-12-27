@@ -3696,6 +3696,7 @@
       getActiveView: () => activeView,
       getBrand: () => cfg.brand,
       getOrders: () => state.orders,
+      displayNumber,
       getState: () => state,
       getStages: () => STAGES,
       getBays: () => BAYS,
@@ -3705,7 +3706,6 @@
       updateOrderFromChat: (orderId, patch = {}) => {
         const target = state.orders.find((x) => x.id === orderId);
         if (!target) return null;
-        const prevStage = target.stage;
         if (patch.carModel != null) target.carModel = String(patch.carModel).trim() || target.carModel;
         if (patch.stage && STAGES.some((s) => s.id === patch.stage)) target.stage = patch.stage;
         if ('bayId' in patch) target.bayId = patch.bayId ? Number(patch.bayId) : null;
@@ -3714,9 +3714,9 @@
         if (Array.isArray(patch.services) && patch.services.length) target.services = patch.services;
         if (patch.dueDate != null) target.dueDate = String(patch.dueDate);
         if (patch.notes != null) target.notes = String(patch.notes);
-        saveState();
+        const saved=saveState();
         renderAll();
-        return target;
+        return saved;
       },
       setSessionLock: (locked) => {
         sessionRoleLocked = Boolean(locked);

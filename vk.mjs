@@ -15,7 +15,7 @@ export function settings(old = {}, fields = {}) {
   const groupId = String(fields.groupId ?? old.groupId ?? '').trim();
   const mode = fields.mode === 'callback' ? 'callback' : 'poll';
   const keep = old.groupId === groupId ? old : {};
-  const cfg = { groupId, mode, enabled: !!fields.enabled, autoLead: fields.autoLead ?? keep.autoLead ?? true };
+  const cfg = { groupId, mode, enabled: !!fields.enabled, autoLead: (fields.autoLead ?? keep.autoLead) !== false };
   for (const key of ['token', 'secret', 'confirmation']) {
     cfg[key] = String(fields[key] || '').trim() || keep[key] || '';
     if (cfg[key].length > 4096) fail('Слишком длинное значение в настройках ВК.');
@@ -147,7 +147,7 @@ async function upload(cfg,peer,image) {
 }
 
 export async function reply(cfg,chat,text,images,randomId) {
-  if (!cfg?.enabled || chat.vkGroupId!==cfg.groupId || !validId(chat.externalChatId) )
+  if (!cfg?.enabled || chat.vkGroupId!==cfg.groupId || !validId(chat.externalChatId))
     fail('Подключите исходное сообщество ВК для этого диалога.',409);
   if (text.length>4096) fail('Разделите ответ на сообщения до 4096 символов.');
   const peer=chat.externalChatId, attachments=[];

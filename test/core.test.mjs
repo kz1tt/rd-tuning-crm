@@ -102,3 +102,21 @@ test('Follow-up is calculated from release date in the studio timezone',()=>{
   assert.equal(contact('2026-01-15T20:59:59Z').nextTouchDays,1);
   assert.equal(contact('2026-01-15T21:00:00Z').nextTouchDays,0);
 });
+
+test('VK chat, first lead and Long Poll cursor commit together and recover after write failure',async()=>{
+  const {ingest}=await import('../vk-inbox.mjs');
+  const db={chats:[],crmState:empty(),integrations:{vk:{groupId:'789',ts:'1'}}};
+  const event={type:'message_new',group_id:789,object:{message:{from_id:100,peer_id:100,id:1,text:'Полировка'}}};
+  const before=structuredClone(db);
+  assert.throws(()=>ingest(db,[event],'2',()=>{throw Error('Storage unavailable')}));
+  assert.deepEqual(db,before);
+  let snapshot;
+  ingest(db,[event,event],'2',next=>{snapshot=structuredClone(next)});
+  assert.equal(snapshot.integrations.vk.ts,'2');
+  assert.equal(snapshot.chats.length,1);
+  assert.equal(snapshot.crmState.orders.length,1);
+  assert.equal(Studio.boardOrders(snapshot.crmState.orders).length,0);
+  assert.equal(Studio.boardOrders(snapshot.crmState.orders,'all')[0].id,snapshot.chats[0].orderId);
+  const updated=commit(snapshot.crmState,edit(snapshot.crmState.orders[0],{stage:'inspect'}));
+  assert.equal(Studio.boardOrders(updated.orders)[0].id,snapshot.chats[0].orderId);
+});
