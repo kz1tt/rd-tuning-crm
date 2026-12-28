@@ -1,4 +1,5 @@
 import {managerStats} from './manager-stats.mjs';
+import {searchClients} from './client-search.mjs';
 import {settle, expire, transact} from './loyalty.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -368,7 +369,7 @@ function runDatabaseBackup(reason = 'auto') {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = `ops-db-${stamp}.json`;
   const dest = path.join(BACKUPS_DIR, file);
-  fs.writeFileSync(dest+'.tmp', exportSnapshot(store), {mode:0o600});
+  fs.writeFileSync(dest+'.tmp', exportSnapshot({...store,chats:storage.fullSnapshot(store.chats)}), {mode:0o600});
   fs.renameSync(dest+'.tmp',dest);
   store.security.lastBackupAt = new Date().toISOString();
   // Keep latest 30 backups
@@ -1023,7 +1024,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     refreshBalances(store);
     const clientRev = Number(urlObj.searchParams.get('rev') || 0);
     if (clientRev && clientRev === dbRev) {
-      return jsonOut(res, 200, { ok: true, unchanged: true, rev: dbRev });
+      return jsonOut(res, 200, { ok: true, unchanged: true, rev: dbRev, dueReminders:master?[]:storage.dueReminders() });
     }
     const sess = getSessionUser(req);
     const backups = isOwner ? listBackupFiles() : [];
@@ -1046,12 +1047,29 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       staff: publicStaffList(store.staff),
       integrations: sanitizeIntegrations(store.integrations, isOwner),
       loyalty: master?{rules:{},balances:{},ledger:[]}:store.loyalty,
-      chats: master?[]:store.chats,
+      chats: master?[]:storage.list({scope:'active',limit:100}).chats,
+      ...(master?{inboxCount:0,archivedCount:0,activeCount:0,archiveCount:0,unreadCount:0,unreadChatCount:0,waitingCount:0,reminderCount:0,channelCounts:{},dueReminders:[]}:storage.counts()),
       calls: master?[]:store.calls.map(c=>({...c,recordingUrl:!!c.recordingUrl})),
       autoLeads: master?[]:store.autoLeads || [],
       incomingCall: master?null:activeIncomingCall,
       auditLogs: isOwner ? store.auditLogs : [],
     });
+  }
+
+  if(pathname==='/api/ops/chats/list'&&req.method==='GET'){
+    const scope=urlObj.searchParams.get('scope')||'active',channel=urlObj.searchParams.get('channel')||'all';
+    const q=(urlObj.searchParams.get('q')||'').trim().slice(0,200),orderId=(urlObj.searchParams.get('orderId')||'').slice(0,200),phone=(urlObj.searchParams.get('phone')||'').slice(0,40);
+    const offset=Number(urlObj.searchParams.get('offset')||0),limit=Number(urlObj.searchParams.get('limit')||50);
+    if(!['active','archive','waiting','unread','reminders','all'].includes(scope)||!['all','vk','avito','max','whatsapp'].includes(channel)||
+      !Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)return jsonOut(res,422,{ok:false,error:'Проверьте параметры списка диалогов.'});
+    return jsonOut(res,200,{ok:true,...storage.list({scope,channel,q,orderId,phone,offset,limit})});
+  }
+  const threadMatch=pathname.match(/^\/api\/ops\/chats\/([^/]+)\/thread$/);
+  if(threadMatch&&req.method==='GET'){
+    const offset=Number(urlObj.searchParams.get('offset')||0),limit=Number(urlObj.searchParams.get('limit')||50);
+    if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)return jsonOut(res,422,{ok:false,error:'Проверьте параметры истории диалога.'});
+    const result=storage.thread(decodeURIComponent(threadMatch[1]),offset,limit);
+    return result?jsonOut(res,200,{ok:true,...result}):jsonOut(res,404,{ok:false,error:'Диалог не найден.'});
   }
 
   if(pathname==='/api/ops/crm-state'){
@@ -1087,7 +1105,8 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const from=urlObj.searchParams.get('from')||Studio.day(new Date(),-6),to=urlObj.searchParams.get('to')||Studio.day(),channel=urlObj.searchParams.get('channel')||'all';
     const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
     if(!valid(from)||!valid(to)||from>to||Date.parse(to)-Date.parse(from)>366*86400000||!['all','vk','avito','max','whatsapp','calls'].includes(channel))return jsonOut(res,422,{ok:false,error:'Проверьте период и канал.'});
-    return jsonOut(res,200,{ok:true,rows:managerStats(store,{from,to,channel,zone:timeZone})});
+    const rows=managerStats(store,{from,to,channel,zone:timeZone});storage.releaseReads(store.chats);
+    return jsonOut(res,200,{ok:true,rows});
   }
 
   const workflowMatch=pathname.match(/^\/api\/ops\/chats\/([^/]+)\/workflow$/);
@@ -1106,7 +1125,20 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     if(!Object.keys(patch).length)return jsonOut(res,422,{ok:false,error:'Нет изменений.'});
     const next={...chat,...patch};const chats=store.chats.map(c=>c===chat?next:c);
     saveOpsDb({...store,chats});store.chats=chats;
-    return jsonOut(res,200,{ok:true,chat:next});
+    return jsonOut(res,200,{ok:true,chat:storage.oneSummary(next.id)});
+  }
+
+  // Search results are safe client cards. The exact phone lookup/link route below
+  // remains the only way to attach a client to a conversation.
+  if(pathname==='/api/ops/clients/search'&&req.method==='POST'){
+    try{
+      refreshBalances(store);
+      const result=searchClients(store,body.query,{offset:body.offset??0,limit:body.limit??20,day:d=>Studio.day(d)});
+      return jsonOut(res,200,{ok:true,...result});
+    }catch(error){
+      if(!(error instanceof TypeError))throw error;
+      return jsonOut(res,422,{ok:false,error:error.message});
+    }
   }
 
   // Exact phone lookup avoids exposing unrelated financial or personal details in the result.
@@ -1159,7 +1191,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     chat.assignedId = targetId;
     saveOpsDb();
     addAudit(actor.user?.name || 'Сотрудник', actor.user?.role || 'manager', targetName ? `Взял чат в работу: ${chat.clientName}` : `Снял назначение с чата: ${chat.clientName}`);
-    return jsonOut(res, 200, { ok: true, chat });
+    return jsonOut(res, 200, { ok: true, chat:storage.oneSummary(chat.id) });
   }
 
   // Chats: send reply (text and/or photos: NEVER allows deleting messages!)
@@ -1264,7 +1296,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     current.messages.sort((a,b)=>(a.at||'').localeCompare(b.at||''));
     if(offset===0)current.historyNext=result.nextOffset;else if(current.historyNext===offset)current.historyNext=result.nextOffset;
     current.historyLimited=result.limited;saveOpsDb();
-    return jsonOut(res,200,{ok:true,chat:current,nextOffset:result.nextOffset,limited:result.limited});
+    return jsonOut(res,200,{ok:true,chat:storage.thread(current.id,0,50).chat,nextOffset:result.nextOffset,limited:result.limited});
   }
   const readMatch = pathname.match(/^\/api\/ops\/chats\/([^/]+)\/read$/);
   if (readMatch && req.method === 'POST') {

@@ -5,7 +5,7 @@ if(!file)throw Error('Укажите путь к JSON-файлу');
 if(operation==='export'){
   if(!fs.existsSync(filename))throw Error('База ещё не создана.');
   const db=openStore();
-  try{fs.writeFileSync(file,exportSnapshot(db.snapshot),{flag:'wx',mode:0o600})}finally{db.close()}
+  try{fs.writeFileSync(file,exportSnapshot({...db.snapshot,chats:db.fullSnapshot(db.snapshot.chats||[])}),{flag:'wx',mode:0o600})}finally{db.close()}
   console.log('Экспорт завершён',file);
 }else if(operation==='restore'){
   restoreSnapshot(JSON.parse(fs.readFileSync(file,'utf8')),dataDir);

@@ -123,7 +123,8 @@ const config={enabled:true,groupId:'123',mode:'callback',secret,token,confirmati
 const event=(no,peer=42,text='Сколько стоит полировка?')=>({type:'message_new',group_id:123,secret,
   object:{message:{id:no,from_id:peer,peer_id:peer,conversation_message_id:no,text}}});
 const leadList=async(api)=>(await api(state)).state.orders.filter(o=>o.source==='ВКонтакте');
-const vkChats=async(api)=>(await api(bootstrap)).chats.filter(c=>c.channel==='vk');
+const thread=(api,id,query='')=>api('/api/ops/chats/'+encodeURIComponent(id)+'/thread'+query);
+const vkChats=async(api)=>Promise.all((await api(bootstrap)).chats.filter(c=>c.channel==='vk').map(c=>thread(api,c.id).then(result=>result.chat)));
 
 test('Private demo requires owner, validates Callback, creates one lead per open chat and persists deduplication',async()=>{
   using temp=mkdtempDisposableSync(join(tmpdir(),'crm-vk-callback-'));
@@ -315,7 +316,7 @@ test('Direct WhatsApp verifies token, signed batched callbacks, deduplicates lea
     const incoming=body([message('m1'),message('m2','image')]);
     assert.equal((await signed(url,incoming)).status,200);
     assert.equal((await signed(url,incoming)).status,200);
-    const chats=(await api(bootstrap)).chats;assert.equal(chats.length,1);const c=chats[0];assert.equal(c.messages.length,2);first=c;
+    const chats=(await api(bootstrap)).chats;assert.equal(chats.length,1);const c=chats[0];assert.equal(c.messages.length,1);assert.equal(c.totalMessages,2);first=c;
     assert.equal((await api(state)).state.orders.length,1);
     const image=await api.raw('/api/ops/wa-media/98765');assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/png');assert.equal((await image.arrayBuffer()).byteLength,8);
     assert.equal((await api.raw('/api/ops/wa-media/99999')).status,404);
@@ -326,7 +327,7 @@ test('Direct WhatsApp verifies token, signed batched callbacks, deduplicates lea
     const photo=await api(reply,{text:'Фото',images:[{dataUrl:order.values.photos[0].src}]});assert.equal(photo.delivery.live,true);
     assert.equal((await signed(url,body([],[{id:sent.message.externalId,status:'read'}]))).status,200);
     assert.equal((await signed(url,body([],[{id:sent.message.externalId,status:'delivered'}]))).status,200);
-    assert.equal((await api(bootstrap)).chats[0].messages.find(m=>m.id===sent.message.id).status,'read');
+    assert.equal((await thread(api,c.id)).chat.messages.find(m=>m.id===sent.message.id).status,'read');
     assert.equal((await api(reply,{text:'ignored',asTemplate:true,templateId:'ready|ru'})).message.text,'Авто готово.');
     assert.equal((await api.raw(reply,{text:'test',asTemplate:true,templateId:'invalid'})).status,422);
     const pw=randomUUID();await api('/api/ops/staff',{role:'master',name:'master',login:'master',password:pw});await api(login,{login:'master',password:pw});
@@ -337,7 +338,7 @@ test('Direct WhatsApp verifies token, signed batched callbacks, deduplicates lea
   await withServer(env,async(api,url)=>{
     assert.equal((await signed(url,body([message('m1'),message('m2','image')]))).status,200);
     assert.equal((await api(state)).state.orders.length,1);
-    assert.equal((await api(bootstrap)).chats[0].messages.filter(m=>m.dir==='in').length,2);
+    assert.equal((await thread(api,first.id)).chat.messages.filter(m=>m.dir==='in').length,2);
     await patch(api,first.orderId,{stage:'ready'},{stage:'new'});
     assert.equal((await signed(url,body([message('m3')]))).status,200);
     assert.equal((await api(state)).state.orders.length,2);
@@ -367,17 +368,17 @@ test('Avito Swagger: secure callback, paginated list, archived history, sending 
     await api(webhook,event('m1'));await api(webhook,event('m1'));await api(webhook,event('m2'));
     await api(webhook,event('echo','another',123));await api(webhook,event('sys','systemchat',456,'system'));await api(webhook,event('wrong','wronguser',456,'text',999));
     const current=(await api(bootstrap)).chats.find(c=>c.externalChatId==='new');
-    assert.equal(current.messages.length,2);assert.equal((await api(state)).state.orders.length,1);
+    assert.equal(current.messages.length,1);assert.equal(current.totalMessages,2);assert.equal((await api(state)).state.orders.length,1);
     const history='/api/ops/chats/'+current.id+'/history';
-    const a=await api(history+'?offset=0');assert.equal(a.nextOffset,100);assert.equal(a.chat.messages.length,102);
-    const b=await api(history+'?offset=100');assert.equal(b.nextOffset,null);assert.equal(b.chat.messages.length,112);
-    await api(history+'?offset=0');assert.equal((await api(bootstrap)).chats.find(c=>c.id===current.id).messages.length,112);
+    const a=await api(history+'?offset=0');assert.equal(a.nextOffset,100);assert.equal(a.chat.messages.length,50);assert.equal(a.chat.totalMessages,102);
+    const b=await api(history+'?offset=100');assert.equal(b.nextOffset,null);assert.equal(b.chat.messages.length,50);assert.equal(b.chat.totalMessages,112);
+    await api(history+'?offset=0');assert.equal((await api(bootstrap)).chats.find(c=>c.id===current.id).totalMessages,112);
     await api('/api/ops/chats/'+current.id+'/read',{});
     const reply='/api/ops/chats/'+current.id+'/reply',requestId=randomUUID();
     const sent=await api(reply,{text:'Ответ',requestId});assert.equal(sent.delivery.live,true);
     assert.equal((await api(reply,{text:'Ответ',requestId})).message.id,sent.message.id);
     await api(webhook,event(sent.message.externalId,'new',123));
-    assert.equal((await api(bootstrap)).chats.find(c=>c.id===current.id).messages.length,113);
+    assert.equal((await api(bootstrap)).chats.find(c=>c.id===current.id).totalMessages,113);
     assert.equal((await api.raw(reply,{text:'x'.repeat(1001)})).status,422);
     assert.equal((await api(reply,{images:[{dataUrl:order.values.photos[0].src}]})).delivery.live,true);
     const voice=event('voice1','new',456,'voice');voice.payload.value.content={voice:{voice_id:'synthetic-voice'}};await api(webhook,voice);
@@ -400,11 +401,11 @@ test('MAX: only actual direct inbound events, deduplication, user_id replies, ph
     await hook({update_type:'bot_started'});await hook(mk('own',{sender:{user_id:555,is_bot:true}}));await hook(mk('group',{recipient:{chat_id:333,chat_type:'chat'}}));
     assert.equal((await api(state)).state.orders.length,0);
     await hook(mk('1'));await hook(mk('1'));await hook(mk('2'));
-    const c=(await api(bootstrap)).chats.find(c=>c.channel==='max');assert.equal(c.messages.length,2);assert.equal(c.maxPeerType,'user_id');assert.equal(c.clientName,'Test Client');assert.equal((await api(state)).state.orders.length,1);
+    const c=(await api(bootstrap)).chats.find(c=>c.channel==='max');assert.equal(c.messages.length,1);assert.equal(c.totalMessages,2);assert.equal(c.maxPeerType,'user_id');assert.equal(c.clientName,'Test Client');assert.equal((await api(state)).state.orders.length,1);
     const reply='/api/ops/chats/'+c.id+'/reply';assert.equal((await api(reply,{text:'Ответ'})).delivery.live,true);
     assert.equal((await api(reply,{text:'Фото',images:[{dataUrl:order.values.photos[0].src}]})).delivery.live,true);
     assert.equal((await api.raw(reply,{text:'reject'})).status,502);
-    assert.equal((await api(bootstrap)).chats.find(x=>x.id===c.id).messages.length,4);
+    assert.equal((await api(bootstrap)).chats.find(x=>x.id===c.id).totalMessages,4);
   });
 });
 test('Megafon: official JSON request, authenticated callid history, >80 calls survive restart, recording access',async()=>{
@@ -510,4 +511,87 @@ test('Manager workflow saves notes and reminders, fresh incoming retains them, s
     const stats=await api('/api/ops/manager-stats');assert.ok(stats.rows.some(r=>r.name==='Менеджер QA'));
     assert.equal((await api.raw('/api/ops/manager-stats?from=bad')).status,422);
   });
+});
+
+test('SQLite migrates legacy chat JSON, returns only 100 previews, pages archived histories, reactivates on real VK callback and restores complete backup',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-chat-archive-'));
+  const env=vkEnv(join(temp.path,'one'));
+  await withServer(env,async api=>{
+    await api(login,{login:'owner',password:env.CRM_OWNER_PASSWORD});
+    await connect(api,{...config,autoLead:false});
+  });
+  const {DatabaseSync}=await import('node:sqlite');
+  const file=join(env.CRM_DATA_DIR,'studio.sqlite');
+  const now=Date.now()-3_600_000;
+  const iso=n=>new Date(now+n).toISOString();
+  // Simulate the real v1 schema with chats embedded in the studio root.
+  {
+    const sql=new DatabaseSync(file);
+    const rootRow=sql.prepare('SELECT document FROM studio WHERE id=1').get();
+    const meta=JSON.parse(rootRow.document);
+    meta.chats=Array.from({length:135},(_,i)=>({id:i===0?'vk-123-42':'legacy-'+i,
+      channel:'vk',vkGroupId:123,externalChatId:String(i===0?42:1000+i),clientName:i===0?'Ёлкин Архив':'Клиент '+i,
+      clientPhone:i===0?'+7 999 123-45-67':'',orderId:i===0?'RD-old':'',pastOrders:i===0?['RD-past']:[],
+      updatedAt:iso(i*10_000),remindAt:i===0?iso(-1_000_000):null,unread:i===0?3:0,
+      messages:Array.from({length:i===0?125:1},(_,j)=>({id:'m-'+i+'-'+j,dir:'in',sender:'Тест',at:iso(i*10_000+j),text:i===0&&j===0?'Архивная уникальная фраза':'Сообщение '+j}))}));
+    sql.prepare('UPDATE studio SET document=? WHERE id=1').run(JSON.stringify(meta));
+    sql.exec('DROP TABLE crm_chat_messages;DROP TABLE crm_chats;PRAGMA user_version=1');
+    sql.close();
+  }
+  let archivedId;
+  await withServer(env,async api=>{
+    await api(login,{login:'owner',password:env.CRM_OWNER_PASSWORD});
+    const all=await api(bootstrap);
+    assert.equal(all.chats.length,100);assert.equal(all.inboxCount,100);assert.equal(all.archivedCount,35);
+    assert.ok(all.chats.every(c=>c.messages.length===1));assert.equal(all.unreadCount,3);
+    assert.equal(all.dueReminders.length,1);assert.equal(all.reminderCount,1);
+    const noChange=await api(bootstrap+'?rev='+all.rev);assert.ok(noChange.unchanged);assert.equal(noChange.dueReminders.length,1);
+    assert.equal(all.waitingCount,100);assert.equal(all.channelCounts.vk,100);
+    const firstPage=await api('/api/ops/chats/list?scope=archive&limit=10');
+    assert.equal(firstPage.chats.length,10);assert.equal(firstPage.total,35);
+    const lastPage=await api('/api/ops/chats/list?scope=archive&offset=30&limit=10');assert.equal(lastPage.chats.length,5);
+    const search=await api('/api/ops/chats/list?scope=archive&q='+encodeURIComponent('елкин'));
+    assert.equal(search.total,1);const c=search.chats[0];archivedId=c.id;
+    assert.equal(c.totalMessages,125);assert.equal(c.messages[0].text,'Сообщение 124');
+    assert.equal((await api('/api/ops/chats/list?scope=archive&q='+encodeURIComponent('уникальная фраза'))).total,1);
+    assert.equal((await api('/api/ops/chats/list?scope=all&orderId=RD-past')).total,1);
+    assert.equal((await api('/api/ops/chats/list?scope=all&phone=89991234567')).total,1);
+    const latest=await thread(api,c.id);assert.equal(latest.total,125);assert.equal(latest.nextOffset,50);
+    assert.equal(latest.chat.messages[0].text,'Сообщение 75');assert.equal(latest.chat.messages.at(-1).text,'Сообщение 124');
+    const older=await thread(api,c.id,'?offset=50');assert.equal(older.nextOffset,100);
+    assert.equal(older.chat.messages.at(-1).text,'Сообщение 74');const oldest=await thread(api,c.id,'?offset=100');
+    assert.equal(oldest.nextOffset,null);assert.equal(oldest.chat.messages.length,25);assert.equal(oldest.chat.messages[0].text,'Архивная уникальная фраза');
+    assert.equal((await api.raw('/api/ops/chats/list?scope=archive&limit=1000')).status,422);
+    const password=randomUUID();await api('/api/ops/staff',{role:'master',name:'master',login:'master',password});
+    await api(login,{login:'master',password});
+    assert.equal((await api.raw('/api/ops/chats/list?scope=archive')).status,403);
+    assert.equal((await api.raw('/api/ops/chats/'+c.id+'/thread')).status,403);
+    assert.equal((await api(bootstrap)).archivedCount,0);
+    await api(login,{login:'owner',password:env.CRM_OWNER_PASSWORD});
+    // VK normalizes chat id to vk-<groupId>-<peer>.
+    assert.equal(await (await api.raw(hook,event(99999,42,'Вернулся из архива'))).text(),'ok');
+    const after=await api(bootstrap);
+    assert.equal(after.chats.length,100);assert.equal(after.archivedCount,35);
+    assert.equal(after.chats[0].id,c.id);assert.equal(after.chats[0].messages[0].text,'Вернулся из архива');
+    assert.equal(after.chats[0].totalMessages,126);
+    assert.equal((await api('/api/ops/chats/list?scope=archive&q='+encodeURIComponent('елкин'))).total,0);
+    const backup=await api('/api/ops/backup',{});
+    const data=JSON.parse(readFileSync(join(env.CRM_BACKUP_DIR,backup.file),'utf8')).data;
+    assert.equal(data.chats.length,135);assert.equal(data.chats.find(x=>x.id===c.id).messages.length,126);
+  });
+  {
+    const sql=new DatabaseSync(file);
+    const document=JSON.parse(sql.prepare('SELECT document FROM studio WHERE id=1').get().document);
+    assert.equal(Object.hasOwn(document,'chats'),false);
+    assert.equal(sql.prepare('SELECT count(*) AS n FROM crm_chats').get().n,135);
+    assert.equal(sql.prepare('SELECT count(*) AS n FROM crm_chat_messages').get().n,260);
+    sql.close();
+  }
+  const check=async api=>{await api(login,{login:'owner',password:env.CRM_OWNER_PASSWORD});const data=await thread(api,archivedId,'?offset=100');assert.equal(data.total,126);assert.equal(data.chat.messages[0].text,'Архивная уникальная фраза');};
+  await withServer(env,check);
+  const filename=join(temp.path,'archive-export.json');
+  execFileSync(process.execPath,['transfer.mjs','export',filename],{cwd:root,env});
+  const target={...env,CRM_DATA_DIR:join(temp.path,'restored'),CRM_BACKUP_DIR:join(temp.path,'restored-backups')};
+  execFileSync(process.execPath,['transfer.mjs','restore',filename],{cwd:root,env:target});
+  await withServer(target,check);
 });

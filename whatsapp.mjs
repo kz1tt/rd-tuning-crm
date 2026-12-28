@@ -89,23 +89,25 @@ function eventValues(cfg,body){
 }
 // Pure staged update: commit batch and new leads together, retry safely on storage failure.
 export function ingest(store,body,commit,now=Date.now()){
-  const cfg=store.integrations.whatsapp,chats=structuredClone(store.chats),orders=[...store.crmState.orders];
+  const cfg=store.integrations.whatsapp,chats=[...store.chats],orders=[...store.crmState.orders];
+  const staged=new Set();
+  const mutable=index=>{const current=chats[index];if(staged.has(current.id))return current;const next={...current,messages:structuredClone(current.messages)};chats[index]=next;staged.add(next.id);return next;};
   let changed=false,lastNumber=store.lastNumber??Math.max(0,...orders.map(o=>o.number||0));
   const rank={sent:1,delivered:2,read:3};
   for(const v of eventValues(cfg,body)){
-    for(const s of v.statuses||[]){for(const c of chats){if(c.waPhoneId!==cfg.phoneId)continue;const m=c.messages.find(m=>m.dir==='out'&&m.externalId===s.id);if(!m)continue;const status=String(s.status);if((rank[status]||0)>(rank[m.status]||0)||status==='failed'&&!(rank[m.status]>=2)){m.status=status;changed=true}}}
+    for(const s of v.statuses||[]){for(let index=0;index<chats.length;index++){const c=chats[index];if(c.waPhoneId!==cfg.phoneId||(s.recipient_id&&String(s.recipient_id)!==String(c.externalChatId)))continue;const mi=c.messages.findIndex(m=>m.dir==='out'&&m.externalId===s.id);if(mi<0)continue;const m=c.messages[mi],status=String(s.status);if((rank[status]||0)>(rank[m.status]||0)||status==='failed'&&!(rank[m.status]>=2)){mutable(index).messages[mi].status=status;changed=true}}}
     for(const m of v.messages||[]){
       if(!phone(m.from)||typeof m.id!=='string'||!m.id||m.id.length>512)continue;
       const peer=String(m.from),chatId='wa-'+cfg.phoneId+'-'+peer;
-      let c=chats.find(c=>c.id===chatId);if(c?.messages.some(x=>x.externalId===m.id&&x.dir==='in'))continue;
+      const index=chats.findIndex(c=>c.id===chatId);let c=chats[index];if(c?.messages.some(x=>x.externalId===m.id&&x.dir==='in'))continue;if(c)c=mutable(index);
       const name=String(v.contacts?.find(x=>String(x.wa_id)===peer)?.profile?.name||'WhatsApp · +'+peer).slice(0,200);
-      if(!c){c={id:chatId,channel:'whatsapp',externalChatId:peer,waPhoneId:cfg.phoneId,clientName:name,clientPhone:'+'+peer,carHint:'',orderId:'',unread:0,messages:[],listingTitle:'WhatsApp Business API'};chats.unshift(c)}
+      if(!c){c={id:chatId,channel:'whatsapp',externalChatId:peer,waPhoneId:cfg.phoneId,clientName:name,clientPhone:'+'+peer,carHint:'',orderId:'',unread:0,messages:[],listingTitle:'WhatsApp Business API'};chats.unshift(c);staged.add(c.id)}
       const ts=Number(m.timestamp)*1000,at=new Date(Number.isFinite(ts)&&ts>0?Math.min(ts,now):now).toISOString();
       if(Number.isFinite(ts)&&ts>0){const until=Math.min(ts,now)+86400000;if(until>(Date.parse(c.wabaWindowUntil)||0))c.wabaWindowUntil=new Date(until).toISOString()}
       let text='',attachments=[];
       if(m.type==='text')text=String(m.text?.body||'');else if(m.type==='image'&&id(m.image?.id)){text=String(m.image.caption||'');attachments=[{type:'image',mediaId:String(m.image.id),url:'/api/ops/wa-media/'+m.image.id,name:'Фото WhatsApp'}]}
       else text='[WhatsApp: '+({audio:'голосовое',document:'документ',video:'видео',location:'геолокация',interactive:'интерактивный ответ',button:'ответ на кнопку'}[m.type]||'вложение')+']';
-      c.messages.push({id:'wa-'+randomUUID(),externalId:m.id,dir:'in',sender:c.clientName,text,at,...(attachments.length?{attachments}:{})});c.unread++;c.updatedAt=at;
+      c.messages.push({id:'wa-'+randomUUID(),externalId:m.id,dir:'in',sender:c.clientName,text,at,...(attachments.length?{attachments}:{})});c.unread++;if(!c.updatedAt||c.updatedAt<at)c.updatedAt=at;
       const previous=orders.find(o=>o.id===c.orderId);
       if(!previous||previous.stage==='ready'){
         if(previous)c.pastOrders=[...new Set([...(c.pastOrders||[]),previous.id])];

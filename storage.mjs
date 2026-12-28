@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import {openChatStorage} from './chat-storage.mjs';
 
 const project=path.dirname(fileURLToPath(import.meta.url));
 if(!['studio','demo'].includes(process.env.CRM_MODE||'demo')) throw Error('CRM_MODE должен быть demo или studio.');
@@ -40,11 +41,15 @@ export function openStore(dir=dataDir){
   const root=db.prepare('SELECT * FROM studio WHERE id=1').get();
   if(!first&&!root)throw Error('Отсутствует запись студии. Проверьте копию базы.');
   if(root&&root.mode!==thisMode)throw Error('Для демонстрации и рабочей базы нужны разные каталоги CRM_DATA_DIR');
+  const chatStorage=openChatStorage(db);
   let revision=root?.revision||0;
   let cache=new Map();
   let snapshot=imported;
   if(root){
     snapshot=JSON.parse(root.document);
+    // Legacy databases embed every chat in the root JSON. The first successful
+    // revision commit atomically moves them to the new tables before removing it.
+    if(!Array.isArray(snapshot.chats))snapshot.chats=chatStorage.load();
     snapshot.crmState=Object.fromEntries(collections.map(name=>[name,[]]));
     for(const row of db.prepare('SELECT * FROM crm_records ORDER BY position').all()){
       snapshot.crmState[row.kind].push(JSON.parse(row.document));
@@ -57,7 +62,7 @@ export function openStore(dir=dataDir){
   const reorder=db.prepare('UPDATE crm_records SET position=? WHERE kind=? AND id=?');
   const drop=db.prepare('DELETE FROM crm_records WHERE kind=? AND id=?');
   function commit(data){
-    const {crmState,...meta}=validate(data);
+    const {crmState,chats=[],...meta}=validate(data);
     const next=new Map();
     db.exec('BEGIN IMMEDIATE');
     try{
@@ -72,12 +77,14 @@ export function openStore(dir=dataDir){
         }
       }
       for(const [key,r] of cache)if(!next.has(key))drop.run(r.kind,r.id);
+      const finishChats=chatStorage.stage(chats);
       storeRoot.run(revision+1,thisMode,JSON.stringify(meta));
+      db.exec('PRAGMA user_version=2');
       db.exec('COMMIT');
-      cache=next; revision++;
+      finishChats();cache=next; revision++;
     }catch(error){db.exec('ROLLBACK');throw error}
   }
-  return {snapshot,commit,close:()=>db.close(),get revision(){return revision}};
+  return {snapshot,commit,...chatStorage,close:()=>db.close(),get revision(){return revision}};
 }
 
 export function exportSnapshot(data,folder=mediaDir) {
