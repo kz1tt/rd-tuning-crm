@@ -564,7 +564,7 @@
     const total = picked.reduce((a, b) => a + b.price, 0);
     const days = Math.max(1, Math.ceil(picked.reduce((a, b) => a + (b.days || 1), 0)));
     const firstName = (chat?.clientName || 'Добрый день').split(' ')[0];
-    const carName = chat?.carHint || 'ваш автомобиль';
+    const carName = chat?.carHint || 'вашего автомобиля';
     const brand = B().getBrand?.() || 'LSK Detailing';
     const lines = picked.map((p, i) => `${i + 1}. ${p.title}: ${rub(p.price)}`);
     const text = [
