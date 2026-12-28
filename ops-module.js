@@ -708,9 +708,11 @@
     const initials=name.trim().split(/\s+/).filter(p=>/^\p{L}/u.test(p)).slice(0,2).map(p=>p[0]||'').join('').toUpperCase()||'К';
     const hue=([...String(c.id||name)].reduce((n,ch)=>Math.imul(n^ch.charCodeAt(0),16777619),2166136261)>>>0)%360;
     const channel=CHANNEL_META[c.channel]||{label:c.channel||'',badgeClass:''};
-    const code={vk:'ВК',avito:'А',max:'М',whatsapp:'W'}[c.channel]||'·';
-    const img=/^https:\/\//i.test(String(c.avatar||''))?'<img loading="lazy" src="'+esc(c.avatar)+'" alt="" referrerpolicy="no-referrer">':'';
-    return '<span class="dialog-avatar '+(small?'is-small':'')+'" style="--avatar-hue:'+hue+'"><span>'+esc(initials)+'</span>'+img+'<i class="avatar-channel '+esc(channel.badgeClass)+'" title="'+esc(channel.label)+'">'+code+'</i></span>';
+    const logo={vk:'/assets/channel-vk.svg',avito:'/assets/channel-avito.svg',max:'/assets/channel-max.png',whatsapp:'/assets/channel-whatsapp.png'}[c.channel];
+    const img=/^https:\/\//i.test(String(c.avatar||''))?'<img class="dialog-avatar-photo" loading="lazy" src="'+esc(c.avatar)+'" alt="" referrerpolicy="no-referrer">':'';
+    const badge=logo?'<span class="avatar-channel '+esc(channel.badgeClass)+'" title="'+esc(channel.label)+'"><img class="channel-logo" src="'+logo+'" alt="'+esc(channel.label)+'"></span>':'';
+    return '<span class="dialog-avatar '+(small?'is-small':'')+'" style="--avatar-hue:'+hue+'"><span>'+esc(initials)+'</span>'+img+badge+'</span>';
+
   }
   function renderChatsPane(container) {
     const oldScroll=container.querySelector("#chat-messages-scroll");
@@ -841,11 +843,13 @@
           ${activeChat.sendError?`<div role="alert" class="vk-send-error">${esc(activeChat.sendError)}</div>`:''}
           <form class="chat-composer"  id="chat-reply-form">
             <input type="file" id="chat-photo-input" accept="image/*" multiple hidden />
-            <button type="button" class="btn btn-ghost btn-attach-photo" id="btn-chat-attach-photo" title="Прикрепить фото">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10.5" r="1.5"/><path d="m21 16-5-5-6 6-2.5-2.5L3 19"/></svg>
+            <button type="button" class="composer-attach" id="btn-chat-attach-photo" title="Прикрепить фото" aria-label="Прикрепить фото">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.6l-9.2 9.2a5.6 5.6 0 0 1-7.9-7.9l10-10a3.7 3.7 0 0 1 5.2 5.2L9.4 18.2a1.75 1.75 0 0 1-2.5-2.5l9.1-9.2"/></svg>
             </button>
-            <textarea id="chat-reply-input" class="input chat-reply-textarea" rows="2" placeholder="Написать в ${esc(ch.label)}...">${esc(ops.draftText)}</textarea>
-            <button type="submit" class="btn btn-primary chat-send-btn">Отправить</button>
+            <textarea id="chat-reply-input" class="input chat-reply-textarea" rows="1" placeholder="Написать в ${esc(ch.label)}...">${esc(ops.draftText)}</textarea>
+            <button type="submit" class="composer-send" title="Отправить сообщение" aria-label="Отправить сообщение" ${ops.draftText.trim()||ops.pendingPhotos.length?'':'disabled'}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.3 3.1a.9.9 0 0 1 1-.17l17.8 8.25a.9.9 0 0 1 0 1.64L4.3 21.07a.9.9 0 0 1-1.25-1.02l1.58-6.57 9.06-1.48-9.06-1.48-1.58-6.57a.9.9 0 0 1 .25-.85Z"/></svg>
+            </button>
           </form>
         `;
 
@@ -1172,13 +1176,14 @@
       const autoResizeReply = () => {
         if (!replyInp) return;
         replyInp.style.height = 'auto';
-        replyInp.style.height = Math.min(window.innerWidth<=875?110:180, Math.max(window.innerWidth<=875?46:58, replyInp.scrollHeight)) + 'px';
+        replyInp.style.height = Math.min(window.innerWidth<=875?110:160, Math.max(44,replyInp.scrollHeight)) + 'px';
         if(window.innerWidth<=875)requestAnimationFrame(fitMobileChat);
       };
       if (replyInp) {
         autoResizeReply();
         replyInp.oninput = () => {
           ops.draftText = replyInp.value;
+          const send=container.querySelector('.composer-send');if(send)send.disabled=!ops.draftText.trim()&&!ops.pendingPhotos.length;
           autoResizeReply();
         };
         replyInp.onkeydown = (e) => {
@@ -1358,6 +1363,7 @@
           const photosToSend = [...ops.pendingPhotos];
           if (!text && !photosToSend.length) return;
           if (inp) inp.disabled = true;
+          const send=replyForm.querySelector('.composer-send');if(send)send.disabled=true;
           await sendChatReply(activeChat, text, false, photosToSend);
         };
       }

@@ -5795,3 +5795,28 @@ body[data-crm-role="manager"] .inbox-split.has-side{grid-template-columns:minmax
   .dialog-row-middle .chat-item-preview{font-size:13.5px}
   .chat-client-lookup-modal{max-width:560px}
 }
+
+/* Messaging controls: one compact, rounded input and touch-friendly icon actions. */
+.dialog-avatar>.dialog-avatar-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.avatar-channel{box-sizing:border-box;position:absolute;right:-3px;bottom:-2px;min-width:0;width:23px;height:23px;padding:2px;border-radius:7px;border:1.5px solid #15171c;background:#f7f8fb;display:grid;place-items:center;overflow:hidden}
+.avatar-channel.ch-vk{padding:0;background:#0077ff}
+.avatar-channel.ch-avito,.avatar-channel.ch-max,.avatar-channel.ch-wa{background:#f7f8fb}
+.dialog-avatar .avatar-channel>.channel-logo{position:static;inset:auto;width:100%;height:100%;object-fit:contain;border-radius:0;display:block}
+.dialog-avatar.is-small .avatar-channel{width:20px;height:20px;min-width:0;padding:2px}
+.dialog-avatar.is-small .avatar-channel.ch-vk{padding:0}
+.chat-composer-wrap{padding:8px 12px;gap:6px}
+.chat-composer{gap:7px;align-items:flex-end!important;padding:0}
+.chat-composer .chat-reply-textarea{min-height:44px!important;height:44px;max-height:160px;padding:10px 15px!important;border-radius:23px!important;background:#1d2129;border:1px solid rgba(255,255,255,.07);font-size:15px;line-height:1.5;resize:none;box-shadow:none}
+.chat-composer .chat-reply-textarea:focus{border-color:rgba(255,255,255,.18);box-shadow:none;outline:none}
+.composer-attach,.composer-send{width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;flex:0 0 44px;background:transparent;color:#a6aebc;cursor:pointer;transition:background .15s,color .15s}
+.composer-attach:hover,.composer-attach:focus-visible{background:rgba(255,255,255,.07);color:#e8ebf2}
+.composer-send{background:#de3947;color:#fff}
+.composer-send:hover:not(:disabled),.composer-send:focus-visible{background:#f04454;color:#fff}
+.composer-send:disabled{background:transparent;color:#6d7482;cursor:default}
+.composer-send svg{width:23px;height:23px}
+@media(min-width:876px){.chat-composer-wrap{padding:10px 16px}.chat-composer{gap:9px}}
+@media(max-width:875px){
+  .chat-composer-wrap{padding:6px 8px;gap:4px}
+  .chat-composer .chat-reply-textarea{font-size:16px;max-height:110px}
+  .dialog-avatar.is-small .avatar-channel{width:18px;height:18px;min-width:0}
+}
