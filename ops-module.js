@@ -624,7 +624,7 @@
                 ${c.unread > 0 ? `<span class="chat-unread">${c.unread}</span>` : ''}
               </div>
               <div class="chat-item-car">${esc(c.carHint || c.listingTitle || '')}${c.orderId ? ` · <span class="mono" style="color:var(--live);">#${esc(chatOrderNumber(c.orderId))}</span>` : ''}</div>
-              <div class="chat-item-preview">${lastMsg ? (lastMsg.dir === 'out' ? `<span style="color:var(--muted);">Вы: </span>` : '') + (lastMsg.attachments?.length ? '<span class="chat-prev-photo">[Фото] </span>' : '') + esc(lastMsg.text || (lastMsg.attachments?.length ? 'Фотография' : '')) : 'Нет сообщений'}</div>
+              <div class="chat-item-preview">${lastMsg ? (lastMsg.dir === 'out' ? `<span style="color:var(--muted);">Вы: </span>` : '') + (lastMsg.attachments?.some(a=>a.type==='audio') ? '<span class="chat-prev-photo">[Голосовое] </span>' : lastMsg.attachments?.length ? '<span class="chat-prev-photo">[Фото] </span>' : '') + esc(lastMsg.text || (lastMsg.attachments?.some(a=>a.type==='audio') ? 'Голосовое сообщение' : lastMsg.attachments?.length ? 'Фотография' : '')) : 'Нет сообщений'}</div>
             </button>
           `;
         }).join('')
@@ -651,7 +651,7 @@
               <span class="msg-time mono">${esc(fmtTime(m.at))}${m.dir === 'out' ? ` <span class="msg-tick ${m.status === 'read' ? 'is-read' : ''}">${m.status==='saved'?'Только в CRM':m.status==='failed'?'Не доставлено':m.status==='delivered'||m.status==='read'?'✓✓':'✓'}</span>` : ''}</span>
             </div>
             ${imgsHtml}
-            ${(m.attachments||[]).filter(a=>a.type==='audio'&&a.url).map(a=>`<audio controls preload="none" src="${esc(a.url)}"></audio>`).join('')}
+            ${(m.attachments||[]).filter(a=>a.type==='audio'&&a.url).map(a=>`<audio controls preload="none" style="width:100%;max-width:100%;" src="${esc(a.url)}"></audio>`).join('')}
             ${m.text ? `<div class="msg-text">${esc(m.text)}</div>` : ''}
           </div>
         </div>

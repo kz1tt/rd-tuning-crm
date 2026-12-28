@@ -179,6 +179,15 @@ test('Private demo requires owner, validates Callback, creates one lead per open
     await incoming(photo);
     assert.equal((await vkChats(api))[0].messages[0].attachments.length,1);
     assert.equal((await leadList(api)).length,3);
+    const voice=event(8,43,'');
+    const audioUrl='https://vkuseraudio.net/test.mp3';
+    voice.object.message.attachments=[{type:'audio_message',audio_message:{link_mp3:audioUrl,link_ogg:'https://vkuseraudio.net/test.ogg',duration:5}}];
+    await incoming(voice);await incoming(voice);
+    const vc=(await vkChats(api)).find(c=>c.externalChatId==='43');
+    assert.equal(vc.messages.length,2);
+    assert.deepEqual(vc.messages[1].attachments,[{type:'audio',url:audioUrl,name:'Голосовое ВК'}]);
+    assert.equal(vc.messages[1].text,'');
+    assert.equal((await leadList(api)).length,3);
   });
   await withServer(env,async api=>{
     await enter(api);

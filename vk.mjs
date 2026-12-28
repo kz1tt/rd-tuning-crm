@@ -56,7 +56,7 @@ async function call(cfg, method, params={}) {
   const data = await json('https://api.vk.ru/method/' + method,{method:'POST',body});
   if (data?.error) {
     const n = Number(data.error.error_code) || 0;
-    const hint = [5,7,15,27,28,917].includes(n) ? 'Проверьте ключ, группу и права на сообщения.'
+    const hint = n===15&&method.startsWith('photos.') ? 'Проверьте права ключа на фотографии и сообщения.' : [5,7,15,27,28,917].includes(n) ? 'Проверьте ключ, группу и права на сообщения.'
       : [900,901,902].includes(n) ? 'Клиент ограничил приём сообщений.' :
         n===6 ? 'Слишком частые запросы. Повторите позже.' : 'Проверьте настройки сообщества.';
     fail('ВК, ошибка ' + n + ' (' + method + '). ' + hint);
@@ -109,6 +109,11 @@ export function parseEvent(cfg, event) {
     if (a?.type==='photo' && Array.isArray(a.photo?.sizes)) {
       const best = [...a.photo.sizes].filter(s=>photoURL(s?.url)).sort((x,y)=>y.width-x.width)[0];
       if (best) { attachments.push({type:'image',url:photoURL(best.url),name:'Фото ВК'}); continue; }
+    }
+    if (a?.type==='audio_message') {
+      const audio=a.audio_message;
+      const url=photoURL(audio?.link_mp3)||photoURL(audio?.link_ogg);
+      if(url){attachments.push({type:'audio',url,name:'Голосовое ВК'});continue;}
     }
     const names={audio_message:'Голосовое сообщение',video:'Видео',doc:'Документ',sticker:'Стикер',link:'Ссылка'};
     lines.push('['+(names[a?.type]||'Вложение')+' — откройте ВК]');
