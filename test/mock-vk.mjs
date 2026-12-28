@@ -20,7 +20,7 @@ globalThis.fetch=async (input,options={})=>{
   switch(u.pathname.split('/').pop()){
     case 'groups.getTokenPermissions':return response({permissions:[{name:'messages'}]});
     case 'groups.getLongPollServer':return response({key:'test-poll-key',server:'https://lp.vk.com/wh123',ts:'1'});
-    case 'groups.getLongPollSettings':return response({enabled:true,events:{message_new:true}});
+    case 'groups.getLongPollSettings':return response({is_enabled:true,api_version:'5.199',events:{message_new:1}});
     case 'messages.getConversations':return response({count:0,items:[]});
     case 'users.get':return response([{id:+body.get('user_ids'),first_name:'Иван',last_name:'Тестовый'}]);
     case 'photos.getMessagesUploadServer':return response({upload_url:'https://upload.vk.com/photo'});

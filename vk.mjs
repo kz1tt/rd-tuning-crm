@@ -74,7 +74,7 @@ export async function check(cfg) {
     let info;
     try{info=await call(cfg,'groups.getLongPollSettings',{group_id:cfg.groupId});}
     catch(e){if(!String(e.message).includes('ошибка 15'))throw e;return 'Ключ и сервер Long Poll доступны. У ключа нет доступа к чтению настроек: вручную убедитесь, что включено событие «Входящее сообщение».';}
-    if (!Number(info.enabled) || !Number(info.events?.message_new))
+    if (!Number(info.is_enabled ?? info.enabled) || !Number(info.events?.message_new))
       fail('Включите Long Poll API и событие «Входящее сообщение» в группе.');
   }
   return 'Ключ и доступ к сообщениям проверены. Напишите сообществу с личной страницы.';
