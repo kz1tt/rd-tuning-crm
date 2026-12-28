@@ -975,8 +975,8 @@
     if(masterMode && boardMode==='all'){boardMode='home';mobileStageFilter='all'}
     if (masterMode && ['inbox', 'rolls', 'clients', 'analytics', 'security', 'integrations'].includes(activeView)) {
       switchView('pipeline');
-    } else if (managerMode && ['rolls', 'analytics', 'security', 'integrations'].includes(activeView)) {
-      switchView('pipeline');
+    } else if (managerMode && activeView !== 'inbox') {
+      switchView('inbox');
     }
     window.OPS_MODULE?.onRoleChanged?.(currentRole, activeManagerId);
   }
@@ -3387,6 +3387,7 @@
   }
 
   function switchView(viewId,scope='home') {
+    if(isManagerMode()&&viewId!=='inbox')viewId='inbox';
     if(viewId==='pipeline')selectBoard(scope);
     activeView = viewId;
     document.body.dataset.activeView = viewId;

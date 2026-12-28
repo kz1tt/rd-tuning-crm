@@ -465,3 +465,25 @@ test('Public PWA entrypoint and worker are served from root without serving sour
     assert.equal((await api.raw('/ops-store.mjs')).status,404);
   });
 });
+test('Manager can look up an exact phone and link the existing inquiry without changing another customer',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-manager-client-lookup-'));
+  const env=vkEnv(temp.path);
+  await withServer(env,async api=>{
+    await api(login,{login:'owner',password:env.CRM_OWNER_PASSWORD});
+    await connect(api,config);await api.raw(hook,event(1,42));
+    const password=randomUUID();for(const role of ['manager','master'])await api('/api/ops/staff',{role,name:role,login:role,password});
+    await api(login,{login:'manager',password});
+    const endpoint='/api/ops/clients/lookup';
+    const result=await api(endpoint,{phone:'8 (918) 512-09-63'});assert.equal(result.found,true);assert.equal(result.client.name,'Игорь Савельев');
+    assert.equal(result.client.balance,(await api(bootstrap)).loyalty.balances['79185120963'].balance);
+    assert.equal('ltv' in result.client,false);
+    assert.equal((await api(endpoint,{phone:'+7 999 000 00 01'})).found,false);
+    assert.equal((await api.raw(endpoint,{phone:'123'})).status,422);
+    const [chat]=await vkChats(api),link='/api/ops/chats/'+encodeURIComponent(chat.id)+'/link-client';
+    await api(link,{phone:'89185120963'});
+    assert.equal((await vkChats(api))[0].crmClientName,'Игорь Савельев');
+    const lead=(await leadList(api))[0];assert.equal(lead.id,chat.orderId);assert.equal(lead.clientName,'Игорь Савельев');assert.equal(lead.clientPhone,result.client.phone);
+    assert.equal((await api.raw(link,{phone:'89187714090'})).status,409);
+    await api(login,{login:'master',password});assert.equal((await api.raw(endpoint,{phone:'89185120963'})).status,403);
+  });
+});

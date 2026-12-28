@@ -528,6 +528,8 @@
     const chatsPane = document.getElementById('inbox-chats-pane');
     const callsPane = document.getElementById('inbox-calls-pane');
     if (!chatsPane || !callsPane) return;
+    const previewOwner=document.getElementById('btn-manager-preview-owner');
+    if(previewOwner)previewOwner.hidden=!!ops.sessionUser||document.body.dataset.demo!=='true';
 
     document.querySelectorAll('#inbox-mode-tabs [data-inbox-tab]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.inboxTab === ops.activeInboxTab);
@@ -748,6 +750,7 @@
               ${activeChat.assignedTo ? `${esc(activeChat.assignedTo.split(' ')[0])}` : 'Взять'}
             </button>
             ${activeChat.clientPhone ? `<button type="button" class="btn btn-live btn-sm" id="btn-chat-call">Позвонить</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-client-lookup">Найти клиента</button>
             <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'calc' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-calc">Калькулятор</button>
             <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'deal' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-deal">${linkedOrder ? `#${esc(B().displayNumber(linkedOrder))}` : '+ В воронку'}</button>
             </div>
@@ -993,6 +996,8 @@
     }
 
     if (activeChat) {
+      const clientLookup=container.querySelector('#btn-chat-client-lookup');
+      if(clientLookup)clientLookup.onclick=()=>openClientLookup(activeChat);
       const history=container.querySelector('#btn-avito-history');
       if(history)history.onclick=async()=>{history.disabled=true;const res=await apiJson('/api/ops/chats/'+encodeURIComponent(activeChat.id)+'/history?offset='+(activeChat.historyNext??0));if(res.ok&&res.data?.chat){const current=ops.chats.find(c=>c.id===activeChat.id);if(current)Object.assign(current,res.data.chat);if(ops.activeChatId===activeChat.id){renderInbox();const sc=document.getElementById('chat-messages-scroll');if(sc)sc.scrollTop=0;}toast(res.data.limited?'Достигнут предел загрузки истории API Авито':'История сохранена');}else{history.disabled=false;toast(res.data?.error||'Не удалось загрузить историю');}};
       const callBtn = container.querySelector('#btn-chat-call');
@@ -2182,7 +2187,35 @@
     document.getElementById('auth-login-modal')?.classList.remove('open');
   }
 
+  let lookupChatId='',lookupSequence=0;
+  function openClientLookup(chat=null){
+    const modal=document.getElementById('chat-client-lookup-modal'),inp=document.getElementById('chat-client-phone'),out=document.getElementById('chat-client-lookup-result');
+    if(!modal||!inp||!out)return;
+    lookupSequence++;lookupChatId=chat?.id||'';inp.value=chat?.clientPhone||'';out.textContent='';
+    const btn=document.querySelector('#chat-client-lookup-form button[type=submit]');if(btn)btn.disabled=false;
+    modal.classList.add('open');inp.focus();
+  }
   function wireStaticEvents() {
+    const lookupModal=document.getElementById('chat-client-lookup-modal');
+    const closeLookup=()=>{lookupSequence++;lookupChatId='';lookupModal?.classList.remove('open');};
+    const closeLookupBtn=document.getElementById('btn-close-chat-client-lookup');if(closeLookupBtn)closeLookupBtn.onclick=closeLookup;
+    if(lookupModal)lookupModal.onclick=e=>{if(e.target===lookupModal)closeLookup();};
+    const managerLookup=document.getElementById('btn-manager-client-lookup');if(managerLookup)managerLookup.onclick=()=>openClientLookup(ops.mobileThreadOpen?ops.chats.find(c=>c.id===ops.activeChatId):null);
+    const account=document.getElementById('btn-manager-account');if(account)account.onclick=()=>{account.closest('details').open=false;openAuthModal(false);};
+    const previewOwner=document.getElementById('btn-manager-preview-owner');if(previewOwner)previewOwner.onclick=()=>{if(!ops.sessionUser&&document.body.dataset.demo==='true'){previewOwner.closest('details').open=false;B().setRole?.('owner');}};
+    const lookupForm=document.getElementById('chat-client-lookup-form');
+    if(lookupForm)lookupForm.onsubmit=async e=>{
+      e.preventDefault();const seq=++lookupSequence,phone=document.getElementById('chat-client-phone').value.trim(),out=document.getElementById('chat-client-lookup-result'),btn=lookupForm.querySelector('button[type=submit]');
+      btn.disabled=true;out.textContent='Ищем клиента…';
+      const res=await apiJson('/api/ops/clients/lookup',{method:'POST',body:JSON.stringify({phone})});
+      if(seq!==lookupSequence)return;btn.disabled=false;
+      if(!res.ok){out.textContent=res.data?.error||'Не удалось найти клиента';return;}
+      if(!res.data.found){out.textContent='Клиент с таким номером не найден.';return;}
+      const c=res.data.client;
+      out.innerHTML=`<div class="lookup-client-card"><div class="lookup-client-name">${esc(c.name)}</div><div class="page-sub mono">${esc(c.phone)}</div><div class="lookup-bonus"><span>Доступно бонусов</span><strong>${rub(c.balance)}</strong></div>${c.cars?.length?`<div class="lookup-cars">${c.cars.map(car=>`<div>${esc(car)}</div>`).join('')}</div>`:''}${c.lastVisit?`<div class="page-sub">Последний визит: ${esc(c.lastVisit)}${c.lastService?' · '+esc(c.lastService):''}</div>`:''}${lookupChatId?'<button type="button" class="btn btn-primary" id="btn-link-chat-client">Связать с диалогом</button>':''}</div>`;
+      const link=document.getElementById('btn-link-chat-client');const chatId=lookupChatId;
+      if(link)link.onclick=async()=>{link.disabled=true;const r=await apiJson('/api/ops/chats/'+encodeURIComponent(chatId)+'/link-client',{method:'POST',body:JSON.stringify({phone:c.phone})});if(seq!==lookupSequence)return;if(r.ok){closeLookup();await CrmSync.pull(true);await refreshBootstrap();toast('Клиент связан с диалогом');}else{link.disabled=false;toast(r.data?.error||'Не удалось связать клиента');}};
+    };
     // Inbox mode tabs (Chats | Calls)
     document.querySelectorAll('#inbox-mode-tabs [data-inbox-tab]').forEach((btn) => {
       btn.onclick = () => {

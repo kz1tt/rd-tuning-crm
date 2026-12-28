@@ -1081,6 +1081,38 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res,200,{ok:true});
   }
 
+  // Exact phone lookup avoids exposing unrelated financial or personal details in the result.
+  const lookupPhone=value=>{let key=normPhone(value);if(/^9\d{9}$/.test(key))key='7'+key;return /^\d{10,15}$/.test(key)?key:'';};
+  const lookupClient=phone=>{
+    const key=lookupPhone(phone);if(!key)return null;
+    refreshBalances(store);
+    const client=Studio.customers(store.crmState).find(c=>lookupPhone(c.phone)===key);
+    const acct=store.loyalty.balances[key]||Object.values(store.loyalty.balances).find(a=>lookupPhone(a.phone)===key);
+    if(!client&&!acct)return undefined;
+    return {name:client?.name||acct?.name||'Клиент',phone:client?.phone||acct?.phone||'+'+key,
+      balance:Math.max(0,Number(acct?.balance)||0),cars:(client?.cars||[]).filter(Boolean).slice(0,10),lastVisit:client?.lastVisitDate||'',lastService:client?.lastService||''};
+  };
+  if(pathname==='/api/ops/clients/lookup'&&req.method==='POST'){
+    const client=lookupClient(body.phone);
+    if(client===null)return jsonOut(res,422,{ok:false,error:'Укажите полный номер телефона с кодом страны.'});
+    return jsonOut(res,200,{ok:true,found:!!client,client:client||null});
+  }
+  const linkClient=pathname.match(/^\/api\/ops\/chats\/([^/]+)\/link-client$/);
+  if(linkClient&&req.method==='POST'){
+    const chat=store.chats.find(c=>c.id===decodeURIComponent(linkClient[1]));
+    if(!chat)return jsonOut(res,404,{ok:false,error:'Диалог не найден.'});
+    const client=lookupClient(body.phone);
+    if(!client)return jsonOut(res,404,{ok:false,error:'Клиент не найден.'});
+    const key=lookupPhone(client.phone),order=store.crmState.orders.find(o=>o.id===chat.orderId);
+    if((chat.clientPhone&&lookupPhone(chat.clientPhone)!==key)||(order?.clientPhone&&lookupPhone(order.clientPhone)!==key))return jsonOut(res,409,{ok:false,error:'В диалоге или заявке уже указан другой номер. Проверьте клиента.'});
+    const chats=store.chats.map(c=>c===chat?{...c,clientPhone:client.phone,crmClientName:client.name}:c);
+    if(order?.stage==='new'&&!order.clientPhone){
+      changeStore(store,{requestId:crypto.randomUUID(),changes:[{kind:'orders',op:'patch',id:order.id,values:{clientPhone:client.phone,clientName:client.name},was:{clientPhone:order.clientPhone,clientName:order.clientName}}]},actor.user,next=>{next.chats=chats;commitChanges(store,next);});
+    }else{saveOpsDb({...store,chats});store.chats=chats;}
+    addAudit(actor.user?.name,actor.user?.role,'Связал диалог с карточкой клиента');
+    return jsonOut(res,200,{ok:true,client});
+  }
+
   // Real manual backup trigger (Owner only)
   if (pathname === '/api/ops/backup' && req.method === 'POST') {
     if (!isOwner) return jsonOut(res, 403, { ok: false, error: 'Резервное копирование доступно только владельцу' });

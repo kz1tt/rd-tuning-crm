@@ -140,6 +140,14 @@
             <button type="button" class="seg-btn is-active" data-inbox-tab="chats">Чаты <span class="sp-cnt" id="inbox-tab-chats-cnt">0</span></button>
             <button type="button" class="seg-btn" data-inbox-tab="calls">Звонки <span class="sp-cnt" id="inbox-tab-calls-cnt">0</span></button>
           </div>
+          <div class="manager-inbox-tools">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-manager-client-lookup">Клиенты</button>
+            <details class="manager-tools-menu"><summary class="btn btn-ghost btn-sm" aria-label="Меню менеджера">⋯</summary><div class="manager-tools-items">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-manager-install-crm">Установить приложение</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-manager-account">Аккаунт / Выйти</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-manager-preview-owner" hidden>Режим владельца (демо)</button>
+            </div></details>
+          </div>
         </div>
         <div id="inbox-chats-pane"></div>
         <div id="inbox-calls-pane" hidden></div>
@@ -446,6 +454,15 @@
   <!-- Модалка настроек программы лояльности -->
   <div class="modal-backdrop" id="loyalty-settings-modal">
     <div class="modal" style="max-width:520px;" id="loyalty-settings-modal-body"></div>
+  </div>
+
+  <div class="modal-backdrop" id="chat-client-lookup-modal">
+    <div class="modal chat-client-lookup-modal">
+      <div class="chat-client-lookup-head"><h2>Найти клиента</h2><button class="btn btn-ghost btn-sm" type="button" id="btn-close-chat-client-lookup" aria-label="Закрыть">✕</button></div>
+      <p class="page-sub">Введите полный номер телефона, чтобы узнать историю и баланс бонусов.</p>
+      <form id="chat-client-lookup-form" class="chat-client-lookup-form"><label for="chat-client-phone">Телефон</label><div><input type="tel" id="chat-client-phone" class="input" placeholder="+7 999 123-45-67" autocomplete="off" required /><button class="btn btn-primary" type="submit">Найти</button></div></form>
+      <div id="chat-client-lookup-result" role="status" aria-live="polite"></div>
+    </div>
   </div>
 
   <!-- Модалка входа по логину/паролю -->

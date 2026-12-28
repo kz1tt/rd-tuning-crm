@@ -5611,3 +5611,48 @@ body[data-crm-role="manager"] #btn-new-order{display:none!important}
   .waba-lock-box,.waba-tpl-row{min-width:0}
 }
 #btn-install-crm[hidden]{display:none!important}
+
+/* Manager workstation: the same CRM data, only the inbox workspace. */
+.manager-inbox-tools{display:none}
+body[data-crm-role="manager"] .studio-bar,
+body[data-crm-role="manager"] .sidebar,
+body[data-crm-role="manager"] .sidebar-scrim,
+body[data-crm-role="manager"] .mobile-tabbar{display:none!important}
+body[data-crm-role="manager"] .shell{grid-template-columns:minmax(0,1fr);height:100dvh;min-height:0}
+body[data-crm-role="manager"] .main{height:100%;min-height:0;padding:12px var(--gutter)!important;overflow:hidden}
+body[data-crm-role="manager"] #view-inbox.active{display:flex;flex-direction:column;height:100%;min-height:0}
+body[data-crm-role="manager"] #view-inbox .page-head{display:flex;flex-shrink:0;margin-bottom:8px;gap:8px;align-items:center}
+body[data-crm-role="manager"] #inbox-chats-pane:not([hidden]),body[data-crm-role="manager"] #inbox-calls-pane:not([hidden]){flex:1;min-height:0;min-width:0}
+body[data-crm-role="manager"] #inbox-calls-pane{overflow-y:auto}
+body[data-crm-role="manager"] .inbox-split{height:100%;min-height:0}
+body[data-crm-role="manager"] .inbox-list-panel,body[data-crm-role="manager"] .inbox-thread-panel,body[data-crm-role="manager"] .inbox-side-panel{min-height:0;max-height:100%}
+body[data-crm-role="manager"] .manager-inbox-tools{display:flex;gap:6px;align-items:center}
+.manager-tools-menu{position:relative}
+.manager-tools-menu summary{list-style:none;min-width:40px;cursor:pointer;font-size:22px;line-height:1}
+.manager-tools-menu summary::-webkit-details-marker{display:none}
+.manager-tools-items{position:absolute;top:calc(100% + 6px);right:0;z-index:45;width:min(240px,80vw);padding:8px;border:1px solid var(--border-strong);background:#191c23;border-radius:12px;box-shadow:0 12px 30px #0009;display:grid;gap:6px}
+.manager-tools-items .btn{width:100%;justify-content:flex-start;text-align:left}
+#btn-manager-preview-owner[hidden],#btn-manager-install-crm[hidden]{display:none!important}
+.chat-client-lookup-modal{max-width:460px;width:100%;min-width:0}
+.chat-client-lookup-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chat-client-lookup-head h2{margin:0;font-size:20px}
+.chat-client-lookup-form{display:grid;gap:6px;margin:12px 0}
+.chat-client-lookup-form label{font-size:12px;color:var(--muted)}
+.chat-client-lookup-form>div{display:flex;gap:8px;min-width:0}
+.chat-client-lookup-form input{flex:1;min-width:0;font-size:16px}
+.lookup-client-card{display:grid;gap:9px;padding:13px;border:1px solid var(--border);background:var(--surface-2);border-radius:12px}
+.lookup-client-name{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.lookup-bonus{display:flex;justify-content:space-between;gap:8px;align-items:center;background:rgba(61,214,140,.09);padding:10px;border-radius:8px}
+.lookup-bonus strong{color:var(--live);font-size:20px}
+.lookup-cars{display:grid;gap:4px;overflow-wrap:anywhere}
+@media (max-width:875px){
+  body[data-crm-role="manager"] .main{padding:max(8px,env(safe-area-inset-top)) 8px max(5px,env(safe-area-inset-bottom))!important}
+  body[data-crm-role="manager"][data-active-view="inbox"]:has(.inbox-split.is-thread-open) .main{padding:max(8px,env(safe-area-inset-top)) 8px max(5px,env(safe-area-inset-bottom))!important}
+  body[data-crm-role="manager"] #view-inbox:has(.inbox-split.is-thread-open) .page-head{display:flex}
+  body[data-crm-role="manager"] #view-inbox .page-head h1{display:none}
+  body[data-crm-role="manager"] #view-inbox .page-head>div:first-child{display:none}
+  body[data-crm-role="manager"] #inbox-mode-tabs{min-width:0;gap:2px}
+  body[data-crm-role="manager"] #inbox-mode-tabs .seg-btn{padding:7px 8px;min-height:39px;font-size:12px}
+  body[data-crm-role="manager"] .manager-inbox-tools .btn{min-height:40px;padding-inline:9px;font-size:12px}
+  body[data-crm-role="manager"] .inbox-side-panel{bottom:max(8px,env(safe-area-inset-bottom));max-height:84dvh}
+}
