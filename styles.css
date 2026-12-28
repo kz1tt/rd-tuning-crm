@@ -5820,3 +5820,4 @@ body[data-crm-role="manager"] .inbox-split.has-side{grid-template-columns:minmax
   .chat-composer .chat-reply-textarea{font-size:16px;max-height:110px}
   .dialog-avatar.is-small .avatar-channel{width:18px;height:18px;min-width:0}
 }
+.demo-inbox-label{font-size:10px;line-height:1.3;color:#b1b8c5;padding:0 6px 6px}

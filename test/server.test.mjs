@@ -250,13 +250,23 @@ test('Long Poll with duplicate updates, sender name, text, photo, retries, VK er
     assert.equal((await leadList(api)).length,0);
   });
 });
-test('Open demo has no VK samples, keys or pretend replies',async()=>{
+test('Open demo provides fictional multi-channel chats and archive, never sends VK messages or enables keys',async()=>{
   using temp=mkdtempDisposableSync(join(tmpdir(),'crm-vk-public-'));
   await withServer(environment(temp.path),async api=>{
     assert.equal((await api.raw(integrations,{channel:'vk',config},'PATCH')).status,409);
     assert.equal((await api.raw(hook,event(1))).status,404);
-    assert.equal((await vkChats(api)).length,0);
-    assert.equal((await api(bootstrap)).integrations.vk.enabled,false);
+    const data=await api(bootstrap);
+    assert.equal(data.demoPreview,true);
+    assert.equal(data.chats.length,100);
+    assert.ok(data.archivedCount>0);
+    for(const channel of ['vk','avito','max','whatsapp'])assert.ok(data.chats.some(c=>c.channel===channel));
+    const vkSample=data.chats.find(c=>c.channel==='vk');
+    assert.equal(vkSample.demoSample,true);assert.ok(!vkSample.vkGroupId);
+    assert.equal(data.integrations.vk.enabled,false);
+    const reply=await api('/api/ops/chats/'+vkSample.id+'/reply',{text:'Только в демо',requestId:'sample-reply'});
+    assert.equal(reply.delivery.live,false);assert.equal(reply.message.status,'saved');
+    assert.equal((await thread(api,vkSample.id)).chat.messages.at(-1).text,'Только в демо');
+    const archive=await api('/api/ops/chats/list?scope=archive');assert.ok(archive.total>0);
   });
 });
 test('Cashback follows final payment, enforces phone, maximum and retries, does not accrue on bonuses',async()=>{

@@ -1,3 +1,4 @@
+import {seedPublicInbox} from './demo-chat-seed.mjs';
 import {managerStats} from './manager-stats.mjs';
 import {searchClients} from './client-search.mjs';
 import {settle, expire, transact} from './loyalty.mjs';
@@ -394,7 +395,7 @@ function newStudio(){
       init.chats=[];init.calls=[];init.autoLeads=[];init.auditLogs=[];
       init.staff=init.staff.filter(u=>u.role==='owner');
       init.staff[0].passHash=hashPassword(process.env.CRM_OWNER_PASSWORD.trim());
-    }
+    }else seedPublicInbox(init);
   }
   else {
     init.security.requireLogin=true;
@@ -424,6 +425,7 @@ export function loadOpsDb(){
   db.crmState ||= {orders:[],rolls:[],clients:[]};
   db.crmState.settings ||= [{id:'studio',brand:'LSK Detailing',city:'',taxPct:0,planTarget:2500000}];
   db.autoLeads ||= [];
+  if(demo&&!privateDemo&&Number(db.seedVersion||0)<3)seedPublicInbox(db);
   db.integrations.avito.webhookSecret ||= crypto.randomBytes(24).toString('hex');
   if(!db.integrations.megafon.callbackToken)db.integrations.megafon.enabled=false;
   if(db.integrations.whatsapp?.provider!=='meta' || !db.integrations.whatsapp?.token) db.integrations.whatsapp={enabled:false,provider:'meta',templates:[],wabaStatus:'pending_check'};
@@ -1035,7 +1037,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res, 200, {
       ok: true,
       rev: dbRev,
-      demo, instanceId:store.instanceId, timeZone,
+      demo,demoPreview:demo&&!privateDemo, instanceId:store.instanceId, timeZone,
       sessionUser: sess && !sess.blocked ? { id: sess.user.id, name: sess.user.name, login: sess.user.login, role: sess.user.role, ext: sess.user.ext } : null,
       security: {
         requireLogin: isRequireLoginActive(store),
@@ -1226,7 +1228,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       return jsonOut(res, 400, { ok: false, error: 'Введите текст или прикрепите фото' });
     }
 
-    if (chat.channel === 'whatsapp' && !(Date.parse(chat.wabaWindowUntil)>Date.now()) && !body.asTemplate) {
+    if (chat.channel === 'whatsapp' && !(demo&&!privateDemo&&chat.demoSample) && !(Date.parse(chat.wabaWindowUntil)>Date.now()) && !body.asTemplate) {
       return jsonOut(res, 409, { ok: false, wabaExpired: true, error: '24-часовое окно WhatsApp закрыто: отправьте одобренный шаблон WABA' });
     }
 
@@ -1237,7 +1239,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     let delivery = { live: false, mode: 'demo' };
     sending.add(chatId);
     try {
-    if(chat.channel==='vk'){
+    if(chat.channel==='vk'&&(!demo||privateDemo)){
       const randomId=requestId ? (crypto.createHash('sha256').update(chatId+'|'+requestId).digest().readUInt32BE(0) % 2147483646)+1 : undefined;
       delivery=await vk.reply(store.integrations.vk,chat,text,savedImages,randomId);
     }else if(!demo){

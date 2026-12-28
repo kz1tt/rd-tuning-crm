@@ -361,6 +361,7 @@
 
   function wabaTemplates(){return document.body.dataset.demo==='true'?WABA_TEMPLATES:(ops.integrations?.whatsapp?.templates||[]).map(t=>({...t,label:t.name+' · '+t.language}));}
   function getWabaState(chat) {
+    if(chat.channel==='whatsapp'&&ops.inboxMeta.demoPreview&&chat.demoSample)return {isWaba:true,open:true,label:'Демо · без отправки'};
     if (!chat || chat.channel !== 'whatsapp') return { isWaba: false, open: true, label: '' };
     if (!(Date.parse(chat.wabaWindowUntil)>Date.now())) return {isWaba:true,open:false,label:'Окно 24ч закрыто · нужен шаблон WABA'};
     const diffMs = new Date(chat.wabaWindowUntil).getTime() - Date.now();
@@ -1034,6 +1035,7 @@
       <div class="inbox-split ${ops.mobileThreadOpen ? 'is-thread-open' : ''} ${activeChat && ops.sidePanelOpen ? 'has-side' : ''}">
         <div class="panel inbox-list-panel">
           <div class="chat-search-wrap">
+            ${ops.inboxMeta.demoPreview?'<div class="demo-inbox-label">Демонстрационные переписки · без реальной отправки</div>':''}
             <input type="text" id="chat-search-input" class="input" value="${esc(ops.chatSearch)}" placeholder="Поиск по чатам..." />
           </div>
           <div class="inbox-folder-tabs" aria-label="Папки чатов">
