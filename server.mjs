@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleOpsRoutes, checkOpsAccess, integrationOrders, integrationWrite, currentRolls, loadOpsDb } from './ops-store.mjs';
 import { demo } from './storage.mjs';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,timingSafeEqual} from 'node:crypto';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 10000);
@@ -84,7 +84,8 @@ function getEnv() {
   return {
     tgToken: demo ? '' : (process.env.TELEGRAM_BOT_TOKEN || '').trim(),
     tgChat: demo ? '' : (process.env.TELEGRAM_CHAT_ID || '').trim(),
-    publicUrl: (process.env.RENDER_EXTERNAL_URL || 'https://rd-tuning-crm.onrender.com').replace(/\/$/, ''),
+    publicUrl: (process.env.CRM_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'https://rd-tuning-crm.onrender.com').replace(/\/$/, ''),
+    tgWebhookSecret:demo?'':(process.env.TELEGRAM_WEBHOOK_SECRET||'').trim(),
   };
 }
 
@@ -749,17 +750,23 @@ async function handleCallbackQuery(cb) {
 }
 
 async function handleTgWebhook(req, res) {
-  const { tgToken, publicUrl } = getEnv();
-  const raw = await readBody(req);
-  let update = {};
-  try { update = JSON.parse(raw || '{}'); } catch { return jsonRes(res, 200, { ok: true }); }
+  const {tgToken,tgChat,tgWebhookSecret,publicUrl}=getEnv();
+  const allowed=new Set(tgChat.split(',').map(s=>s.trim()).filter(s=>/^\d+$/.test(s)));
+  if(!tgToken||tgWebhookSecret.length<16||!allowed.size)return jsonRes(res,404,{ok:false,error:'Telegram не настроен'});
+  const got=Buffer.from(String(req.headers['x-telegram-bot-api-secret-token']||'')),expected=Buffer.from(tgWebhookSecret);
+  if(got.length!==expected.length||!timingSafeEqual(got,expected))return jsonRes(res,403,{ok:false});
+  const raw=await readBody(req);
+  let update={};try{update=JSON.parse(raw||'{}')}catch{return jsonRes(res,400,{ok:false})}
+  const msgOrigin=update.callback_query?.message||update.message;
+  const sender=update.callback_query?.from||update.message?.from;
+  if(!msgOrigin||msgOrigin.chat?.type!=='private'||!allowed.has(String(msgOrigin.chat?.id||''))||String(sender?.id)!==String(msgOrigin.chat?.id))return jsonRes(res,200,{ok:true});
 
   if (update.callback_query) {
     await handleCallbackQuery(update.callback_query);
     return jsonRes(res, 200, { ok: true });
   }
 
-  const msg = update.message || update.edited_message;
+  const msg = update.message;
   if (!msg) return jsonRes(res, 200, { ok: true });
 
   const chatId = String(msg.chat?.id || '');
@@ -995,13 +1002,9 @@ export const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/config') {
-    const {tgToken,tgChat}=getEnv();
-    return jsonRes(res, 200, {
-      demo,
-      tgServerMode: Boolean(tgToken),
-      tgBotUsername: 'rd_tuningbot',
-      tgChat: tgChat.split(',')[0].trim(),
-    });
+    const {tgToken,tgChat,tgWebhookSecret}=getEnv();const access=checkOpsAccess(req);
+    const owner=access.authenticated&&access.user?.role==='owner';
+    return jsonRes(res,200,{demo,tgServerMode:!!(tgToken&&tgWebhookSecret.length>=16),tgBotUsername:'rd_tuningbot',tgChat:owner?tgChat.split(',')[0].trim():''});
   }
 
   if(demo&&pathname.startsWith('/api/tg-'))return jsonRes(res,409,{ok:false,description:'Демонстрационный режим'});
@@ -1009,12 +1012,14 @@ export const server = http.createServer(async (req, res) => {
     const access = checkOpsAccess(req);
     if (access.blocked) return jsonRes(res, 403, { ok: false, blocked: true });
     if (access.authRequired) return jsonRes(res, 401, { ok: false, authRequired: true });
+    if(!access.authenticated||access.user?.role!=='owner')return jsonRes(res,403,{ok:false});
     const { tgToken, tgChat } = getEnv();
     const raw = await readBody(req);
     let body = {};
     try { body = JSON.parse(raw || '{}'); } catch {}
-    const token = (body.token || tgToken || '').trim();
-    const chatId = String(body.chatId || tgChat.split(',')[0] || '').trim();
+    const token=tgToken;const allowed=tgChat.split(',').map(x=>x.trim()).filter(x=>/^\d+$/.test(x));
+    const chatId=String(body.chatId||allowed[0]||'').trim();
+    if(!allowed.includes(chatId))return jsonRes(res,403,{ok:false});
     const text = String(body.text || '').trim();
     if (!token || !chatId || !text) {
       return jsonRes(res, 400, { ok: false, description: 'Укажите Chat ID (нажмите /start в @rd_tuningbot)' });

@@ -6,7 +6,7 @@ export async function listChats(cfg,fetcher=fetch){
   for(let offset=0;offset<=1000;offset+=limit){
     let data;
     try{
-      const url=`https://api.avito.ru/messenger/v2/accounts/${encodeURIComponent(cfg.userId)}/chats?limit=${limit}&offset=${offset}`;
+      const url=`https://api.avito.ru/messenger/v2/accounts/${encodeURIComponent(cfg.userId)}/chats?limit=${limit}&offset=${offset}&chat_types=u2i,u2u,a2u`;
       const r=await fetcher(url,{headers:{Authorization:'Bearer '+cfg.oauthToken},signal:AbortSignal.timeout(12000)});
       if(!r.ok){error='Авито вернул HTTP '+r.status+' при загрузке страницы '+(offset/limit+1);break}
       data=await r.json();if(!Array.isArray(data.chats)){error='Авито вернул неожиданный формат списка диалогов';break}

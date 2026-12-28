@@ -340,3 +340,110 @@ test('Direct WhatsApp verifies token, signed batched callbacks, deduplicates lea
     assert.equal((await signed(url,body([message('m4')]))).status,404);
   });
 });
+
+test('Avito Swagger: secure callback, paginated list, archived history, sending and deduplication',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-avito-'));
+  const env={...environment(temp.path,'studio'),NODE_OPTIONS:'--import=./test/mock-channels.mjs',RENDER_EXTERNAL_URL:'https://crm.example.test'};
+  const cfg={enabled:true,clientId:'test-client',clientSecret:'synthetic-secret',userId:'123'};
+  const cfgPath=integrations+'/avito/sync';
+  const event=(message,chat='new',author=456,type='text',user=123)=>({id:'webhook-'+message,payload:{type:'message',value:{id:message,chat_id:chat,chat_type:'u2i',author_id:author,user_id:user,created:Math.floor(Date.now()/1000),type,content:{text:'Тест'}}}});
+  await withServer(env,async(api,url)=>{
+    await api(integrations,{channel:'avito',config:cfg},'PATCH');
+    const first=await api(cfgPath,{});assert.equal(first.imported,235);assert.equal(first.webhookSubscribed,true);assert.equal(first.total,235);assert.equal(first.complete,true);
+    const second=await api(cfgPath,{});assert.equal(second.imported,0);assert.equal(second.total,235);
+    const secretURL=new URL(readFileSync(join(env.CRM_DATA_DIR,'test-avito-callback.txt'),'utf8'));
+    const webhook=secretURL.pathname+secretURL.search;
+    assert.equal((await api.raw('/api/webhooks/avito',event('m1'))).status,403);
+    await api(webhook,{});assert.equal((await api(state)).state.orders.length,0);
+    await api(webhook,event('m1'));await api(webhook,event('m1'));await api(webhook,event('m2'));
+    await api(webhook,event('echo','another',123));await api(webhook,event('sys','systemchat',456,'system'));await api(webhook,event('wrong','wronguser',456,'text',999));
+    const current=(await api(bootstrap)).chats.find(c=>c.externalChatId==='new');
+    assert.equal(current.messages.length,2);assert.equal((await api(state)).state.orders.length,1);
+    const history='/api/ops/chats/'+current.id+'/history';
+    const a=await api(history+'?offset=0');assert.equal(a.nextOffset,100);assert.equal(a.chat.messages.length,102);
+    const b=await api(history+'?offset=100');assert.equal(b.nextOffset,null);assert.equal(b.chat.messages.length,112);
+    await api(history+'?offset=0');assert.equal((await api(bootstrap)).chats.find(c=>c.id===current.id).messages.length,112);
+    await api('/api/ops/chats/'+current.id+'/read',{});
+    const reply='/api/ops/chats/'+current.id+'/reply',requestId=randomUUID();
+    const sent=await api(reply,{text:'Ответ',requestId});assert.equal(sent.delivery.live,true);
+    assert.equal((await api(reply,{text:'Ответ',requestId})).message.id,sent.message.id);
+    await api(webhook,event(sent.message.externalId,'new',123));
+    assert.equal((await api(bootstrap)).chats.find(c=>c.id===current.id).messages.length,113);
+    assert.equal((await api.raw(reply,{text:'x'.repeat(1001)})).status,422);
+    assert.equal((await api(reply,{images:[{dataUrl:order.values.photos[0].src}]})).delivery.live,true);
+    const voice=event('voice1','new',456,'voice');voice.payload.value.content={voice:{voice_id:'synthetic-voice'}};await api(webhook,voice);
+    const audio=await api.raw('/api/ops/avito-voice/synthetic-voice');assert.equal(audio.status,200);assert.equal((await audio.arrayBuffer()).byteLength,4);
+    assert.equal((await api.raw('/api/ops/avito-voice/unknown')).status,404);
+    assert.equal((await api(state)).state.orders.length,1);
+  });
+});
+test('MAX: only actual direct inbound events, deduplication, user_id replies, photo token and error bodies',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-max-'));
+  const env={...environment(temp.path,'studio'),NODE_OPTIONS:'--import=./test/mock-channels.mjs',RENDER_EXTERNAL_URL:'https://crm.example.test'};
+  const config={enabled:true,botToken:'synthetic-max-token'};
+  await withServer(env,async(api,url)=>{
+    const setup=await api(integrations,{channel:'max',config},'PATCH');
+    const secret=setup.integrations.max.webhookSecret;
+    assert.equal((await api(integrations+'/max/subscribe',{})).ok,true);
+    const mk=(mid,more={})=>({update_type:'message_created',timestamp:Date.now(),message:{sender:{user_id:777,first_name:'Test',last_name:'Client',is_bot:false},recipient:{user_id:555,chat_type:'dialog'},body:{mid,text:'Запрос'},...more}});
+    const hook=(body,sec=secret)=>fetch(url+'/api/webhooks/max',{method:'POST',headers:{'Content-Type':'application/json','X-Max-Bot-Api-Secret':sec},body:JSON.stringify(body)});
+    assert.equal((await hook(mk('1'),'wrong')).status,403);
+    await hook({update_type:'bot_started'});await hook(mk('own',{sender:{user_id:555,is_bot:true}}));await hook(mk('group',{recipient:{chat_id:333,chat_type:'chat'}}));
+    assert.equal((await api(state)).state.orders.length,0);
+    await hook(mk('1'));await hook(mk('1'));await hook(mk('2'));
+    const c=(await api(bootstrap)).chats.find(c=>c.channel==='max');assert.equal(c.messages.length,2);assert.equal(c.maxPeerType,'user_id');assert.equal(c.clientName,'Test Client');assert.equal((await api(state)).state.orders.length,1);
+    const reply='/api/ops/chats/'+c.id+'/reply';assert.equal((await api(reply,{text:'Ответ'})).delivery.live,true);
+    assert.equal((await api(reply,{text:'Фото',images:[{dataUrl:order.values.photos[0].src}]})).delivery.live,true);
+    assert.equal((await api.raw(reply,{text:'reject'})).status,502);
+    assert.equal((await api(bootstrap)).chats.find(x=>x.id===c.id).messages.length,4);
+  });
+});
+test('Megafon: official JSON request, authenticated callid history, >80 calls survive restart, recording access',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-mega-'));
+  const env={...environment(temp.path,'studio'),NODE_OPTIONS:'--import=./test/mock-channels.mjs'};
+  const config={enabled:true,vatsDomain:'https://qa.megapbx.ru/sys/crm_api.wcgp',crmToken:'synthetic-mega-api-token',callbackToken:'synthetic-mega-callback-token'};
+  const event=(id,extra={})=>({cmd:'history',token:config.callbackToken,callid:'test-'+id,type:'in',phone:'+70000000001',ext:'100',duration:'60',status:'Success',link:'https://qa.megapbx.ru/recording.mp3',...extra});
+  const webhook='/api/webhooks/megafon';let savedId;
+  await withServer(env,async(api,url)=>{
+    await api(integrations,{channel:'megafon',config},'PATCH');
+    assert.equal((await api(integrations+'/megafon/check',{})).accounts[0].ext,'100');
+    assert.equal((await api.raw(webhook,event(1,{token:'wrong'}))).status,403);
+    assert.equal((await api('/api/ops/calls/make',{phone:'+70000000001'})).dispatch.live,true);
+    assert.equal((await api(bootstrap)).calls.length,0); // click-to-call isn't a completed conversation
+    for(let i=0;i<85;i++)await api(webhook,event(i));
+    await api(webhook,event(1));assert.equal((await api(bootstrap)).calls.length,85);assert.equal((await api(state)).state.orders.length,1);
+    const calls=(await api(bootstrap)).calls;assert.equal(calls[0].durationSec,60);assert.equal(calls[0].recordingUrl,true);assert.ok(!JSON.stringify(calls).includes('https://qa.megapbx.ru/recording.mp3'));savedId=calls[0].id;
+    await api(webhook,event(86,{duration:'0',status:'Busy',link:'http://127.0.0.1/secret'}));
+    const missed=(await api(bootstrap)).calls.find(c=>c.providerStatus==='Busy');assert.equal(missed.status,'missed');assert.equal(missed.recordingUrl,false);
+    const audio=await api.raw('/api/ops/calls/'+savedId+'/audio?download=1');assert.equal(audio.status,200);assert.equal((await audio.arrayBuffer()).byteLength,4);assert.match(audio.headers.get('content-disposition'),/attachment/);
+    const pw=randomUUID();await api('/api/ops/staff',{role:'master',name:'master',login:'master',password:pw});await api(login,{login:'master',password:pw});assert.equal((await api(bootstrap)).calls.length,0);assert.equal((await api.raw('/api/ops/calls/'+savedId+'/audio')).status,403);
+  });
+  await withServer(env,async(api)=>{assert.equal((await api(bootstrap)).calls.length,86);assert.ok((await api(bootstrap)).calls.some(c=>c.id===savedId));});
+});
+
+
+test('Private media routes do not leak other orders or chat attachments to a master',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-media-roles-'));
+  await withServer(environment(temp.path,'studio'),async(api,url)=>{
+    const pw=randomUUID();await api('/api/ops/staff',{role:'master',name:'Master A',login:'m-a',password:pw});
+    const created=await change(api,[{...order,id:'a',values:{...order.values,masterName:'Master A'}},{...order,id:'b',values:{...order.values,masterName:'Other'}}]);
+    const a=created.state.orders.find(o=>o.id==='a').photos[0].src,b=created.state.orders.find(o=>o.id==='b').photos[0].src;
+    assert.equal((await fetch(url+a)).status,401);
+    await api(login,{login:'m-a',password:pw});assert.equal((await api.raw(a)).status,200);assert.equal((await api.raw(b)).status,403);
+  });
+});
+
+test('Telegram callback rejects missing secret, unknown users, groups and edited messages',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-tg-secure-'));
+  const env={...environment(temp.path,'studio'),TELEGRAM_BOT_TOKEN:'test-only-not-real',TELEGRAM_CHAT_ID:'123',TELEGRAM_WEBHOOK_SECRET:'synthetic-secret-telegram'};
+  await withServer(env,async(api,url)=>{
+    const post=async(body,secret)=>fetch(url+'/api/tg-webhook',{method:'POST',headers:{'Content-Type':'application/json',...(secret?{'X-Telegram-Bot-Api-Secret-Token':secret}:{})},body:JSON.stringify(body)});
+    const event={message:{from:{id:123},chat:{id:123,type:'private'},text:'test'}};
+    assert.equal((await post(event)).status,403);
+    assert.equal((await post({message:{...event.message,from:{id:999},chat:{id:999,type:'private'}}},env.TELEGRAM_WEBHOOK_SECRET)).status,200);
+    assert.equal((await post({message:{...event.message,chat:{id:123,type:'group'}}},env.TELEGRAM_WEBHOOK_SECRET)).status,200);
+    assert.equal((await post({edited_message:event.message},env.TELEGRAM_WEBHOOK_SECRET)).status,200);
+    assert.equal((await api(state)).state.orders.length,0);
+    assert.equal((await(await fetch(url+'/api/config')).json()).tgChat,'');
+  });
+});

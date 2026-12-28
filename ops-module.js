@@ -35,6 +35,7 @@
     activeInboxTab: 'chats', // 'chats' | 'calls'
     chatFilter: 'all', // 'all' | 'avito' | 'max' | 'whatsapp'
     callFilter: 'all', // 'all' | 'in' | 'out' | 'missed'
+    callArchive:false, callPage:0, callSearch:'',
     activeChatId: '',
     mobileThreadOpen: false,
     selectedWabaTpl: 'ready',
@@ -634,7 +635,7 @@
       const ch = CHANNEL_META[activeChat.channel] || { label: activeChat.channel, badgeClass: '', note: '' };
       const waba = getWabaState(activeChat);
       const msgsHtml = (activeChat.messages || []).map((m) => {
-        const imgs = Array.isArray(m.attachments) ? m.attachments.filter((a) => a && a.url) : [];
+        const imgs = Array.isArray(m.attachments) ? m.attachments.filter((a) => a && a.url && a.type!=='audio') : [];
         const imgsHtml = imgs.length
           ? `<div class="msg-photos ${imgs.length === 1 ? 'is-single' : 'is-grid'}">${imgs.map((im) => (
               `<img class="msg-photo-img" src="${esc(im.url)}" alt="${esc(im.name || 'Фото')}" data-lightbox-src="${esc(im.url)}" data-lightbox-cap="${esc((m.sender || '') + (im.name ? ' · ' + im.name : ''))}" loading="lazy" />`
@@ -647,9 +648,10 @@
               <span class="msg-author">${esc(m.sender || (m.dir === 'out' ? 'Менеджер' : activeChat.clientName))}</span>
               ${m.dir === 'out' && m.senderRole ? `<span class="msg-role-tag">${m.senderRole === 'owner' ? 'Владелец' : 'Менеджер'}</span>` : ''}
               ${m.template ? '<span class="msg-role-tag is-tpl">Шаблон WABA</span>' : ''}
-              <span class="msg-time mono">${esc(fmtTime(m.at))}${m.dir === 'out' ? ` <span class="msg-tick ${m.status === 'read' ? 'is-read' : ''}">${m.status==='saved'?'Только в CRM':m.status==='delivered'||m.status==='read'?'✓✓':'✓'}</span>` : ''}</span>
+              <span class="msg-time mono">${esc(fmtTime(m.at))}${m.dir === 'out' ? ` <span class="msg-tick ${m.status === 'read' ? 'is-read' : ''}">${m.status==='saved'?'Только в CRM':m.status==='failed'?'Не доставлено':m.status==='delivered'||m.status==='read'?'✓✓':'✓'}</span>` : ''}</span>
             </div>
             ${imgsHtml}
+            ${(m.attachments||[]).filter(a=>a.type==='audio'&&a.url).map(a=>`<audio controls preload="none" src="${esc(a.url)}"></audio>`).join('')}
             ${m.text ? `<div class="msg-text">${esc(m.text)}</div>` : ''}
           </div>
         </div>
@@ -734,6 +736,7 @@
         </div>
 
         <div class="chat-messages" id="chat-messages-scroll">
+          ${activeChat.channel==='avito' && document.body.dataset.demo!=='true' ? `<div style="padding:8px;display:flex;justify-content:center;gap:8px"><button type="button" class="btn btn-ghost btn-sm" id="btn-avito-history" ${activeChat.historyNext===null?'disabled':''}>${activeChat.historyNext===undefined?'Загрузить историю Авито':activeChat.historyNext===null?'История загружена':'Загрузить более ранние сообщения'}</button>${activeChat.historyLimited?'<span class="page-sub">Предел истории API</span>':''}</div>`:''}
           ${msgsHtml}
         </div>
 
@@ -945,9 +948,8 @@
         ops.mobileThreadOpen = true;
         const chObj = ops.chats.find((x) => x.id === id);
         if (chObj && chObj.unread > 0) {
-          chObj.unread = 0;
-          apiJson(`/api/ops/chats/${encodeURIComponent(id)}/read`, { method: 'POST' });
-          syncBadges();
+          const read=await apiJson(`/api/ops/chats/${encodeURIComponent(id)}/read`, { method: 'POST' });
+          if(read.ok){chObj.unread=0;syncBadges()}else toast(read.data?.error||'Не удалось отметить прочитанным');
         }
         renderInbox();
       };
@@ -962,6 +964,8 @@
     }
 
     if (activeChat) {
+      const history=container.querySelector('#btn-avito-history');
+      if(history)history.onclick=async()=>{history.disabled=true;const res=await apiJson('/api/ops/chats/'+encodeURIComponent(activeChat.id)+'/history?offset='+(activeChat.historyNext??0));if(res.ok&&res.data?.chat){const current=ops.chats.find(c=>c.id===activeChat.id);if(current)Object.assign(current,res.data.chat);if(ops.activeChatId===activeChat.id){renderInbox();const sc=document.getElementById('chat-messages-scroll');if(sc)sc.scrollTop=0;}toast(res.data.limited?'Достигнут предел загрузки истории API Авито':'История сохранена');}else{history.disabled=false;toast(res.data?.error||'Не удалось загрузить историю');}};
       const callBtn = container.querySelector('#btn-chat-call');
       if (callBtn) {
         callBtn.onclick = () => makeMegafonCall({
@@ -1270,11 +1274,12 @@
   }
 
   function renderCallsPane(container) {
-    const filtered = ops.calls.filter((c) => {
-      if (ops.callFilter === 'all') return true;
-      if (ops.callFilter === 'missed') return c.status === 'missed';
-      return c.direction === ops.callFilter;
-    });
+    const all=[...ops.calls].sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+    const source=ops.callArchive?all.slice(80):all.slice(0,80);
+    const needle=ops.callSearch.trim().toLowerCase();
+    const matching=source.filter(c=>{const direction=ops.callFilter==='all'||(ops.callFilter==='missed'?c.status==='missed':c.direction===ops.callFilter);return direction&&(!needle||[c.clientName,c.phone,c.managerName,c.at,c.carHint].some(x=>String(x||'').toLowerCase().includes(needle)))});
+    const pageCount=Math.max(1,Math.ceil(matching.length/40));ops.callPage=Math.min(ops.callPage,pageCount-1);
+    const filtered=matching.slice(ops.callPage*40,(ops.callPage+1)*40);
 
     container.innerHTML = `
       <div class="call-routing-bar">
@@ -1290,6 +1295,11 @@
 
       <div class="panel">
         <div class="calls-toolbar">
+          <div class="inbox-filters" style="padding:0;border:0;">
+            <button type="button" class="pf-chip ${!ops.callArchive?'is-active':''}" data-call-archive="recent">Недавние (${Math.min(all.length,80)})</button>
+            <button type="button" class="pf-chip ${ops.callArchive?'is-active':''}" data-call-archive="archive">Архив (${Math.max(0,all.length-80)})</button>
+          </div>
+          <input id="call-search" class="input" placeholder="Поиск по номеру, имени, сотруднику, дате" value="${esc(ops.callSearch)}" />
           <div class="inbox-filters" style="padding:0;border:0;">
             <button type="button" class="pf-chip ${ops.callFilter === 'all' ? 'is-active' : ''}" data-call-filter="all">Все</button>
             <button type="button" class="pf-chip ${ops.callFilter === 'in' ? 'is-active' : ''}" data-call-filter="in">Входящие</button>
@@ -1324,6 +1334,7 @@
                 <div class="call-row-controls">
                   ${!isMissed && (c.recordingUrl||document.body.dataset.demo==='true') ? `<audio class="call-audio" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : '<span class="page-sub" style="margin:0;">Без записи</span>'}
                   <div class="call-row-btns">
+                    ${c.recordingUrl&&document.body.dataset.demo!=='true'?`<a class="btn btn-ghost btn-sm" href="/api/ops/calls/${encodeURIComponent(c.id)}/audio?download=1">Скачать запись</a>`:''}
                     <button type="button" class="btn btn-live btn-sm" data-call-back="${esc(c.id)}">Позвонить</button>
                     ${c.orderId
                       ? `<button type="button" class="btn btn-ghost btn-sm" data-call-open-ord="${esc(c.orderId)}">#${esc(chatOrderNumber(c.orderId))}</button>`
@@ -1334,11 +1345,15 @@
             `;
           }).join('') : '<div class="ops-empty">Звонков пока нет</div>'}
         </div>
+        <div class="ops-api-foot"><button type="button" class="btn btn-ghost btn-sm" id="call-prev" ${ops.callPage===0?'disabled':''}>Назад</button><span class="page-sub">${matching.length} звонков · ${ops.callPage+1} / ${pageCount}</span><button type="button" class="btn btn-ghost btn-sm" id="call-next" ${ops.callPage+1>=pageCount?'disabled':''}>Далее</button></div>
       </div>
     `;
-
+    container.querySelectorAll('[data-call-archive]').forEach(btn=>{btn.onclick=()=>{ops.callArchive=btn.dataset.callArchive==='archive';ops.callPage=0;renderInbox();};});
+    container.querySelector('#call-prev').onclick=()=>{ops.callPage=Math.max(0,ops.callPage-1);renderInbox();};
+    container.querySelector('#call-next').onclick=()=>{ops.callPage++;renderInbox();};
+    const search=container.querySelector('#call-search');search.oninput=()=>{ops.callSearch=search.value;ops.callPage=0;renderInbox();const fresh=document.getElementById('call-search');if(fresh){fresh.focus();fresh.setSelectionRange(fresh.value.length,fresh.value.length);}};
     container.querySelectorAll('[data-call-filter]').forEach((btn) => {
-      btn.onclick = () => { ops.callFilter = btn.dataset.callFilter; renderInbox(); };
+      btn.onclick = () => { ops.callFilter = btn.dataset.callFilter;ops.callPage=0;renderInbox(); };
     });
 
     container.querySelectorAll('[data-call-back]').forEach((btn) => {
@@ -1352,26 +1367,7 @@
       btn.onclick = () => B().openOrderDrawer?.(btn.dataset.callOpenOrd);
     });
 
-    container.querySelectorAll('[data-call-to-ord]').forEach((btn) => {
-      btn.onclick = () => {
-        const c = ops.calls.find((x) => x.id === btn.dataset.callToOrd);
-        if (!c) return;
-        const order = B().createOrderFromChannel?.({
-          carModel: c.carHint && c.carHint !== 'Уточнить авто' ? c.carHint : 'Заявка по звонку',
-          clientName: c.clientName || 'Клиент по звонку',
-          clientPhone: c.phone,
-          services: ['Уточнить по записи звонка'],
-          price: 0,
-          source: 'МегаФон ВАТС',
-          notes: c.note || `Обращение по звонку ${c.phone}`,
-        });
-        if (order) {
-          c.orderId = order.id;
-          renderInbox();
-          toast(`Создан заказ #${order.id} из звонка МегаФон`);
-        }
-      };
-    });
+    container.querySelectorAll('[data-call-to-ord]').forEach(btn=>{btn.onclick=async()=>{btn.disabled=true;const res=await apiJson('/api/ops/calls/'+encodeURIComponent(btn.dataset.callToOrd)+'/deal',{method:'POST',body:'{}'});if(res.ok){await refreshBootstrap();B().openOrderDrawer?.(res.data.orderId);toast('Заявка связана со звонком');}else{btn.disabled=false;toast(res.data?.error||'Не удалось создать заявку');}};});
   }
 
   async function makeMegafonCall({ phone, clientName, carHint, orderId }) {
@@ -1396,7 +1392,7 @@
       toast(res.data?.error || 'Ошибка вызова МегаФон ВАТС');
       return;
     }
-    ops.calls.unshift(res.data.call);
+    if(res.data.call)ops.calls.unshift(res.data.call);
     syncBadges();
     if (B().getActiveView?.() === 'inbox' && ops.activeInboxTab === 'calls') renderInbox();
     const liveTxt = res.data.dispatch?.live ? 'звонок пошёл на ваш телефон ВАТС' : `исходящий записан в журнал (доб. ${actor?.ext || '101'})`;
@@ -1947,7 +1943,7 @@
         <p class="page-sub" style="margin-bottom:10px;">Приём и отправка сообщений Авито через OAuth2 API.</p>
         <div class="webhook-copy-row">
           <code class="mono">${esc(origin)}/api/webhooks/avito</code>
-          <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/avito">Копировать</button>
+          <span class="page-sub">Секретный адрес регистрируется при синхронизации автоматически</span>
         </div>
         <div class="field-row">
           <div class="field"><label>Client ID</label><input id="api-av-cid" class="input mono" value="${esc(av.clientId || '')}" placeholder="client_id" /></div>
@@ -2006,16 +2002,17 @@
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/megafon">Копировать</button>
         </div>
         <div class="field">
-          <label>Домен ВАТС</label>
-          <input id="api-mf-dom" class="input mono" value="${esc(mf.vatsDomain || '')}" placeholder="studio.megapbx.ru" />
+          <label>HTTPS-адрес API из кабинета ВАТС</label>
+          <input id="api-mf-dom" class="input mono" value="${esc(mf.vatsDomain || '')}" placeholder="https://studio.megapbx.ru/sys/crm_api.wcgp" />
         </div>
         <div class="field">
           <label>Ключ CRM API ${mf.hasToken ? `(сохранён: ${esc(mf.crmTokenMasked)})` : ''}</label>
           <input id="api-mf-tok" class="input mono" type="password" placeholder="${mf.hasToken ? 'Оставьте пустым, чтобы не менять' : 'Ключ авторизации'}" />
         </div>
+        <div class="field"><label>Ключ для авторизации в вашей CRM ${mf.hasCallbackToken?'· сохранён':''}</label><input id="api-mf-callback" class="input mono" type="password" placeholder="Отдельный секрет от 12 символов, тот же в ВАТС" /></div>
         <div class="ops-api-foot">
           <label class="ops-check-row"><input type="checkbox" id="api-mf-on" ${mf.enabled ? 'checked' : ''} /><span>Активен</span></label>
-          <button type="button" class="btn btn-primary btn-sm" data-save-api="megafon">Сохранить</button>
+          <button type="button" class="btn btn-primary btn-sm" data-save-api="megafon">Сохранить</button><button type="button" id="btn-mega-check" class="btn btn-ghost btn-sm">Проверить АТС</button>
         </div>
       </div>
 
@@ -2085,6 +2082,7 @@
       };
     }
 
+    const megaCheck=host.querySelector('#btn-mega-check');megaCheck.onclick=async()=>{megaCheck.disabled=true;const res=await apiJson('/api/ops/integrations/megafon/check',{method:'POST',body:'{}'});megaCheck.disabled=false;toast(res.ok?'АТС ответила, внутренних номеров: '+res.data.accounts.length:res.data?.error||'Ошибка АТС');};
     const waCheck=host.querySelector('#btn-wa-check');
     waCheck.onclick=async()=>{waCheck.disabled=true;const res=await apiJson('/api/ops/integrations/whatsapp/check',{method:'POST',body:'{}'});waCheck.disabled=false;if(res.ok){ops.integrations=res.data.integrations;renderOpsIntegrations();toast(res.data.message)}else toast(res.data?.error||'Не удалось проверить WhatsApp');};
     host.querySelector('#btn-wa-forget').onclick=async()=>{if(!confirm('Отключить WhatsApp и удалить сохранённые ключи? История останется.'))return;const res=await apiJson('/api/ops/integrations',{method:'PATCH',body:JSON.stringify({channel:'whatsapp',config:{forget:true}})});if(res.ok){ops.integrations=res.data.integrations;renderOpsIntegrations();toast('Ключи удалены')}else toast(res.data?.error||'Не удалось удалить ключи');};
@@ -2109,6 +2107,7 @@
             enabled: host.querySelector('#api-mf-on').checked,
             vatsDomain: host.querySelector('#api-mf-dom').value,
             crmToken: host.querySelector('#api-mf-tok').value,
+            callbackToken:host.querySelector('#api-mf-callback').value,
           };
         } else if (ch === 'whatsapp') {
           config = {

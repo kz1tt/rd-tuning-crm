@@ -6,7 +6,10 @@ import crypto from 'node:crypto';
 
 import * as vk from './vk.mjs';
 import * as wa from './whatsapp.mjs';
-import {listChats as listAvitoChats} from './avito-import.mjs';
+import * as avito from './avito-api.mjs';
+import * as max from './max-api.mjs';
+import * as mega from './megafon-api.mjs';
+import {avitoEvent,maxEvent,ingestMessenger,equalSecret} from './messenger-inbox.mjs';
 import { ingest } from './vk-inbox.mjs';
 import { privateDemo, openStore, dataDir as DATA_DIR, mediaDir as UPLOADS_DIR, backupDir as BACKUPS_DIR, demo, exportSnapshot,filename } from './storage.mjs';
 import { changeStore } from './crm-service.mjs';
@@ -26,21 +29,7 @@ const IMG_MIME_BY_EXT = {
   '.gif': 'image/gif',
 };
 
-function signMediaToken(filename, secret) {
-  return crypto.createHmac('sha256', String(secret || 'crm_media_key')).update(String(filename)).digest('hex').slice(0, 24);
-}
-
-function verifyMediaToken(filename, sig, secret) {
-  if (!sig) return false;
-  const expected = signMediaToken(filename, secret);
-  try {
-    return crypto.timingSafeEqual(Buffer.from(String(sig)), Buffer.from(expected));
-  } catch {
-    return false;
-  }
-}
-
-function saveChatImageDataUrl(dataUrl, rawName = '', mediaSecret = '') {
+function saveChatImageDataUrl(dataUrl, rawName = '') {
   const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
   if (!m) return null;
   const mime = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
@@ -49,10 +38,9 @@ function saveChatImageDataUrl(dataUrl, rawName = '', mediaSecret = '') {
   if (!buf.length || buf.length > 3_500_000) return null;
   const filename = `chat-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
   fs.writeFileSync(path.join(UPLOADS_DIR, filename), buf);
-  const sig = mediaSecret ? `?sig=${signMediaToken(filename, mediaSecret)}` : '';
   return {
     type: 'image',
-    url: `/api/ops/media/${filename}${sig}`,
+    url: `/api/ops/media/${filename}`,
     name: String(rawName || 'Фото').slice(0, 80),
     mime,
     buffer: buf,
@@ -152,7 +140,7 @@ function defaultOpsDb() {
         ext: '100',
         active: true,
         tokenVersion: 1,
-        passHash: hashPassword('2026'),
+        passHash: hashPassword(crypto.randomBytes(32).toString('hex')),
         lastLoginAt: nowIso(-18),
       },
       {
@@ -163,7 +151,7 @@ function defaultOpsDb() {
         ext: '101',
         active: true,
         tokenVersion: 1,
-        passHash: hashPassword('1234'),
+        passHash: hashPassword(crypto.randomBytes(32).toString('hex')),
         lastLoginAt: nowIso(-9),
       },
       {
@@ -174,7 +162,7 @@ function defaultOpsDb() {
         ext: '102',
         active: true,
         tokenVersion: 1,
-        passHash: hashPassword('1234'),
+        passHash: hashPassword(crypto.randomBytes(32).toString('hex')),
         lastLoginAt: nowIso(-52),
       },
       {
@@ -185,7 +173,7 @@ function defaultOpsDb() {
         ext: '201',
         active: true,
         tokenVersion: 1,
-        passHash: hashPassword('1234'),
+        passHash: hashPassword(crypto.randomBytes(32).toString('hex')),
         lastLoginAt: nowIso(-35),
       },
     ],
@@ -422,8 +410,8 @@ export function loadOpsDb(){
   if(db)return db;
   if(privateDemo && !fs.existsSync(filename) && (process.env.CRM_OWNER_PASSWORD||'').trim().length<12)
     throw Error('Закрытая демонстрация требует отдельный CRM_OWNER_PASSWORD длиной от 12 символов.');
-  if(!demo&&!fs.existsSync(filename)&&!fs.existsSync(path.join(DATA_DIR,'ops-db.json'))&&!process.env.CRM_OWNER_PASSWORD?.trim())
-    throw Error('Для первого запуска рабочей базы задайте CRM_OWNER_PASSWORD.');
+  if(!demo&&!fs.existsSync(filename)&&!fs.existsSync(path.join(DATA_DIR,'ops-db.json'))&&(process.env.CRM_OWNER_PASSWORD||'').trim().length<12)
+    throw Error('Для первого запуска рабочей базы задайте CRM_OWNER_PASSWORD длиной от 12 символов.');
   storage=openStore();
   db=storage.snapshot || newStudio();
   if(demo && (privateDemo!==!!db.security.privateDemo || (!privateDemo && (db.integrations.vk?.token || db.chats.some(c=>c.vkGroupId)))))
@@ -434,6 +422,8 @@ export function loadOpsDb(){
   db.crmState ||= {orders:[],rolls:[],clients:[]};
   db.crmState.settings ||= [{id:'studio',brand:'LSK Detailing',city:'',taxPct:0,planTarget:2500000}];
   db.autoLeads ||= [];
+  db.integrations.avito.webhookSecret ||= crypto.randomBytes(24).toString('hex');
+  if(!db.integrations.megafon.callbackToken)db.integrations.megafon.enabled=false;
   if(db.integrations.whatsapp?.provider!=='meta' || !db.integrations.whatsapp?.token) db.integrations.whatsapp={enabled:false,provider:'meta',templates:[],wabaStatus:'pending_check'};
   for(const o of db.crmState.orders){
     o.version ||= 1;
@@ -635,147 +625,6 @@ function refreshBalances(store){
 }
 
 // ── Real Outbound API Dispatchers (Avito / MAX / Megafon VATS / WABA) ────────
-async function dispatchAvitoReply(chat, text, savedImages = []) {
-  const cfg = loadOpsDb().integrations.avito;
-  if (!cfg.enabled || !cfg.clientId || !cfg.clientSecret || !cfg.userId || !chat.externalChatId) {
-    return { live: false, mode: 'demo' };
-  }
-  try {
-    if (!cfg.oauthToken || Date.now() > (cfg.oauthExpiresAt || 0) - 60_000) {
-      const form = new URLSearchParams({
-        grant_type: 'client_credentials',
-        client_id: cfg.clientId,
-        client_secret: cfg.clientSecret,
-      });
-      const tr = await fetch('https://api.avito.ru/token/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: form.toString(),
-      });
-      const tj = await tr.json();
-      if (!tr.ok || !tj.access_token) return { live: false, error: tj.error_description || 'Avito OAuth error' };
-      cfg.oauthToken = tj.access_token;
-      cfg.oauthExpiresAt = Date.now() + (Number(tj.expires_in) || 86400) * 1000;
-      saveOpsDb();
-    }
-    let lastStatus = 200;
-    let allOk = true;
-    for (const img of savedImages) {
-      if (!img.buffer) continue;
-      const fd = new FormData();
-      fd.append('uploadfile[]', new Blob([img.buffer], { type: img.mime || 'image/jpeg' }), img.filename || 'photo.jpg');
-      const up = await fetch(`https://api.avito.ru/messenger/v1/accounts/${encodeURIComponent(cfg.userId)}/uploadImages`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${cfg.oauthToken}` },
-        body: fd,
-      });
-      const upJson = await up.json().catch(() => ({}));
-      const imageId = Object.keys(upJson || {})[0];
-      if (up.ok && imageId) {
-        const ir = await fetch(`https://api.avito.ru/messenger/v1/accounts/${encodeURIComponent(cfg.userId)}/chats/${encodeURIComponent(chat.externalChatId)}/messages/image`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${cfg.oauthToken}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image_id: imageId }),
-        });
-        lastStatus = ir.status;
-        if (!ir.ok) allOk = false;
-      } else {
-        allOk = false;
-      }
-    }
-    if (text) {
-      const url = `https://api.avito.ru/messenger/v1/accounts/${encodeURIComponent(cfg.userId)}/chats/${encodeURIComponent(chat.externalChatId)}/messages`;
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${cfg.oauthToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ message: { text }, type: 'text' }),
-      });
-      lastStatus = r.status;
-      if (!r.ok) allOk = false;
-    }
-    return { live: allOk, status: lastStatus, mode: 'live_avito' };
-  } catch (e) {
-    return { live: false, error: e.message };
-  }
-}
-
-async function dispatchMaxReply(chat, text, savedImages = []) {
-  const cfg = loadOpsDb().integrations.max;
-  if (!cfg.enabled || !cfg.botToken || !chat.externalChatId) {
-    return { live: false, mode: 'demo' };
-  }
-  try {
-    const base = (cfg.apiBase || 'https://platform-api2.max.ru').replace(/\/$/, '');
-    const attachments = [];
-    for (const img of savedImages) {
-      if (!img.buffer) continue;
-      const upReq = await fetch(`${base}/uploads?type=image`, {
-        method: 'POST',
-        headers: { Authorization: cfg.botToken },
-      });
-      const upInfo = await upReq.json().catch(() => ({}));
-      if (upReq.ok && upInfo.url) {
-        const fd = new FormData();
-        fd.append('data', new Blob([img.buffer], { type: img.mime || 'image/jpeg' }), img.filename || 'photo.jpg');
-        const putRes = await fetch(upInfo.url, { method: 'POST', body: fd });
-        const putJson = await putRes.json().catch(() => ({}));
-        if (putRes.ok && putJson.photos) {
-          const firstPhoto = Object.values(putJson.photos)[0];
-          if (firstPhoto?.token) attachments.push({ type: 'image', payload: { token: firstPhoto.token } });
-        }
-      }
-    }
-    const payload = { text: text || '' };
-    if (attachments.length) payload.attachments = attachments;
-    const sendOnce = () => fetch(`${base}/messages?chat_id=${encodeURIComponent(chat.externalChatId)}`, {
-      method: 'POST',
-      headers: {
-        Authorization: cfg.botToken,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-    let r = await sendOnce();
-    if (!r.ok && attachments.length) {
-      const errTxt = await r.text().catch(() => '');
-      if (errTxt.includes('not.ready') || r.status === 400) {
-        await new Promise((res) => setTimeout(res, 650));
-        r = await sendOnce();
-      }
-    }
-    return { live: r.ok, status: r.status, mode: 'live_max' };
-  } catch (e) {
-    return { live: false, error: e.message };
-  }
-}
-
-async function dispatchMegafonMakeCall(ext, phone) {
-  const cfg = loadOpsDb().integrations.megafon;
-  if (!cfg.enabled || !cfg.vatsDomain || !cfg.crmToken) {
-    return { live: false, mode: 'demo' };
-  }
-  try {
-    const host = cfg.vatsDomain.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-    const form = new URLSearchParams({
-      cmd: 'makeCall',
-      phone: normPhone(phone),
-      user: ext || '101',
-      token: cfg.crmToken,
-    });
-    const r = await fetch(`https://${host}/crmapi/v1/makecall`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: form.toString(),
-    });
-    return { live: r.ok, status: r.status, mode: 'live_megafon' };
-  } catch (e) {
-    return { live: false, error: e.message };
-  }
-}
-
 function parseReqBody(raw, contentType = '') {
   if (!raw) return {};
   if (contentType.includes('application/x-www-form-urlencoded')) {
@@ -832,6 +681,7 @@ function sanitizeIntegrations(integ, isOwner) {
       vatsDomain: integ.megafon.vatsDomain || '',
       crmTokenMasked: maskSecret(integ.megafon.crmToken),
       hasToken: !!integ.megafon.crmToken,
+      hasCallbackToken:!!integ.megafon.callbackToken,
     },
     whatsapp: wa.describe(integ.whatsapp,true),
   };
@@ -847,64 +697,6 @@ function publicStaffList(staff) {
     active: !!u.active,
     lastLoginAt: u.lastLoginAt || '',
   }));
-}
-
-function createAutoPipelineLead(store, { source, clientName, clientPhone, carModel, notes }) {
-  store.autoLeads = Array.isArray(store.autoLeads) ? store.autoLeads : [];
-  // Reuse existing open order by phone if present
-  const pNorm = normPhone(clientPhone);
-  if (pNorm) {
-    const existingOrder = (store.crmState?.orders || []).find((o) => normPhone(o.clientPhone) === pNorm && o.stage !== 'ready');
-    if (existingOrder) return existingOrder.id;
-
-  }
-  const id = 'RD-'+crypto.randomUUID();
-  const lead = {
-    id,
-    source: source || 'Чат',
-    carModel: String(carModel || `Новая заявка (${source || 'Чат'})`).trim(),
-    clientName: String(clientName || 'Новый клиент').trim(),
-    clientPhone: String(clientPhone || '').trim(),
-    services: [`Обращение (${source || 'Чат'})`],
-    price: 0,
-    notes: String(notes || '').trim(),
-    at: new Date().toISOString(),
-  };
-  store.autoLeads.unshift(lead);
-  store.autoLeads = store.autoLeads.slice(0, 40);
-  if (store.crmState && Array.isArray(store.crmState.orders) && !store.crmState.orders.some((o) => o.id === id)) {
-    store.crmState.orders.unshift({
-      id,
-      number:store.lastNumber=(store.lastNumber??Math.max(0,...store.crmState.orders.map(o=>o.number||(/^RD-\d{1,8}$/.test(o.id)?Number(o.id.slice(3)):0))))+1,
-      version:1,payments:[],createdAt:lead.at,updatedAt:lead.at,
-      carModel: lead.carModel,
-      carPlate: lead.source,
-      carColor: 'Уточнить при приёмке',
-      carImage: '',
-      clientName: lead.clientName,
-      clientPhone: lead.clientPhone,
-      services: lead.services,
-      stage: 'new',
-      bayId: null,
-      masterName: 'Не назначен',
-      price: 0,
-      prepayment: 0,
-      bonusRedeemed: 0,
-      rollId: '',
-      filmMeters: 0,
-      filmWasteMeters: 0,
-      filmCostPerM: 4800,
-      consumablesCost: 0,
-      masterPct: 28,
-      dueDate: 'Обработать заявку',
-      source: lead.source,
-      bitrixId: '',
-      notes: lead.notes,
-      defects: {},
-    });
-  }
-  addAudit('Автоворонка', 'system', `Автозаявка #${id} (${lead.source}): ${lead.clientName} · ${lead.carModel}`);
-  return id;
 }
 
 let stopPoll, vkStatus='';
@@ -1053,236 +845,78 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
   }
   if(pathname.startsWith('/api/webhooks/')){
     const ch=pathname.slice('/api/webhooks/'.length);
-    if(privateDemo || (!demo && !store.integrations[ch]?.enabled))return jsonOut(res,404,{ok:false});
+    if(demo || !store.integrations[ch]?.enabled)return jsonOut(res,404,{ok:false});
   }
-  // ── 2. REAL INBOUND WEBHOOKS (Avito / MAX / Megafon VATS / WhatsApp WABA) ─
-  if (pathname === '/api/webhooks/avito' && req.method === 'POST') {
-    const raw = await readBody(req);
-    const body = parseReqBody(raw, req.headers['content-type'] || '');
-    const val = body.payload?.value || body;
-    const extId = String(val.chat_id || body.chatId || 'avito_' + Date.now());
-    const msgType = String(val.type || 'text').toLowerCase();
-    let text = String(val.content?.text || body.text || '').trim();
-    if (!text) {
-      if (msgType === 'voice') text = '[Голосовое сообщение Авито]';
-      else if (msgType === 'location') text = '[Геолокация клиента]';
-      else if (val.content?.link?.url) text = `Ссылка: ${val.content.link.url}`;
-      else if (!val.content?.image && !body.imageUrl) text = 'Интересует оклейка авто плёнкой PPF';
+  if(pathname==='/api/webhooks/avito' && req.method==='POST'){
+    const cfg=store.integrations.avito;
+    if(!equalSecret(cfg.webhookSecret,urlObj.searchParams.get('key')))return jsonOut(res,403,{ok:false,error:'Неверный секрет вебхука Авито.'});
+    const raw=await readBody(req),body=parseReqBody(raw,req.headers['content-type']||'');
+    const event=avitoEvent(cfg,body);
+    const chat=ingestMessenger(store,event,saveOpsDb);
+    if(chat && chat.clientName==='Клиент Авито'){
+      avito.details(cfg,chat.externalChatId).then(c=>{
+        if(store.integrations.avito!==cfg)return;
+        const current=store.chats.find(x=>x.id===chat.id);if(!current)return;
+        const other=(c.users||[]).find(u=>String(u.id)!==String(cfg.userId));
+        const name=String(other?.name||'').trim();const title=String(c.context?.value?.title||'').trim();
+        if(!name&&!title)return;
+        const previous=current.clientName;
+        if(name&&previous==='Клиент Авито')current.clientName=name;
+        if(title)current.listingTitle=title;
+        const order=store.crmState.orders.find(o=>o.id===current.orderId);
+        if(order&&name&&order.clientName===previous)order.clientName=name;
+        for(const m of current.messages)if(m.dir==='in'&&m.sender===previous)m.sender=current.clientName;
+        saveOpsDb();
+      }).catch(()=>{});
     }
-    let clientName = String(body.clientName || val.author_name || '').trim();
-    const clientPhone = String(body.clientPhone || '');
-    let carHint = String(body.carHint || val.item_title || '').trim();
-
-    // If live Avito API is configured and author_name/item_title missing, fetch chat metadata!
-    const avCfg = store.integrations.avito;
-    if ((!clientName || !carHint) && avCfg.enabled && avCfg.oauthToken && avCfg.userId && extId) {
-      try {
-        const cr = await fetch(`https://api.avito.ru/messenger/v2/accounts/${encodeURIComponent(avCfg.userId)}/chats/${encodeURIComponent(extId)}`, {
-          headers: { Authorization: `Bearer ${avCfg.oauthToken}` },
-        });
-        if (cr.ok) {
-          const cj = await cr.json();
-          const other = (cj.users || []).find((u) => String(u.id) !== String(avCfg.userId));
-          if (other?.name && !clientName) clientName = other.name;
-          if (cj.context?.value?.title && !carHint) carHint = cj.context.value.title;
-        }
-      } catch {}
-    }
-    clientName = clientName || 'Клиент с Авито';
-    carHint = carHint || 'Запрос с Авито';
-
-    let chat = store.chats.find((c) => c.channel === 'avito' && c.externalChatId === extId);
-    if (!chat) {
-      chat = {
-        id: 'ch-avito-' + Date.now(),
-        channel: 'avito',
-        externalChatId: extId,
-        listingTitle: String(body.listingTitle || val.item_title || 'Объявление Авито · Детейлинг'),
-        clientName,
-        clientPhone,
-        carHint,
-        orderId: '',
-        unread: 0,
-        wabaWindowUntil: null,
-        updatedAt: new Date().toISOString(),
-        messages: [],
-      };
-      store.chats.unshift(chat);
-    }
-    const imgSizes = val.content?.image?.sizes;
-    const avitoImgUrl = body.imageUrl || (imgSizes ? Object.values(imgSizes)[Object.values(imgSizes).length - 1] : '');
-    const attachments = avitoImgUrl ? [{ type: 'image', url: String(avitoImgUrl), name: 'Фото из Авито' }] : [];
-    chat.messages.push({ id: 'm-' + Date.now(), dir: 'in', text, at: new Date().toISOString(), sender: chat.clientName, ...(attachments.length ? { attachments } : {}) });
-    chat.unread = (chat.unread || 0) + 1;
-    chat.updatedAt = new Date().toISOString();
-    if (!store.crmState.orders.some(o=>o.id===chat.orderId && o.stage!=='ready')) {
-      if(chat.orderId) chat.pastOrders=[...new Set([...(chat.pastOrders||[]),chat.orderId])];
-      chat.orderId = createAutoPipelineLead(store, {
-        source: 'Авито',
-        clientName: chat.clientName,
-        clientPhone: chat.clientPhone,
-        carModel: chat.carHint,
-        notes: `Авито: ${text}`,
-      });
-    }
-    store.chats.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-    saveOpsDb();
-    addAudit('Авито API', 'system', `Новое обращение в Авито: ${chat.clientName}`);
-    return jsonOut(res, 200, { ok: true, chatId: chat.id, orderId: chat.orderId });
+    return jsonOut(res,200,{ok:true});
+  }
+  if(pathname==='/api/webhooks/max' && req.method==='POST'){
+    const cfg=store.integrations.max;
+    if(!equalSecret(cfg.webhookSecret,req.headers['x-max-bot-api-secret']))return jsonOut(res,403,{ok:false,error:'Неверный секрет вебхука MAX.'});
+    const body=parseReqBody(await readBody(req),req.headers['content-type']||'');
+    if(cfg.botId&&body.message?.recipient?.user_id&&String(body.message.recipient.user_id)!==cfg.botId)return jsonOut(res,200,{ok:true});
+    const item=maxEvent(body,cfg);
+    ingestMessenger(store,item,saveOpsDb);
+    return jsonOut(res,200,{ok:true});
   }
 
-  if (pathname === '/api/webhooks/max' && req.method === 'POST') {
-    const raw = await readBody(req);
-    const body = parseReqBody(raw, req.headers['content-type'] || '');
-    const secHeader = req.headers['x-max-bot-api-secret'];
-    if (store.integrations.max.enabled && store.integrations.max.webhookSecret && secHeader !== store.integrations.max.webhookSecret) {
-      return jsonOut(res, 403, { ok: false, error: 'Invalid X-Max-Bot-Api-Secret' });
+  if(pathname==='/api/webhooks/megafon'&&req.method==='POST'){
+    const body=parseReqBody(await readBody(req),req.headers['content-type']||'');
+    const cfg=store.integrations.megafon;
+    mega.authenticate(cfg,body,req.headers.authorization);
+    const cmd=String(body.cmd||'').toLowerCase(),phone=mega.phoneKey(body.phone),ext=String(body.ext||body.user||'');
+    const pNorm=phone;
+    const orderHit=pNorm&&store.crmState.orders.find(o=>mega.phoneKey(o.clientPhone)===pNorm&&o.stage!=='ready');
+    const clientHit=pNorm&&store.crmState.clients.find(c=>mega.phoneKey(c.phone)===pNorm);
+    const foundName=orderHit?.clientName||clientHit?.name||'';
+    if(cmd==='contact')return jsonOut(res,200,{contact_name:foundName||'Клиент студии',responsible_user:ext});
+    if(cmd==='event'){
+      const evType=String(body.type||'').toUpperCase();
+      if(evType==='INCOMING'&&phone){activeIncomingCall={id:'ring-'+crypto.randomUUID(),phone:'+'+phone,clientName:foundName||'Входящий клиент',carHint:orderHit?.carModel||'',orderId:orderHit?.id||'',ext,at:new Date().toISOString()};dbRev++;}
+      else if(['ACCEPTED','COMPLETED','CANCELLED'].includes(evType)&&activeIncomingCall&&mega.phoneKey(activeIncomingCall.phone)===phone){activeIncomingCall=null;dbRev++;}
+      return jsonOut(res,200,{ok:true});
     }
-    const msg = body.message || body;
-    const extId = String(msg.recipient?.chat_id || msg.sender?.user_id || body.chatId || 'max_' + Date.now());
-    const text = String(msg.body?.text || body.text || 'Здравствуйте! Можно записаться на керамику?').trim();
-    const clientName = String(body.clientName || msg.sender?.name || 'Клиент из MAX');
-    const clientPhone = String(body.clientPhone || '');
-    const carHint = String(body.carHint || 'Уточнить авто');
-
-    let chat = store.chats.find((c) => c.channel === 'max' && c.externalChatId === extId);
-    if (!chat) {
-      chat = {
-        id: 'ch-max-' + Date.now(),
-        channel: 'max',
-        externalChatId: extId,
-        listingTitle: 'Бизнес-бот студии в MAX',
-        clientName,
-        clientPhone,
-        carHint,
-        orderId: '',
-        unread: 0,
-        wabaWindowUntil: null,
-        updatedAt: new Date().toISOString(),
-        messages: [],
-      };
-      store.chats.unshift(chat);
+    if(cmd==='history'){
+      const call=mega.ingestHistory(store,{...body,cmd},saveOpsDb);
+      if(!call)return jsonOut(res,422,{ok:false,error:'Нужны callid, phone и направление in/out.'});
+      if(activeIncomingCall&&mega.phoneKey(activeIncomingCall.phone)===phone)activeIncomingCall=null;
+      return jsonOut(res,200,{ok:true});
     }
-    const maxImgAtt = Array.isArray(msg.body?.attachments) ? msg.body.attachments.find((a) => a.type === 'image' && a.payload?.url) : null;
-    const maxImgUrl = body.imageUrl || maxImgAtt?.payload?.url || '';
-    const attachments = maxImgUrl ? [{ type: 'image', url: String(maxImgUrl), name: 'Фото из MAX' }] : [];
-    chat.messages.push({ id: 'm-' + Date.now(), dir: 'in', text, at: new Date().toISOString(), sender: chat.clientName, ...(attachments.length ? { attachments } : {}) });
-    chat.unread = (chat.unread || 0) + 1;
-    chat.updatedAt = new Date().toISOString();
-    if (!store.crmState.orders.some(o=>o.id===chat.orderId && o.stage!=='ready')) {
-      if(chat.orderId) chat.pastOrders=[...new Set([...(chat.pastOrders||[]),chat.orderId])];
-      chat.orderId = createAutoPipelineLead(store, {
-        source: 'MAX',
-        clientName: chat.clientName,
-        clientPhone: chat.clientPhone,
-        carModel: chat.carHint,
-        notes: `MAX: ${text}`,
-      });
-    }
-    store.chats.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-    saveOpsDb();
-    addAudit('MAX Bot API', 'system', `Новое сообщение в MAX: ${chat.clientName}`);
-    return jsonOut(res, 200, { ok: true, chatId: chat.id, orderId: chat.orderId });
-  }
-
-  if (pathname === '/api/webhooks/megafon' && req.method === 'POST') {
-    const raw = await readBody(req);
-    const body = parseReqBody(raw, req.headers['content-type'] || '');
-    // Verify Megafon VATS crm_token when live telephony is enabled!
-    if (store.integrations.megafon.enabled && store.integrations.megafon.crmToken) {
-      const incTok = String(body.crm_token || body.token || '');
-      if (incTok !== store.integrations.megafon.crmToken) {
-        return jsonOut(res, 403, { ok: false, error: 'Invalid Megafon crm_token' });
-      }
-    }
-    const cmd = String(body.cmd || 'history').toLowerCase();
-    const phone = String(body.phone || '+7 916 555-33-11');
-    const ext = String(body.user || body.ext || '101');
-    const pNorm = normPhone(phone);
-
-    // Unified lookup across Chats + CRM Orders + CRM Clients!
-    const chatHit = store.chats.find((c) => normPhone(c.clientPhone) === pNorm);
-    const orderHit = (store.crmState?.orders || []).find((o) => normPhone(o.clientPhone) === pNorm);
-    const clientHit = (store.crmState?.clients || []).find((c) => normPhone(c.phone) === pNorm);
-    const foundName = orderHit?.clientName || clientHit?.name || chatHit?.clientName || '';
-    const foundCar = orderHit?.carModel || clientHit?.car || chatHit?.carHint || '';
-
-    if (cmd === 'contact') {
-      return jsonOut(res, 200, {
-        contact_name: foundName ? `${foundName}${foundCar ? ' (' + foundCar + ')' : ''}` : 'Клиент студии',
-        responsible_user: ext,
-      });
-    }
-
-    if (cmd === 'event') {
-      const evType = String(body.type || '').toUpperCase();
-      if (evType === 'INCOMING' || evType === 'RINGING') {
-        activeIncomingCall = {
-          id: 'ring-' + Date.now(),
-          phone,
-          clientName: String(body.clientName || foundName || 'Входящий клиент'),
-          carHint: String(body.carHint || foundCar || 'Новый вызов'),
-          orderId: orderHit?.id || chatHit?.orderId || '',
-          ext,
-          at: new Date().toISOString(),
-        };
-        dbRev += 1;
-      } else if (evType === 'COMPLETED' || evType === 'CANCELLED' || evType === 'ACCEPTED') {
-        activeIncomingCall = null;
-        dbRev += 1;
-      }
-      return jsonOut(res, 200, { ok: true, ringing: activeIncomingCall });
-    }
-
-    const mgr = store.staff.find((u) => u.ext === ext);
-    const direction = String(body.type || body.direction || 'in').toLowerCase().startsWith('out') ? 'out' : 'in';
-    const status = String(body.status || 'answered').toLowerCase() === 'missed' || Number(body.duration) === 0 ? 'missed' : 'answered';
-    const durationSec = status === 'missed' ? 0 : (Number(body.duration) || 118);
-
-    let resolvedOrderId = String(body.orderId || orderHit?.id || chatHit?.orderId || '');
-    if (!resolvedOrderId && direction === 'in') {
-      resolvedOrderId = createAutoPipelineLead(store, {
-        source: 'Звонок МегаФон',
-        clientName: String(body.clientName || foundName || 'Входящий звонок'),
-        clientPhone: phone,
-        carModel: String(body.carHint || foundCar || 'Входящий звонок · Уточнить авто'),
-        notes: String(body.note || (status === 'missed' ? 'Пропущенный вызов МегаФон (ступень: Менеджер → Управляющий)' : 'Входящий звонок МегаФон ВАТС')),
-      });
-    }
-
-    const callRec = {
-      id: 'call-' + Date.now(),
-      direction,
-      status,
-      phone,
-      clientName: String(body.clientName || foundName || 'Входящий клиент'),
-      carHint: String(body.carHint || foundCar || 'Уточнить авто'),
-      orderId: resolvedOrderId,
-      managerName: status === 'missed' ? 'Не принят (101 → 102)' : (mgr ? mgr.name : `Оператор (${ext})`),
-      ext,
-      durationSec,
-      recordingUrl: String(body.link || ''),
-      at: new Date().toISOString(),
-      note: String(body.note || (status === 'missed' ? 'Пропущенный вызов МегаФон ВАТС: автозаявка создана в воронке' : 'Запись звонка МегаФон ВАТС')),
-    };
-    activeIncomingCall = null;
-    store.calls.unshift(callRec);
-    store.calls = store.calls.slice(0, 80);
-    saveOpsDb();
-    addAudit('МегаФон ВАТС', 'system', `${direction === 'in' ? 'Входящий' : 'Исходящий'} звонок ${phone} (${status === 'missed' ? 'пропущен' : durationSec + 'с'})`);
-    return jsonOut(res, 200, { ok: true, call: callRec });
+    return jsonOut(res,200,{ok:true});
   }
 
   // ── 3. MEDIA & AUDIO STREAMS (Auth / Signed-URL Protected!) ────────────────
   const mediaMatch = pathname.match(/^\/api\/ops\/media\/([a-zA-Z0-9._-]+)$/);
   if (mediaMatch && (req.method === 'GET' || req.method === 'HEAD')) {
     const file = path.basename(mediaMatch[1]);
-    const sig = urlObj.searchParams.get('sig') || '';
-    const hasValidSig = verifyMediaToken(file, sig, store.security.mediaSecret);
-    if (!hasValidSig) {
-      const mActor = resolveActor(req, {});
-      if (mActor.blocked) return jsonOut(res, 403, { ok: false, blocked: true });
-      if (mActor.authRequired) return jsonOut(res, 401, { ok: false, authRequired: true });
+    const mActor=resolveActor(req,{});
+    if(mActor.blocked)return jsonOut(res,403,{ok:false,blocked:true});
+    if(mActor.authRequired || !mActor.user)return jsonOut(res,401,{ok:false,authRequired:true});
+    if(mActor.user.role==='master'){
+      const permitted=sanitizeCrmStateForRole(store.crmState,mActor.user).orders;
+      const url='/api/ops/media/'+file;
+      if(!permitted.some(o=>[o.carImage,o.clientSignature,...(o.photos||[]).map(p=>p.src)].some(v=>typeof v==='string'&&v.split('?')[0]===url)))return jsonOut(res,403,{ok:false,error:'Нет доступа к фотографии.'});
     }
     const full = path.join(UPLOADS_DIR, file);
     if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
@@ -1308,15 +942,10 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     if(aActor.user?.role==='master')return jsonOut(res,403,{ok:false});
     const call = store.calls.find((c) => c.id === decodeURIComponent(audioMatch[1]));
     if (!call) return jsonOut(res, 404, { ok: false, error: 'Запись не найдена' });
-    if (call.recordingUrl && /^https?:\/\//i.test(call.recordingUrl)) {
-      try {
-        const up = await fetch(call.recordingUrl, { headers: { 'User-Agent': 'DetailingCRM/1.0' } });
-        if (up.ok) {
-          const ab = Buffer.from(await up.arrayBuffer());
-          res.writeHead(200, { 'Content-Type': up.headers.get('content-type') || 'audio/mpeg', 'Content-Length': ab.length });
-          return res.end(ab);
-        }
-      } catch {}
+    if(!demo&&call.recordingUrl){
+      const audio=await mega.recording(store.integrations.megafon,call.recordingUrl);
+      res.writeHead(200,{'Content-Type':audio.mime,'Content-Length':audio.buffer.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...(urlObj.searchParams.get('download')==='1'?{'Content-Disposition':'attachment; filename="call-'+String(call.id).replace(/[^a-z0-9_-]/gi,'')+'.'+(audio.mime==='audio/wav'?'wav':'mp3')+'"'}:{})});
+      return res.end(audio.buffer);
     }
     if(!demo)return jsonOut(res,404,{ok:false,error:'Запись звонка недоступна'});
     const seed = call.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
@@ -1360,12 +989,24 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res,200,{ok:true,integrations:sanitizeIntegrations(integrations,true)});
   }
 
+  const avVoice=pathname.match(/^\/api\/ops\/avito-voice\/([^/]+)$/);
+  if(avVoice&&req.method==='GET'){
+    const voiceId=decodeURIComponent(avVoice[1]),cfg=store.integrations.avito;
+    if(demo||!cfg.enabled||!store.chats.some(c=>c.avitoAccountId===String(cfg.userId)&&c.messages.some(m=>m.attachments?.some(a=>a.voiceId===voiceId))))return jsonOut(res,404,{ok:false});
+    const audio=await avito.voice(cfg,voiceId);
+    res.writeHead(200,{'Content-Type':'audio/mp4','Content-Length':audio.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});res.end(audio);return true;
+  }
   const waMedia=pathname.match(/^\/api\/ops\/wa-media\/(\d{1,32})$/);
   if(waMedia && req.method==='GET'){
     const cfg=store.integrations.whatsapp;
     if(demo||!cfg.enabled||!store.chats.some(c=>c.waPhoneId===cfg.phoneId&&c.messages.some(m=>m.attachments?.some(a=>a.mediaId===waMedia[1]))))return jsonOut(res,404,{ok:false});
     const image=await wa.downloadImage(cfg,waMedia[1]);
     res.writeHead(200,{'Content-Type':image.mime,'Content-Length':image.buffer.length,'Cache-Control':'private, max-age=300','X-Content-Type-Options':'nosniff'});res.end(image.buffer);return true;
+  }
+  if(pathname==='/api/ops/integrations/megafon/check'&&req.method==='POST'){
+    if(!isOwner || !actor.authenticated)return jsonOut(res,403,{ok:false,error:'Войдите как владелец.'});
+    const accounts=await mega.call(store.integrations.megafon,'accounts');
+    return jsonOut(res,200,{ok:true,accounts:accounts.map(a=>({name:String(a.name||''),ext:String(a.ext||'')})),message:'АТС ответила. Сопоставьте внутренние номера сотрудников.'});
   }
   if(pathname==='/api/ops/integrations/whatsapp/check' && req.method==='POST'){
     if(!isOwner || !actor.authenticated)return jsonOut(res,403,{ok:false,error:'Войдите как владелец.'});
@@ -1405,7 +1046,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       integrations: sanitizeIntegrations(store.integrations, isOwner),
       loyalty: master?{rules:{},balances:{},ledger:[]}:store.loyalty,
       chats: master?[]:store.chats,
-      calls: master?[]:store.calls,
+      calls: master?[]:store.calls.map(c=>({...c,recordingUrl:!!c.recordingUrl})),
       autoLeads: master?[]:store.autoLeads || [],
       incomingCall: master?null:activeIncomingCall,
       auditLogs: isOwner ? store.auditLogs : [],
@@ -1483,7 +1124,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
         const saved = saveChatImageDataUrl(item.dataUrl, item.name);
         if (saved) savedImages.push(saved);
       } else if (item?.url && /^(assets\/|\/api\/ops\/media\/|https?:\/\/)/i.test(String(item.url))) {
-        const img=['vk','whatsapp'].includes(chat.channel)?orderPhoto(chat,item.url):{url:String(item.url)};
+        const img=['vk','whatsapp','avito','max'].includes(chat.channel)?orderPhoto(chat,item.url):{url:String(item.url)};
         if(img)savedImages.push({...img,type:'image',name:String(item.name||'Фото').slice(0,80)});
       }
     }
@@ -1508,8 +1149,8 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       const randomId=requestId ? (crypto.createHash('sha256').update(chatId+'|'+requestId).digest().readUInt32BE(0) % 2147483646)+1 : undefined;
       delivery=await vk.reply(store.integrations.vk,chat,text,savedImages,randomId);
     }else if(!demo){
-    if (chat.channel === 'avito') delivery = await dispatchAvitoReply(chat, text, savedImages);
-    else if (chat.channel === 'max') delivery = await dispatchMaxReply(chat, text, savedImages);
+    if (chat.channel === 'avito') delivery = await avito.send(store.integrations.avito,chat,text,savedImages);
+    else if (chat.channel === 'max') delivery = await max.send(store.integrations.max,chat,text,savedImages);
     else if (chat.channel === 'whatsapp') {
       if(body.asTemplate&&!body.templateId)return jsonOut(res,422,{ok:false,error:'Выберите одобренный шаблон в чате.'});
       delivery=await wa.send(store.integrations.whatsapp,chat,text,savedImages,body.asTemplate?String(body.templateId):'');
@@ -1539,7 +1180,8 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       delivery: delivery.live ? delivery.mode : 'saved',
       ...(publicAttachments.length ? { attachments: publicAttachments } : {}),
     };
-    chat.messages.push(msg);
+    const echo=chat.channel==='avito'&&msg.externalId&&chat.messages.find(m=>m.dir==='out'&&m.externalId===msg.externalId);
+    if(echo) Object.assign(echo,msg);else chat.messages.push(msg);
     chat.unread = 0;
     chat.updatedAt = msg.at;
     saveOpsDb();
@@ -1549,12 +1191,27 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     } finally {sending.delete(chatId)}
   }
 
+  const historyMatch=pathname.match(/^\/api\/ops\/chats\/([^/]+)\/history$/);
+  if(historyMatch&&req.method==='GET'){
+    const id=decodeURIComponent(historyMatch[1]),cfg=store.integrations.avito;
+    const chat=store.chats.find(c=>c.id===id);
+    if(demo||!cfg.enabled||!chat||chat.channel!=='avito'||chat.avitoAccountId!==String(cfg.userId))return jsonOut(res,404,{ok:false,error:'Диалог не относится к подключённому Авито.'});
+    const offset=Number(urlObj.searchParams.get('offset')||0),result=await avito.history(cfg,chat.externalChatId,offset);
+    const current=store.chats.find(c=>c.id===id);if(!current||store.integrations.avito!==cfg)return jsonOut(res,409,{ok:false,error:'Подключение изменилось.'});
+    const ids=new Set(current.messages.map(m=>m.externalId).filter(Boolean));
+    for(const m of result.messages)if(!ids.has(m.externalId)){current.messages.push({id:'m-av-'+crypto.randomUUID(),sender:m.dir==='in'?current.clientName:'Студия',...m});ids.add(m.externalId)}
+    current.messages.sort((a,b)=>(a.at||'').localeCompare(b.at||''));
+    if(offset===0)current.historyNext=result.nextOffset;else if(current.historyNext===offset)current.historyNext=result.nextOffset;
+    current.historyLimited=result.limited;saveOpsDb();
+    return jsonOut(res,200,{ok:true,chat:current,nextOffset:result.nextOffset,limited:result.limited});
+  }
   const readMatch = pathname.match(/^\/api\/ops\/chats\/([^/]+)\/read$/);
   if (readMatch && req.method === 'POST') {
     const chat = store.chats.find((c) => c.id === decodeURIComponent(readMatch[1]));
     if (chat) {
-      chat.unread = 0;
-      saveOpsDb();
+      const cfg=store.integrations.avito;
+      if(!demo&&chat.channel==='avito'&&cfg.enabled&&chat.avitoAccountId===String(cfg.userId))await avito.markRead(cfg,chat.externalChatId);
+      const current=store.chats.find(c=>c.id===chat.id);if(current){current.unread=0;saveOpsDb();}
     }
     return jsonOut(res, 200, { ok: true });
   }
@@ -1586,13 +1243,28 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res,200,{ok:true,created,orderId:order.id,number:order.number});
   }
 
+  const callDeal=pathname.match(/^\/api\/ops\/calls\/([^/]+)\/deal$/);
+  if(callDeal&&req.method==='POST'){
+    const c=store.calls.find(x=>x.id===decodeURIComponent(callDeal[1]));if(!c)return jsonOut(res,404,{ok:false,error:'Звонок не найден.'});
+    let order=store.crmState.orders.find(o=>o.id===c.orderId)||store.crmState.orders.find(o=>!Studio.finished(o)&&normPhone(c.phone)&&normPhone(o.clientPhone)===normPhone(c.phone));
+    if(order){const calls=store.calls.map(x=>x===c?{...c,orderId:order.id}:x);saveOpsDb({...store,calls});store.calls=calls;return jsonOut(res,200,{ok:true,orderId:order.id});}
+    const id='RD-'+crypto.randomUUID();const values={stage:'new',source:'Звонок МегаФон',clientName:c.clientName||'Клиент',clientPhone:c.phone,carModel:c.carHint||'Заявка по звонку',services:['Уточнить услуги'],price:0,masterName:'Не назначен',masterPct:30,rollId:'',notes:c.note||'Обращение по звонку'};
+    changeStore(store,{requestId:crypto.randomUUID(),changes:[{kind:'orders',op:'add',id,values}]},actor.user,next=>{next.calls=store.calls.map(x=>x===c?{...c,orderId:id}:x);commitChanges(store,next);store.calls=next.calls});
+    return jsonOut(res,200,{ok:true,orderId:id});
+  }
+
   // Calls: outbound Click-to-Call via Megafon VATS API
   if (pathname === '/api/ops/calls/make' && req.method === 'POST') {
-    const phone = String(body.phone || '').trim();
-    if (!phone) return jsonOut(res, 400, { ok: false, error: 'Не указан номер телефона' });
-    const ext = String(body.ext || actor.user?.ext || '101');
-    const dispatch = demo?{live:false,mode:'demo'}:await dispatchMegafonMakeCall(ext, phone);
-    if(!dispatch.live&&!demo)return jsonOut(res,422,{ok:false,error:'Технический вызов не состоялся. Проверьте подключение ВАТС.'});
+    const digits=mega.phoneKey(body.phone),phone=digits?'+'+digits:'';
+    if(!phone)return jsonOut(res,400,{ok:false,error:'Проверьте номер телефона.'});
+    const ext=String(actor.user?.ext||'');
+    if(!demo){
+      if(!ext)return jsonOut(res,422,{ok:false,error:'В профиле сотрудника не задан внутренний номер ВАТС.'});
+      await mega.call(store.integrations.megafon,'makeCall',{phone,user:ext});
+      addAudit(actor.user?.name,actor.user?.role,'Запросил исходящий звонок ВАТС');
+      return jsonOut(res,200,{ok:true,call:null,dispatch:{live:true,mode:'live_megafon'}});
+    }
+    const dispatch={live:false,mode:'demo'};
     const callRec = {
       id: 'call-' + Date.now(),
       direction: 'out',
@@ -1609,7 +1281,6 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       note: dispatch.live ? 'Исходящий вызов через МегаФон ВАТС API' : 'Демонстрация исходящего вызова. Вызов клиенту не отправлялся.',
     };
     store.calls.unshift(callRec);
-    store.calls = store.calls.slice(0, 80);
     saveOpsDb();
     addAudit(callRec.managerName, actor.user?.role || 'manager', `Позвонил клиенту ${phone} (МегаФон ВАТС доб. ${ext})`);
     return jsonOut(res, 200, { ok: true, call: callRec, dispatch });
@@ -1727,22 +1398,25 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     if (!isOwner) return jsonOut(res, 403, { ok: false, error: 'Ключи API доступны только владельцу' });
     const ch = String(body.channel || '');
     const d = body.config || {};
-    if (ch === 'avito') {
-      store.integrations.avito.enabled = Boolean(d.enabled);
-      if (d.clientId !== undefined) store.integrations.avito.clientId = String(d.clientId).trim();
-      if (d.clientSecret) store.integrations.avito.clientSecret = String(d.clientSecret).trim();
-      if (d.userId !== undefined) store.integrations.avito.userId = String(d.userId).trim();
-      addAudit(actor.user?.name, 'owner', `Обновил настройки Авито API (${store.integrations.avito.enabled ? 'вкл' : 'выкл'})`);
+    if(ch==='avito'){
+      const old=store.integrations.avito,cfg={...old};
+      if(d.clientId!==undefined&&String(d.clientId).trim()!==cfg.clientId || d.userId!==undefined&&String(d.userId).trim()!==cfg.userId || d.clientSecret){cfg.oauthToken='';cfg.oauthExpiresAt=0;}
+      if(d.clientId!==undefined)cfg.clientId=String(d.clientId).trim();
+      if(d.clientSecret)cfg.clientSecret=String(d.clientSecret).trim();
+      if(d.userId!==undefined)cfg.userId=String(d.userId).trim();
+      cfg.enabled=Boolean(d.enabled);
+      if(cfg.enabled&&(!cfg.clientId||!cfg.clientSecret||!/^\d+$/.test(cfg.userId)))return jsonOut(res,422,{ok:false,error:'Проверьте Client ID, Client Secret и числовой ID аккаунта Авито.'});
+      const integrations={...store.integrations,avito:cfg};saveOpsDb({...store,integrations});store.integrations=integrations;
+      addAudit(actor.user?.name,'owner','Обновил настройки Авито API');
     } else if (ch === 'max') {
       store.integrations.max.enabled = Boolean(d.enabled);
-      if (d.botToken) store.integrations.max.botToken = String(d.botToken).trim();
-      if (d.apiBase) store.integrations.max.apiBase = String(d.apiBase).trim();
+      if(d.botToken){store.integrations.max.botToken=String(d.botToken).trim();store.integrations.max.botId='';}
+      store.integrations.max.apiBase = 'https://platform-api2.max.ru';
       addAudit(actor.user?.name, 'owner', `Обновил настройки MAX Bot API (${store.integrations.max.enabled ? 'вкл' : 'выкл'})`);
-    } else if (ch === 'megafon') {
-      store.integrations.megafon.enabled = Boolean(d.enabled);
-      if (d.vatsDomain !== undefined) store.integrations.megafon.vatsDomain = String(d.vatsDomain).trim();
-      if (d.crmToken) store.integrations.megafon.crmToken = String(d.crmToken).trim();
-      addAudit(actor.user?.name, 'owner', `Обновил настройки МегаФон ВАТС API (${store.integrations.megafon.enabled ? 'вкл' : 'выкл'})`);
+    } else if(ch==='megafon'){
+      const cfg=mega.settings(store.integrations.megafon,d),integrations={...store.integrations,megafon:cfg};
+      saveOpsDb({...store,integrations});store.integrations=integrations;
+      addAudit(actor.user?.name,'owner','Обновил настройки ВАТС МегаФон');
     } else if (ch === 'whatsapp') {
       const cfg=wa.settings(store.integrations.whatsapp,d);
       const integrations={...store.integrations,whatsapp:cfg};
@@ -1764,50 +1438,31 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       return jsonOut(res, 400, { ok: false, error: 'Сначала сохраните Client ID, Client Secret и User ID Авито' });
     }
     try {
-      const form = new URLSearchParams({
-        grant_type: 'client_credentials',
-        client_id: cfg.clientId,
-        client_secret: cfg.clientSecret,
-      });
-      const tr = await fetch('https://api.avito.ru/token/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: form.toString(),
-      });
-      const tj = await tr.json();
-      if (!tr.ok || !tj.access_token) {
-        return jsonOut(res, 400, { ok: false, error: tj.error_description || 'Ошибка OAuth Авито: проверьте ключи' });
-      }
-      cfg.oauthToken = tj.access_token;
-      cfg.oauthExpiresAt = Date.now() + (Number(tj.expires_in) || 86400) * 1000;
-      const proto = req.headers['x-forwarded-proto'] || 'https';
-      const host = req.headers.host || '';
-      const webhookUrl = String(body.webhookUrl || `${process.env.RENDER_EXTERNAL_URL || `${proto}://${host}`}/api/webhooks/avito`).replace(/([^:]\/)\/+/g, '$1');
-      let webhookSubscribed = false;
-      if (/^https:\/\//i.test(webhookUrl)) {
-        const wr = await fetch('https://api.avito.ru/messenger/v3/webhook', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${cfg.oauthToken}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: webhookUrl }),
-        });
-        webhookSubscribed = wr.ok;
-      }
+      await avito.oauth(cfg);
+      cfg.enabled=true;saveOpsDb();
+      const origin=process.env.CRM_PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||`${req.headers['x-forwarded-proto']||'https'}://${req.headers.host||''}`;
+      const callback=new URL('/api/webhooks/avito',origin);callback.searchParams.set('key',cfg.webhookSecret);
+      let webhookSubscribed=false,subscribeWarning='';
+      if(callback.protocol==='https:'){
+        try{await avito.request(cfg,'/messenger/v3/webhook',{method:'POST',body:{url:callback.href}});const subscriptions=await avito.request(cfg,'/messenger/v1/subscriptions',{method:'POST'});webhookSubscribed=(subscriptions.subscriptions||[]).some(x=>x.url===callback.href);}catch{subscribeWarning='Подписку Авито подтвердить не удалось.';}
+      }else subscribeWarning='Для уведомлений Авито нужен HTTPS.';
       // Import every page available from the API; never delete existing conversations.
       let imported=0;
-      const listing=await listAvitoChats(cfg);
+      const listing=await avito.listChats(cfg);
       for(const c of listing.chats){
-        if(store.chats.some(x=>x.channel==='avito'&&String(x.externalChatId)===String(c.id)))continue;
+        const existing=store.chats.find(x=>x.channel==='avito'&&String(x.externalChatId)===String(c.id)&&(!x.avitoAccountId||x.avitoAccountId===String(cfg.userId)));
+        if(existing){existing.avitoAccountId=String(cfg.userId);continue;}
         const other=(c.users||[]).find(u=>String(u.id)!==String(cfg.userId));
         const last=c.last_message;
         const lastText=String(last?.content?.text||'').trim();
         const time=Number(c.updated)*1000;
         const updatedAt=new Date(Number.isFinite(time)&&time>0?time:Date.now()).toISOString();
         const messages=last?[{id:'m-av-'+crypto.randomUUID(),externalId:String(last.id||''),dir:last.direction==='out'?'out':'in',text:lastText||'[Сообщение Авито]',at:updatedAt,sender:last.direction==='out'?'Студия':other?.name||'Клиент Авито'}]:[];
-        store.chats.push({id:'ch-avito-'+String(c.id),channel:'avito',externalChatId:String(c.id),listingTitle:c.context?.value?.title||'Объявление Авито',clientName:other?.name||'Клиент Авито',clientPhone:'',carHint:c.context?.value?.title||'Запрос с Авито',orderId:'',unread:last?.direction==='in'?1:0,wabaWindowUntil:null,updatedAt,messages});
+        store.chats.push({id:'ch-avito-'+crypto.randomUUID(),channel:'avito',externalChatId:String(c.id),avitoAccountId:String(cfg.userId),listingTitle:c.context?.value?.title||'Объявление Авито',clientName:other?.name||'Клиент Авито',clientPhone:'',carHint:c.context?.value?.title||'Запрос с Авито',orderId:'',unread:last?.direction==='in'?1:0,wabaWindowUntil:null,updatedAt,messages});
         imported++;
       }
       store.chats.sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
-      const warning=listing.error||(listing.limited?'Достигнут предел пагинации Авито; ранее сохранённые диалоги не удалены.':'');
+      const warning=[subscribeWarning,listing.error||(listing.limited?'Достигнут предел пагинации Авито; ранее сохранённые диалоги не удалены.':'')].filter(Boolean).join(' ');
       cfg.enabled = true;
       saveOpsDb();
       addAudit(actor.user?.name, 'owner', `Синхронизировал Авито API (вебхук: ${webhookSubscribed ? 'да' : 'нужен HTTPS'}, импорт чатов: ${imported})`);
@@ -1825,19 +1480,11 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       return jsonOut(res, 400, { ok: false, error: 'Сначала сохраните Bot Access Token MAX' });
     }
     try {
-      const base = (cfg.apiBase || 'https://platform-api2.max.ru').replace(/\/$/, '');
-      const proto = req.headers['x-forwarded-proto'] || 'https';
-      const host = req.headers.host || '';
-      const webhookUrl = String(body.webhookUrl || `${process.env.RENDER_EXTERNAL_URL || `${proto}://${host}`}/api/webhooks/max`);
-      const r = await fetch(`${base}/subscriptions`, {
-        method: 'POST',
-        headers: { Authorization: cfg.botToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: webhookUrl, secret: cfg.webhookSecret }),
-      });
-      const rj = await r.json().catch(() => ({}));
-      if (!r.ok) return jsonOut(res, 400, { ok: false, error: rj.message || `Ошибка подписки MAX (${r.status})` });
-      cfg.enabled = true;
-      saveOpsDb();
+      const origin=process.env.CRM_PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||`${req.headers['x-forwarded-proto']||'https'}://${req.headers.host||''}`;
+      const webhookUrl=new URL('/api/webhooks/max',origin).href;
+      if(!webhookUrl.startsWith('https://'))return jsonOut(res,422,{ok:false,error:'Для MAX нужен HTTPS.'});
+      cfg.enabled=true;saveOpsDb();
+      cfg.botId=await max.subscribe(cfg,webhookUrl);saveOpsDb();
       addAudit(actor.user?.name, 'owner', 'Зарегистрировал боевой вебхук бизнес-бота MAX');
       return jsonOut(res, 200, { ok: true, webhookUrl });
     } catch (e) {

@@ -70,7 +70,10 @@ export async function check(cfg) {
   await call(cfg,'groups.getTokenPermissions');
   await call(cfg,'messages.getConversations',{group_id:cfg.groupId,count:1});
   if (cfg.mode === 'poll') {
-    const info = await call(cfg,'groups.getLongPollSettings',{group_id:cfg.groupId});
+    await call(cfg,'groups.getLongPollServer',{group_id:cfg.groupId});
+    let info;
+    try{info=await call(cfg,'groups.getLongPollSettings',{group_id:cfg.groupId});}
+    catch(e){if(!String(e.message).includes('ошибка 15'))throw e;return 'Ключ и сервер Long Poll доступны. У ключа нет доступа к чтению настроек: вручную убедитесь, что включено событие «Входящее сообщение».';}
     if (!Number(info.enabled) || !Number(info.events?.message_new))
       fail('Включите Long Poll API и событие «Входящее сообщение» в группе.');
   }
