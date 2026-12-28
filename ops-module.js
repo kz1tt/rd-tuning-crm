@@ -423,7 +423,7 @@
   async function refreshBootstrap({ silent = true, poll = false } = {}) {
     if (!window.location.protocol.startsWith('http')) return false;
     const url = poll && ops.rev ? `/api/ops/bootstrap?rev=${ops.rev}` : '/api/ops/bootstrap';
-    const res = await apiJson(url);
+    const res = await apiJson(url, poll && typeof AbortSignal.timeout==='function' ? {signal:AbortSignal.timeout(10000)} : {});
     if (res.blocked || res.authRequired) return false;
     if (!res.ok || !res.data?.ok) {
       CrmSync.offline();
@@ -431,7 +431,7 @@
       return false;
     }
     const d = res.data;
-    if (d.unchanged) return true;
+    if (d.unchanged || (poll && d.rev && d.rev < ops.rev)) return true;
 
     const prevUnread = ops.chats.reduce((s, c) => s + (Number(c.unread) || 0), 0);
     const activeEl = document.activeElement;
@@ -2311,12 +2311,27 @@
   document.addEventListener('DOMContentLoaded', () => {
     CrmSync.reset();
     wireStaticEvents();
-    refreshBootstrap();
-    // Lightweight 4-second live polling for real-time chats & Megafon incoming call popup!
-    setInterval(() => {
-      if (document.hidden || ops.blockedInfo) return;
-      if (ops.security.requireLogin && !ops.sessionUser) return;
-      refreshBootstrap({ silent: true, poll: true });
-    }, 4000);
+    let refreshing = true, resumePending = false;
+    const liveRefresh = async (onResume = false) => {
+      if (document.hidden || ops.blockedInfo || (ops.security.requireLogin && !ops.sessionUser)) return;
+      if (refreshing) { if(onResume) resumePending=true; return; }
+      refreshing=true;
+      try { await refreshBootstrap({silent:true,poll:true}); }
+      catch { CrmSync.offline(); }
+      finally {
+        refreshing=false;
+        if(resumePending){resumePending=false;void liveRefresh();}
+      }
+    };
+    refreshBootstrap().catch(()=>CrmSync.offline()).finally(()=>{
+      refreshing=false;
+      if(resumePending){resumePending=false;void liveRefresh();}
+    });
+    // Mobile browsers suspend background timers; catch up immediately on returning.
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void liveRefresh(true);});
+    window.addEventListener('focus',()=>void liveRefresh(true));
+    window.addEventListener('pageshow',()=>void liveRefresh(true));
+    window.addEventListener('online',()=>void liveRefresh(true));
+    setInterval(()=>void liveRefresh(), 4000);
   });
 })();

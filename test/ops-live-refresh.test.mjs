@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('Ops inbox catches up on mobile resume and skips hidden or overlapping polls',async()=>{
+  const docEvents={},winEvents={};let tick,requests=0,resolvePaused;
+  const document={hidden:false,querySelectorAll:()=>[],getElementById:()=>null,addEventListener:(event,fn)=>docEvents[event]=fn};
+  const window={innerWidth:390,location:{protocol:'https:'},addEventListener:(event,fn)=>winEvents[event]=fn};
+  const CrmSync={reset(){},offline(){}};
+  const fetch=async()=>{requests++;if(resolvePaused===null)await new Promise(r=>resolvePaused=r);return {ok:true,status:200,json:async()=>({ok:true,unchanged:true})}};
+  vm.runInNewContext(readFileSync(new URL('../ops-module.js',import.meta.url),'utf8'),{document,window,CrmSync,fetch,AbortSignal,setInterval:fn=>{tick=fn}});
+  docEvents.DOMContentLoaded();await flush();assert.equal(requests,1);
+  document.hidden=true;tick();winEvents.focus();await flush();assert.equal(requests,1);
+  document.hidden=false;docEvents.visibilitychange();await flush();assert.equal(requests,2);
+  winEvents.pageshow();await flush();assert.equal(requests,3);
+  winEvents.online();await flush();assert.equal(requests,4);
+  resolvePaused=null;tick();winEvents.focus();tick();await flush();assert.equal(requests,5);
+  const done=resolvePaused;resolvePaused=undefined;done();await flush();await flush();assert.equal(requests,6);
+});
