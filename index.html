@@ -246,6 +246,7 @@
           </div>
         </div>
 
+        <div id="manager-stats-panel" class="panel manager-stats-panel"></div>
         <div id="fin-bento-top" class="bento-top-grid"></div>
         <div id="fin-bento-mid" class="bento-mid-grid"></div>
         <div id="fin-charts-section" class="fin-charts-section"></div>
@@ -462,6 +463,24 @@
       <p class="page-sub">Введите полный номер телефона, чтобы узнать историю и баланс бонусов.</p>
       <form id="chat-client-lookup-form" class="chat-client-lookup-form"><label for="chat-client-phone">Телефон</label><div><input type="tel" id="chat-client-phone" class="input" placeholder="+7 999 123-45-67" autocomplete="off" required /><button class="btn btn-primary" type="submit">Найти</button></div></form>
       <div id="chat-client-lookup-result" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="chat-workflow-modal">
+    <div class="modal chat-client-lookup-modal">
+      <div class="chat-client-lookup-head"><h2>Заметка и напоминание</h2><button class="btn btn-ghost btn-sm" type="button" data-close-workflow>✕</button></div>
+      <form id="chat-workflow-form"><label class="field">Внутренняя заметка<textarea class="input" id="chat-internal-note" maxlength="2000" rows="4" placeholder="Например, уточнить наличие плёнки"></textarea></label>
+      <p class="page-sub">Клиент не увидит заметку.</p>
+      <label class="field">Напомнить о диалоге<input class="input" type="datetime-local" id="chat-remind-at"></label><p class="page-sub">Напоминание появится в списке чатов.</p>
+      <button class="btn btn-primary" type="submit">Сохранить</button><button class="btn btn-ghost" type="button" id="chat-reminder-clear">Убрать напоминание</button></form>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="chat-bays-modal">
+    <div class="modal chat-client-lookup-modal chat-bays-modal">
+      <div class="chat-client-lookup-head"><h2>Расписание боксов</h2><button class="btn btn-ghost btn-sm" type="button" data-close-bays>✕</button></div>
+      <p class="page-sub">Расписание студии по местному времени, 09:00–21:00.</p>
+      <label class="field">Дата<input class="input" type="date" id="chat-bay-date"></label>
+      <div id="chat-bay-availability"></div>
     </div>
   </div>
 

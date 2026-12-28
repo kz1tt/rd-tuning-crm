@@ -43,6 +43,7 @@
     draftText: '',
     chatSearch: '',
     unreadOnly: false,
+    waitingOnly:false, archivedOnly:false, remindersOnly:false, archivePage:0,
     kpOpen: false,
     kpClassId: 'suv',
     kpSelected: new Set(['ppf_risk']),
@@ -397,9 +398,9 @@
       mobInb.style.display = inboxTotal > 0 ? '' : 'none';
     }
     const tabChats = document.getElementById('inbox-tab-chats-cnt');
-    if (tabChats) tabChats.textContent = ops.chats.length;
+    if (tabChats) {tabChats.textContent=String(unreadChats);tabChats.hidden=!unreadChats;}
     const tabCalls = document.getElementById('inbox-tab-calls-cnt');
-    if (tabCalls) tabCalls.textContent = ops.calls.length;
+    if (tabCalls) {tabCalls.textContent=String(missedCalls);tabCalls.hidden=!missedCalls;}
 
     const secBadge = document.getElementById('nav-sec-badge');
     if (secBadge) {
@@ -506,6 +507,7 @@
   function renderCurrentViewIfOps() {
     const v = B().getActiveView ? B().getActiveView() : 'pipeline';
     if (v === 'inbox') renderInbox();
+    if(v==='analytics')renderManagerStats();
     if (v === 'clients') { renderLoyaltyPanel(); enhanceClientCards(); }
     if (v === 'security') renderSecurityView();
     if (v === 'integrations') renderOpsIntegrations();
@@ -595,13 +597,50 @@
     return { catalog, cl, picked, total, days, text };
   }
 
+  function waitingSince(c){
+    let first=null;
+    for(const m of [...(c.messages||[])].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))){
+      if(m.dir==='in'&&!['system','deleted'].includes(m.providerType)){if(first===null)first=Date.parse(m.at);}
+      else if(m.dir==='out'&&m.status!=='failed')first=null;
+    }
+    return Number.isFinite(first)?first:null;
+  }
+  const reminderNotified=new Set();
+  function updateChatClock(){
+    for(const el of document.querySelectorAll('[data-wait-since]')){const ms=Number(el.dataset.waitSince);el.textContent='Ждёт '+waitLabel(ms);el.classList.toggle('is-late',Date.now()-ms>15*60000);}
+    for(const el of document.querySelectorAll('[data-remind-at]'))el.classList.toggle('is-due',Number(el.dataset.remindAt)<=Date.now());
+    if(!document.hidden)for(const chat of ops.chats){
+      const key=chat.id+'|'+chat.remindAt;
+      if(chat.remindAt&&Date.parse(chat.remindAt)<=Date.now()&&!reminderNotified.has(key)){
+        reminderNotified.add(key);toast('Напоминание: '+chat.clientName);
+      }
+    }
+  }
+  function waitLabel(ms){const mins=Math.max(0,Math.floor((Date.now()-ms)/60000));return mins<1?'только что':mins<60?mins+' мин':mins<1440?Math.floor(mins/60)+' ч':Math.floor(mins/1440)+' дн.';}
+  function phoneMarkup(value){
+    const text=String(value||'');let out='',last=0;
+    for(const m of text.matchAll(/(?:\+?[78][\s(.-]*\d{3}[\s).–-]*\d{3}[\s.–-]*\d{2}[\s.–-]*\d{2}|(?<!\d)9\d{9})(?!\d)/g)){
+      out+=esc(text.slice(last,m.index))+'<button type="button" class="inline-phone" data-chat-phone="'+esc(m[0])+'">'+esc(m[0])+'</button>';last=m.index+m[0].length;
+    }
+    return out+esc(text.slice(last));
+  }
+  async function chatWorkflow(chat,patch){
+    const r=await apiJson('/api/ops/chats/'+encodeURIComponent(chat.id)+'/workflow',{method:'PATCH',body:JSON.stringify(patch)});
+    if(!r.ok){toast(r.data?.error||'Не удалось сохранить');return false;}
+    const current=ops.chats.find(c=>c.id===chat.id);if(current)Object.assign(current,r.data.chat);
+    syncBadges();renderInbox();return true;
+  }
   function renderChatsPane(container) {
     const oldScroll=container.querySelector("#chat-messages-scroll");
     const oldTop=oldScroll?.scrollTop||0;
     const wasAtBottom=!oldScroll||oldScroll.scrollHeight-oldScroll.clientHeight-oldTop<80;
     const oldThread=oldScroll?.dataset.threadId;
     const q = (ops.chatSearch || '').trim().toLowerCase();
-    const filtered = ops.chats.filter((c) => {
+    const groups=Studio.chatArchive(ops.chats);
+    const pool=ops.archivedOnly?groups.archive:ops.remindersOnly?[...groups.active,...groups.archive]:groups.active;
+    const matches = pool.filter((c) => {
+      if(ops.waitingOnly&&waitingSince(c)===null)return false;
+      if(ops.remindersOnly&&!c.remindAt)return false;
       if (ops.chatFilter !== 'all' && c.channel !== ops.chatFilter) return false;
       if (ops.unreadOnly && !(Number(c.unread) > 0)) return false;
       if (q) {
@@ -613,12 +652,18 @@
       }
       return true;
     });
-    let activeChat = filtered.find((c) => c.id === ops.activeChatId) || filtered[0] || null;
+    const pageCount=Math.max(1,Math.ceil(matches.length/50));
+    ops.archivePage=Math.max(0,Math.min(ops.archivePage,pageCount-1));
+    const filtered=ops.archivedOnly?matches.slice(ops.archivePage*50,(ops.archivePage+1)*50):matches;
+    let activeChat = (ops.mobileThreadOpen?ops.chats.find(c=>c.id===ops.activeChatId):null)||filtered.find(c=>c.id===ops.activeChatId)||filtered[0]||null;
     if (activeChat) ops.activeChatId = activeChat.id;
 
     const counts = {
-      all: ops.chats.length,
-      unread: ops.chats.filter((c) => Number(c.unread) > 0).length,
+      all: groups.active.length,
+      waiting:groups.active.filter(c=>waitingSince(c)!==null).length,
+      archived:groups.archive.length,
+      reminders:ops.chats.filter(c=>c.remindAt).length,
+      unread: groups.active.filter((c) => Number(c.unread) > 0).length,
       vk: ops.chats.filter(c=>c.channel==='vk').length,
       avito: ops.chats.filter((c) => c.channel === 'avito').length,
       max: ops.chats.filter((c) => c.channel === 'max').length,
@@ -630,6 +675,7 @@
           const ch = CHANNEL_META[c.channel] || { label: c.channel, badgeClass: '' };
           const lastMsg = c.messages?.[c.messages.length - 1];
           const isAct = activeChat && activeChat.id === c.id;
+          const waiting=waitingSince(c);
           return `
             <button type="button" class="chat-item ${isAct ? 'is-active' : ''}" data-chat-id="${esc(c.id)}">
               <div class="chat-item-top">
@@ -642,6 +688,7 @@
                 ${c.unread > 0 ? `<span class="chat-unread">${c.unread}</span>` : ''}
               </div>
               <div class="chat-item-car">${esc(c.carHint || c.listingTitle || '')}${c.orderId ? ` · <span class="mono" style="color:var(--live);">#${esc(chatOrderNumber(c.orderId))}</span>` : ''}</div>
+              <div class="chat-workflow-tags">${waiting!==null?'<span data-wait-since="'+waiting+'" class="chat-wait-tag '+(Date.now()-waiting>15*60000?'is-late':'')+'">Ждёт '+esc(waitLabel(waiting))+'</span>':''}${c.remindAt?'<span data-remind-at="'+Date.parse(c.remindAt)+'" class="chat-remind-tag '+(Date.parse(c.remindAt)<=Date.now()?'is-due':'')+'">⏰ '+esc(fmtTime(c.remindAt))+'</span>':''}</div>
               <div class="chat-item-preview">${lastMsg ? (lastMsg.dir === 'out' ? `<span style="color:var(--muted);">Вы: </span>` : '') + (lastMsg.attachments?.some(a=>a.type==='audio') ? '<span class="chat-prev-photo">[Голосовое] </span>' : lastMsg.attachments?.length ? '<span class="chat-prev-photo">[Фото] </span>' : '') + esc(lastMsg.text || (lastMsg.attachments?.some(a=>a.type==='audio') ? 'Голосовое сообщение' : lastMsg.attachments?.length ? 'Фотография' : '')) : 'Нет сообщений'}</div>
             </button>
           `;
@@ -670,7 +717,7 @@
             </div>
             ${imgsHtml}
             ${(m.attachments||[]).filter(a=>a.type==='audio'&&a.url).map(a=>`<audio controls preload="none" style="width:100%;max-width:100%;" src="${esc(a.url)}"></audio>`).join('')}
-            ${m.text ? `<div class="msg-text">${esc(m.text)}</div>` : ''}
+            ${m.text ? `<div class="msg-text">${phoneMarkup(m.text)}</div>` : ''}
           </div>
         </div>
       `;
@@ -751,12 +798,15 @@
             </button>
             ${activeChat.clientPhone ? `<button type="button" class="btn btn-live btn-sm" id="btn-chat-call">Позвонить</button>` : ''}
             <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-client-lookup">Найти клиента</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-bays">Боксы</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-workflow">Заметка / напоминание</button>
             <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'calc' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-calc">Калькулятор</button>
             <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'deal' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-deal">${linkedOrder ? `#${esc(B().displayNumber(linkedOrder))}` : '+ В воронку'}</button>
             </div>
           </div>
         </div>
 
+        ${activeChat.internalNote||activeChat.remindAt?'<button type="button" class="chat-note-strip" id="btn-chat-note-strip">'+(activeChat.internalNote?'Заметка: '+esc(activeChat.internalNote):'')+(activeChat.remindAt?' · ⏰ '+esc(fmtTime(activeChat.remindAt)):'')+'</button>':''}
         <div class="chat-messages" id="chat-messages-scroll" data-thread-id="${esc(activeChat.id)}">
           ${activeChat.channel==='avito' && document.body.dataset.demo!=='true' ? `<div style="padding:8px;display:flex;justify-content:center;gap:8px"><button type="button" class="btn btn-ghost btn-sm" id="btn-avito-history" ${activeChat.historyNext===null?'disabled':''}>${activeChat.historyNext===undefined?'Загрузить историю Авито':activeChat.historyNext===null?'История загружена':'Загрузить более ранние сообщения'}</button>${activeChat.historyLimited?'<span class="page-sub">Предел истории API</span>':''}</div>`:''}
           ${msgsHtml}
@@ -908,13 +958,18 @@
           </div>
           <div class="inbox-filters">
             <button type="button" class="pf-chip ${ops.chatFilter==='vk'?'is-active':''}" data-ch-filter="vk">ВК ${counts.vk}</button>
-            <button type="button" class="pf-chip ${ops.chatFilter === 'all' && !ops.unreadOnly ? 'is-active' : ''}" data-ch-filter="all">Все <span class="sp-cnt">${counts.all}</span></button>
+            <button type="button" class="pf-chip ${ops.chatFilter === 'all' && !ops.unreadOnly && !ops.waitingOnly && !ops.archivedOnly && !ops.remindersOnly ? 'is-active' : ''}" data-ch-filter="all">Все <span class="sp-cnt">${counts.all}</span></button>
             <button type="button" class="pf-chip ${ops.unreadOnly ? 'is-active' : ''}" id="btn-ch-unread-only">Новые <span class="sp-cnt">${counts.unread}</span></button>
+            <button type="button" class="pf-chip ${ops.waitingOnly?'is-active':''}" data-workflow-filter="waiting">Без ответа ${counts.waiting}</button>
+            <button type="button" class="pf-chip ${ops.remindersOnly?'is-active':''}" data-workflow-filter="reminders">⏰ ${counts.reminders}</button>
+            <button type="button" class="pf-chip ${ops.archivedOnly?'is-active':''}" data-workflow-filter="archive">Архив ${counts.archived}</button>
             <button type="button" class="pf-chip ${ops.chatFilter === 'avito' ? 'is-active' : ''}" data-ch-filter="avito">Авито</button>
             <button type="button" class="pf-chip ${ops.chatFilter === 'max' ? 'is-active' : ''}" data-ch-filter="max">MAX</button>
             <button type="button" class="pf-chip ${ops.chatFilter === 'whatsapp' ? 'is-active' : ''}" data-ch-filter="whatsapp">WA</button>
           </div>
+          ${ops.archivedOnly?'<div class="chat-archive-banner">Архив · '+matches.length+' диалогов. Новые сообщения возвращают чат в основной список автоматически.</div>':''}
           <div class="chat-list">${listHtml}</div>
+          ${ops.archivedOnly&&pageCount>1?'<div class="chat-archive-pages"><button type="button" class="btn btn-ghost btn-sm" data-archive-page="-1" '+(ops.archivePage===0?'disabled':'')+'>Назад</button><span>'+(ops.archivePage+1)+' / '+pageCount+'</span><button type="button" class="btn btn-ghost btn-sm" data-archive-page="1" '+(ops.archivePage+1>=pageCount?'disabled':'')+'>Далее</button></div>':''}
         </div>
         <div class="panel inbox-thread-panel">
           ${threadHtml}
@@ -944,7 +999,7 @@
     const searchInp = container.querySelector('#chat-search-input');
     if (searchInp) {
       searchInp.oninput = () => {
-        ops.chatSearch = searchInp.value;
+        ops.chatSearch = searchInp.value;ops.archivePage=0;
         renderInbox();
         const fresh = document.getElementById('chat-search-input');
         if (fresh) { fresh.focus(); fresh.setSelectionRange(fresh.value.length, fresh.value.length); }
@@ -953,19 +1008,21 @@
     const unreadBtn = container.querySelector('#btn-ch-unread-only');
     if (unreadBtn) {
       unreadBtn.onclick = () => {
-        ops.unreadOnly = !ops.unreadOnly;
+        ops.unreadOnly = !ops.unreadOnly;ops.waitingOnly=false;ops.archivedOnly=false;ops.remindersOnly=false;ops.mobileThreadOpen=false;
         renderInbox();
       };
     }
     container.querySelectorAll('[data-ch-filter]').forEach((btn) => {
       btn.onclick = () => {
         ops.chatFilter = btn.dataset.chFilter;
-        if (ops.chatFilter === 'all') ops.unreadOnly = false;
+        if (ops.chatFilter === 'all') {ops.unreadOnly=false;ops.waitingOnly=false;ops.archivedOnly=false;ops.remindersOnly=false;ops.archivePage=0;}
         ops.mobileThreadOpen = false;
         renderInbox();
       };
     });
 
+    container.querySelectorAll('[data-workflow-filter]').forEach(btn=>{btn.onclick=()=>{ops.unreadOnly=false;ops.chatFilter='all';ops.waitingOnly=btn.dataset.workflowFilter==='waiting';ops.archivedOnly=btn.dataset.workflowFilter==='archive';ops.archivePage=0;ops.remindersOnly=btn.dataset.workflowFilter==='reminders';ops.mobileThreadOpen=false;renderInbox();};});
+    container.querySelectorAll('[data-archive-page]').forEach(btn=>btn.onclick=()=>{ops.archivePage+=Number(btn.dataset.archivePage);ops.mobileThreadOpen=false;renderInbox();});
     // Thread selection
     container.querySelectorAll('[data-chat-id]').forEach((btn) => {
       btn.onclick = async () => {
@@ -998,6 +1055,9 @@
     if (activeChat) {
       const clientLookup=container.querySelector('#btn-chat-client-lookup');
       if(clientLookup)clientLookup.onclick=()=>openClientLookup(activeChat);
+      container.querySelectorAll('[data-chat-phone]').forEach(btn=>btn.onclick=()=>openClientLookup(activeChat,btn.dataset.chatPhone,true));
+      const bays=container.querySelector('#btn-chat-bays');if(bays)bays.onclick=openBays;
+      for(const id of ['#btn-chat-workflow','#btn-chat-note-strip']){const b=container.querySelector(id);if(b)b.onclick=()=>openWorkflow(activeChat);}
       const history=container.querySelector('#btn-avito-history');
       if(history)history.onclick=async()=>{history.disabled=true;const res=await apiJson('/api/ops/chats/'+encodeURIComponent(activeChat.id)+'/history?offset='+(activeChat.historyNext??0));if(res.ok&&res.data?.chat){const current=ops.chats.find(c=>c.id===activeChat.id);if(current)Object.assign(current,res.data.chat);if(ops.activeChatId===activeChat.id){renderInbox();const sc=document.getElementById('chat-messages-scroll');if(sc)sc.scrollTop=0;}toast(res.data.limited?'Достигнут предел загрузки истории API Авито':'История сохранена');}else{history.disabled=false;toast(res.data?.error||'Не удалось загрузить историю');}};
       const callBtn = container.querySelector('#btn-chat-call');
@@ -1354,7 +1414,7 @@
                   <div class="call-row-head">
                     <span class="st-badge ${toneClass}">${dirLabel}</span>
                     <strong>${esc(c.clientName || 'Клиент')}</strong>
-                    <span class="mono call-phone">${esc(c.phone)}</span>
+                    <button type="button" class="inline-phone mono call-phone" data-call-phone="${esc(c.phone)}">${esc(c.phone)}</button>
                     ${c.carHint ? `<span class="tag">${esc(c.carHint)}</span>` : ''}
                   </div>
                   <div class="call-row-meta">
@@ -1391,6 +1451,7 @@
       btn.onclick = () => { ops.callFilter = btn.dataset.callFilter;ops.callPage=0;renderInbox(); };
     });
 
+    container.querySelectorAll('[data-call-phone]').forEach(btn=>btn.onclick=()=>openClientLookup(null,btn.dataset.callPhone,true));
     container.querySelectorAll('[data-call-back]').forEach((btn) => {
       btn.onclick = () => {
         const c = ops.calls.find((x) => x.id === btn.dataset.callBack);
@@ -2188,14 +2249,66 @@
   }
 
   let lookupChatId='',lookupSequence=0;
-  function openClientLookup(chat=null){
+  function openClientLookup(chat=null,phone=null,auto=false){
     const modal=document.getElementById('chat-client-lookup-modal'),inp=document.getElementById('chat-client-phone'),out=document.getElementById('chat-client-lookup-result');
     if(!modal||!inp||!out)return;
-    lookupSequence++;lookupChatId=chat?.id||'';inp.value=chat?.clientPhone||'';out.textContent='';
+    lookupSequence++;lookupChatId=chat?.id||'';inp.value=phone||chat?.clientPhone||'';out.textContent='';
     const btn=document.querySelector('#chat-client-lookup-form button[type=submit]');if(btn)btn.disabled=false;
-    modal.classList.add('open');inp.focus();
+    modal.classList.add('open');inp.focus();if(auto)document.getElementById('chat-client-lookup-form')?.requestSubmit();
+  }
+  let workflowId='';
+  function openWorkflow(chat){
+    workflowId=chat.id;
+    document.getElementById('chat-internal-note').value=chat.internalNote||'';
+    const when=document.getElementById('chat-remind-at');when.value=chat.remindAt?new Date(Date.parse(chat.remindAt)-new Date(chat.remindAt).getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+    document.getElementById('chat-workflow-modal').classList.add('open');
+  }
+  function renderBays(){
+    const day=document.getElementById('chat-bay-date').value,out=document.getElementById('chat-bay-availability');
+    const start=day===Studio.day()?Math.max(540,Studio.nowMinutes()):540;
+    out.innerHTML=(B().getBays?.()||[]).map(b=>{
+      const booked=(B().getOrders?.()||[]).filter(o=>+o.bayId===b.id&&Studio.occupied(o,day)).map(Studio.slot).sort((a,b)=>a.start-b.start);
+      const free=[];let cursor=start;
+      for(const slot of booked){if(cursor<slot.start)free.push([cursor,slot.start]);cursor=Math.max(cursor,slot.end);}
+      if(cursor<1260)free.push([cursor,1260]);
+      const blocks=booked.map(slot=>'<span class="bay-busy" style="left:'+((slot.start-540)/7.2)+'%;width:'+((slot.end-slot.start)/7.2)+'%"></span>').join('');
+      return '<div class="bay-availability-card"><strong>'+esc(b.name)+'</strong><span class="page-sub">'+esc(b.spec)+'</span><div class="bay-track">'+blocks+'</div><div class="bay-ticks"><span>09:00</span><span>15:00</span><span>21:00</span></div><div class="bay-free-times">'+(free.length?free.map(([a,z])=>'<span>'+Studio.clock(a)+'–'+Studio.clock(z)+'</span>').join(''):'<span class="bay-no-free">Нет свободных окон</span>')+'</div></div>';
+    }).join('');
+  }
+  async function openBays(){
+    const inp=document.getElementById('chat-bay-date');inp.min=Studio.day();inp.value=Studio.day();
+    document.getElementById('chat-bays-modal').classList.add('open');renderBays();
+    await CrmSync.pull(true);if(document.getElementById('chat-bays-modal').classList.contains('open'))renderBays();
+  }
+  let statsSeq=0,statsFilter={days:7,channel:'all',manager:'all'};
+  async function renderManagerStats(){
+    const root=document.getElementById('manager-stats-panel');if(!root||B().getRole?.()!=='owner')return;
+    if(!root.querySelector('#manager-stat-period')){
+      root.innerHTML='<div class="manager-stat-head"><div><h2>Качество работы менеджеров</h2><p class="page-sub">Ответы и обращения · рабочие часы 09:00–21:00</p></div><div class="manager-stat-filters"><select class="input" id="manager-stat-period"><option value="1">Сегодня</option><option value="7" selected>7 дней</option><option value="30">30 дней</option></select><select class="input" id="manager-stat-channel"><option value="all">Все каналы</option><option value="vk">ВК</option><option value="avito">Авито</option><option value="max">MAX</option><option value="whatsapp">WhatsApp</option><option value="calls">Звонки</option></select><select class="input" id="manager-stat-person"><option value="all">Все сотрудники</option></select></div></div><div id="manager-stat-rows" class="manager-stat-rows"></div><p class="page-sub">Ответы считаются с первого входящего сообщения до ответа сотрудника. Запись — связанная заявка с бронью или принятая в работу. Ответы без известного сотрудника выделяются отдельно.</p>';
+      for(const [id,key] of [['period','days'],['channel','channel'],['person','manager']]){const e=root.querySelector('#manager-stat-'+id);e.onchange=()=>{statsFilter[key]=key==='days'?+e.value:e.value;renderManagerStats();};}
+    }
+    const seq=++statsSeq,params=new URLSearchParams({from:Studio.day(new Date(),1-statsFilter.days),to:Studio.day(),channel:statsFilter.channel});
+    const result=await apiJson('/api/ops/manager-stats?'+params);if(seq!==statsSeq||B().getRole?.()!=='owner')return;
+    const out=root.querySelector('#manager-stat-rows');if(!out)return;
+    if(!result.ok){out.textContent=result.data?.error||'Не удалось загрузить статистику';return;}
+    const rows=result.data.rows,person=root.querySelector('#manager-stat-person');
+    person.innerHTML='<option value="all">Все сотрудники</option>'+rows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('');person.value=statsFilter.manager;if(!person.value){statsFilter.manager='all';person.value='all';}
+    const selected=rows.filter(r=>statsFilter.manager==='all'||r.id===statsFilter.manager).sort((a,b)=>(b.role==='manager')-(a.role==='manager')||b.handled-a.handled);
+    const duration=n=>n===null?'—':n<60?n+' мин':Math.floor(n/60)+' ч '+n%60+' мин';
+    const metric=([label,v])=>'<div><span>'+label+'</span><b>'+esc(String(v))+'</b></div>';
+    out.innerHTML=selected.map(r=>'<article class="manager-stat-card"><strong>'+esc(r.name)+'</strong><div class="manager-stat-metrics">'+(statsFilter.channel==='calls'?'':[['Первый ответ',duration(r.avgMinutes)],['Обработано',r.handled],['Без ответа',r.unanswered],['Записались',r.booked],['Конверсия',r.conversion===null?'—':r.conversion+'%']].map(metric).join(''))+(['all','calls'].includes(statsFilter.channel)?[['Принято звонков',r.accepted],['Пропущено',r.missed]].map(metric).join(''):'')+'</div></article>').join('')||'<p class="page-sub">Нет данных за период</p>';
   }
   function wireStaticEvents() {
+    const wf=document.getElementById('chat-workflow-modal'),wfClose=()=>{workflowId='';wf?.classList.remove('open');};
+    wf?.querySelector('[data-close-workflow]')?.addEventListener('click',wfClose);
+    wf?.addEventListener('click',e=>{if(e.target===wf)wfClose();});
+    const wfForm=document.getElementById('chat-workflow-form');
+    if(wfForm)wfForm.onsubmit=async e=>{e.preventDefault();const chat=ops.chats.find(c=>c.id===workflowId);if(!chat)return;const value=document.getElementById('chat-remind-at').value;const btn=wfForm.querySelector('[type=submit]');btn.disabled=true;const ok=await chatWorkflow(chat,{internalNote:document.getElementById('chat-internal-note').value,remindAt:value?new Date(value).toISOString():null});btn.disabled=false;if(ok)wfClose();};
+    const clear=document.getElementById('chat-reminder-clear');if(clear)clear.onclick=()=>{document.getElementById('chat-remind-at').value='';};
+    const bm=document.getElementById('chat-bays-modal'),closeBays=()=>bm?.classList.remove('open');
+    bm?.querySelector('[data-close-bays]')?.addEventListener('click',closeBays);bm?.addEventListener('click',e=>{if(e.target===bm)closeBays();});
+    document.getElementById('chat-bay-date')?.addEventListener('change',renderBays);
+
     const lookupModal=document.getElementById('chat-client-lookup-modal');
     const closeLookup=()=>{lookupSequence++;lookupChatId='';lookupModal?.classList.remove('open');};
     const closeLookupBtn=document.getElementById('btn-close-chat-client-lookup');if(closeLookupBtn)closeLookupBtn.onclick=closeLookup;
@@ -2212,8 +2325,13 @@
       if(!res.ok){out.textContent=res.data?.error||'Не удалось найти клиента';return;}
       if(!res.data.found){out.textContent='Клиент с таким номером не найден.';return;}
       const c=res.data.client;
-      out.innerHTML=`<div class="lookup-client-card"><div class="lookup-client-name">${esc(c.name)}</div><div class="page-sub mono">${esc(c.phone)}</div><div class="lookup-bonus"><span>Доступно бонусов</span><strong>${rub(c.balance)}</strong></div>${c.cars?.length?`<div class="lookup-cars">${c.cars.map(car=>`<div>${esc(car)}</div>`).join('')}</div>`:''}${c.lastVisit?`<div class="page-sub">Последний визит: ${esc(c.lastVisit)}${c.lastService?' · '+esc(c.lastService):''}</div>`:''}${lookupChatId?'<button type="button" class="btn btn-primary" id="btn-link-chat-client">Связать с диалогом</button>':''}</div>`;
+      const chat=ops.chats.find(x=>x.id===lookupChatId);
+      const phoneKey=p=>{const n=normPhone(p);return /^9\d{9}$/.test(n)?'7'+n:n};
+      const verified=Boolean(chat?.clientPhone&&phoneKey(chat.clientPhone)===phoneKey(c.phone));
+      const canLink=Boolean(chat&&!chat.clientPhone);
+      out.innerHTML=`<div class="lookup-client-card"><div class="lookup-client-name">${esc(c.name)}</div><div class="page-sub mono">${esc(c.phone)}</div><div class="lookup-bonus"><span>Доступно бонусов</span><strong>${rub(c.balance)}</strong></div>${c.cars?.length?`<div class="lookup-cars">${c.cars.map(car=>`<div>${esc(car)}</div>`).join('')}</div>`:''}${c.lastVisit?`<div class="page-sub">Последний визит: ${esc(c.lastVisit)}${c.lastService?' · '+esc(c.lastService):''}</div>`:''}${c.history?.length?'<div class="lookup-history"><strong>Последние визиты</strong>'+c.history.map(v=>'<div><span class="page-sub">'+esc(v.date)+'</span><br>'+esc(v.car||'Автомобиль')+' · '+esc(v.services.join(', '))+'</div>').join('')+'</div>':''}${canLink?'<button type="button" class="btn btn-primary" id="btn-link-chat-client">Связать с диалогом</button>':''}${verified?'<button type="button" class="btn btn-ghost" id="btn-draft-bonus">Баланс в сообщение</button>':''}${chat&&!canLink&&!verified?'<p class="page-sub">Номер не совпадает с текущим диалогом. Отправка баланса недоступна.</p>':''}</div>`;
       const link=document.getElementById('btn-link-chat-client');const chatId=lookupChatId;
+      const bonus=document.getElementById('btn-draft-bonus');if(bonus)bonus.onclick=()=>{if(ops.activeChatId===chatId){ops.draftText=[ops.draftText,'Ваш баланс бонусов: '+rub(c.balance)+'.'].filter(Boolean).join('\n');closeLookup();renderInbox();document.getElementById('chat-reply-input')?.focus();}};
       if(link)link.onclick=async()=>{link.disabled=true;const r=await apiJson('/api/ops/chats/'+encodeURIComponent(chatId)+'/link-client',{method:'POST',body:JSON.stringify({phone:c.phone})});if(seq!==lookupSequence)return;if(r.ok){closeLookup();await CrmSync.pull(true);await refreshBootstrap();toast('Клиент связан с диалогом');}else{link.disabled=false;toast(r.data?.error||'Не удалось связать клиента');}};
     };
     // Inbox mode tabs (Chats | Calls)
@@ -2350,6 +2468,7 @@
     balanceFor:findClientBalance,
     renderView: (viewId) => {
       if (viewId === 'inbox') renderInbox();
+      if(viewId==='analytics')renderManagerStats();
       if (viewId === 'clients') { renderLoyaltyPanel(); enhanceClientCards(); }
       if (viewId === 'security') renderSecurityView();
       if (viewId === 'integrations') renderOpsIntegrations();
@@ -2397,6 +2516,6 @@
     window.addEventListener('online',()=>void liveRefresh(true));
     window.addEventListener('resize',()=>requestAnimationFrame(fitMobileChat));
     window.visualViewport?.addEventListener('resize',()=>requestAnimationFrame(fitMobileChat));
-    setInterval(()=>void liveRefresh(), 4000);
+    setInterval(()=>{updateChatClock();void liveRefresh();}, 4000);
   });
 })();

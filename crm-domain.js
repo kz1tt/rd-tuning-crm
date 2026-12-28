@@ -116,6 +116,12 @@
     }
     return [...byKey.values()];
   }
-  globalThis.Studio={accepted,boardOrders,customers,keys,day,setZone(z){zone=z||zone},clock,minutes,nowMinutes,eq,due,finished,slot,occupied,active,
+  // Keep the entire history; only the 100 most recently active conversations
+  // are presented in the inbox. New messages change updatedAt on each channel.
+  function chatArchive(chats,limit=100){
+    const sorted=[...chats].sort((a,b)=>(Date.parse(b.updatedAt)||0)-(Date.parse(a.updatedAt)||0)||String(a.id).localeCompare(String(b.id)));
+    return {active:sorted.slice(0,limit),archive:sorted.slice(limit)};
+  }
+  globalThis.Studio={chatArchive,accepted,boardOrders,customers,keys,day,setZone(z){zone=z||zone},clock,minutes,nowMinutes,eq,due,finished,slot,occupied,active,
     bookingError,inventory,mode,stockError,changes,payments,serverFields,meters};
 })();

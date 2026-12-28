@@ -5656,3 +5656,41 @@ body[data-crm-role="manager"] .manager-inbox-tools{display:flex;gap:6px;align-it
   body[data-crm-role="manager"] .manager-inbox-tools .btn{min-height:40px;padding-inline:9px;font-size:12px}
   body[data-crm-role="manager"] .inbox-side-panel{bottom:max(8px,env(safe-area-inset-bottom));max-height:84dvh}
 }
+
+/* Manager workflow: small status labels, phone drilldown and modal tools. */
+.chat-workflow-tags{display:flex;gap:5px;flex-wrap:wrap}
+.chat-workflow-tags:empty{display:none}
+.chat-wait-tag,.chat-remind-tag{font-size:11px;border-radius:6px;padding:2px 6px;background:#253044;color:#b9d1ff}
+.chat-wait-tag.is-late,.chat-remind-tag.is-due{background:#40252b;color:#ffb5a9}
+.inline-phone{border:0;background:none;color:var(--live);text-decoration:underline;font:inherit;cursor:pointer;padding:0;overflow-wrap:anywhere}
+.chat-note-strip{border:0;border-bottom:1px solid var(--border);padding:5px 12px;background:rgba(245,158,11,.08);color:#eab97a;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;font-size:12px}
+.chat-client-lookup-modal{max-height:90dvh;overflow-y:auto}
+.lookup-history{display:grid;gap:8px;margin:12px 0}
+.lookup-history>div{border-top:1px solid var(--border);padding-top:7px}
+.chat-bays-modal{max-width:520px}
+.bay-availability-card{padding:10px 0;border-top:1px solid var(--border);display:grid;gap:6px;min-width:0}
+.bay-availability-card>.page-sub{margin:0}
+.bay-track{height:13px;border-radius:8px;background:#27583c;position:relative;overflow:hidden}
+.bay-busy{position:absolute;height:100%;background:#c38754;border:1px solid #312419}
+.bay-ticks,.bay-free-times{display:flex;flex-wrap:wrap;font-size:11px;color:var(--muted);gap:5px}
+.bay-ticks{justify-content:space-between}
+.bay-free-times>span{border-radius:8px;background:rgba(52,211,153,.12);padding:4px 8px;color:#93e5b7}
+.manager-stats-panel{padding:16px;margin-bottom:16px}
+.manager-stat-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.manager-stat-head h2{font-size:18px;margin:0}
+.manager-stat-filters{display:flex;flex-wrap:wrap;gap:6px}
+.manager-stat-filters select{width:auto;max-width:100%;min-width:0}
+.manager-stat-card{border:1px solid var(--border);border-radius:12px;padding:12px;min-width:0}
+.manager-stat-rows{display:grid;gap:10px;margin:14px 0}
+.manager-stat-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin-top:8px}
+.manager-stat-metrics>div{display:grid;gap:4px}
+.manager-stat-metrics span{font-size:11px;color:var(--muted)}
+.manager-stat-metrics b{font-size:18px}
+@media(max-width:875px){.manager-stats-panel{padding:12px}.manager-stat-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.chat-bays-modal{max-height:88dvh}.chat-note-strip{flex-shrink:0}}
+#inbox-tab-chats-cnt[hidden],#inbox-tab-calls-cnt[hidden]{display:none!important}
+.bay-availability-card{padding:8px 0;gap:4px}
+.bay-free-times>span.bay-no-free{background:rgba(193,117,78,.12);color:#e2af8d}
+.manager-stat-metrics{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+@media(max-width:875px){.manager-stat-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.manager-stat-metrics span{font-size:10px;line-height:1.25}.manager-stat-metrics b{font-size:17px}.bay-availability-card{padding:6px 0}.bay-availability-card .page-sub{font-size:12px}.chat-bays-modal{padding:12px}}
+.chat-archive-banner{font-size:12px;line-height:1.45;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--border)}
+.chat-archive-pages{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-top:1px solid var(--border);flex-shrink:0;font-size:12px}

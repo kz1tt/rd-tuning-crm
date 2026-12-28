@@ -487,3 +487,27 @@ test('Manager can look up an exact phone and link the existing inquiry without c
     await api(login,{login:'master',password});assert.equal((await api.raw(endpoint,{phone:'89185120963'})).status,403);
   });
 });
+test('Manager workflow saves notes and reminders, fresh incoming retains them, stats owner only',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-manager-workflow-'));
+  const env=vkEnv(temp.path);
+  await withServer(env,async api=>{
+    await api(login,{login:'owner',password:env.CRM_OWNER_PASSWORD});
+    await connect(api,config);await api.raw(hook,event(1,42));
+    const password=randomUUID();
+    await api('/api/ops/staff',{role:'manager',name:'Менеджер QA',login:'manager',password});
+    const [chat]=await vkChats(api),workflow='/api/ops/chats/'+encodeURIComponent(chat.id)+'/workflow';
+    await api(login,{login:'manager',password});
+    const reminder=new Date(Date.now()+3600000).toISOString();
+    const update=await api(workflow,{internalNote:'Не отправлять клиенту',remindAt:reminder},'PATCH');
+    assert.equal(update.chat.internalNote,'Не отправлять клиенту');
+    assert.equal(update.chat.remindAt,reminder);
+    assert.ok(!update.chat.messages.some(m=>m.text==='Не отправлять клиенту'));
+    assert.equal((await api.raw('/api/ops/manager-stats')).status,403);
+    await api.raw(hook,event(2,42));
+    const [reopened]=await vkChats(api);assert.equal(reopened.unread,2);
+    assert.equal(reopened.internalNote,'Не отправлять клиенту');
+    await api(login,{login:'owner',password:env.CRM_OWNER_PASSWORD});
+    const stats=await api('/api/ops/manager-stats');assert.ok(stats.rows.some(r=>r.name==='Менеджер QA'));
+    assert.equal((await api.raw('/api/ops/manager-stats?from=bad')).status,422);
+  });
+});

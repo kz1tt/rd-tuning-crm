@@ -1,3 +1,4 @@
+import {managerStats} from './manager-stats.mjs';
 import {settle, expire, transact} from './loyalty.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1081,6 +1082,33 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res,200,{ok:true});
   }
 
+  if(pathname==='/api/ops/manager-stats'&&req.method==='GET'){
+    if(!isOwner)return jsonOut(res,403,{ok:false,error:'Статистика доступна только владельцу.'});
+    const from=urlObj.searchParams.get('from')||Studio.day(new Date(),-6),to=urlObj.searchParams.get('to')||Studio.day(),channel=urlObj.searchParams.get('channel')||'all';
+    const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+    if(!valid(from)||!valid(to)||from>to||Date.parse(to)-Date.parse(from)>366*86400000||!['all','vk','avito','max','whatsapp','calls'].includes(channel))return jsonOut(res,422,{ok:false,error:'Проверьте период и канал.'});
+    return jsonOut(res,200,{ok:true,rows:managerStats(store,{from,to,channel,zone:timeZone})});
+  }
+
+  const workflowMatch=pathname.match(/^\/api\/ops\/chats\/([^/]+)\/workflow$/);
+  if(workflowMatch&&req.method==='PATCH'){
+    const chat=store.chats.find(c=>c.id===decodeURIComponent(workflowMatch[1]));
+    if(!chat)return jsonOut(res,404,{ok:false,error:'Диалог не найден.'});
+    const patch={};
+    if(Object.hasOwn(body,'internalNote')){
+      if(typeof body.internalNote!=='string'||body.internalNote.length>2000)return jsonOut(res,422,{ok:false,error:'Заметка не должна превышать 2000 символов.'});
+      patch.internalNote=body.internalNote.trim();
+    }
+    if(Object.hasOwn(body,'remindAt')){
+      if(body.remindAt!==null&&(!Number.isFinite(Date.parse(body.remindAt))||Date.parse(body.remindAt)<Date.now()-60000))return jsonOut(res,422,{ok:false,error:'Укажите будущую дату напоминания.'});
+      patch.remindAt=body.remindAt?new Date(body.remindAt).toISOString():null;
+    }
+    if(!Object.keys(patch).length)return jsonOut(res,422,{ok:false,error:'Нет изменений.'});
+    const next={...chat,...patch};const chats=store.chats.map(c=>c===chat?next:c);
+    saveOpsDb({...store,chats});store.chats=chats;
+    return jsonOut(res,200,{ok:true,chat:next});
+  }
+
   // Exact phone lookup avoids exposing unrelated financial or personal details in the result.
   const lookupPhone=value=>{let key=normPhone(value);if(/^9\d{9}$/.test(key))key='7'+key;return /^\d{10,15}$/.test(key)?key:'';};
   const lookupClient=phone=>{
@@ -1090,7 +1118,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const acct=store.loyalty.balances[key]||Object.values(store.loyalty.balances).find(a=>lookupPhone(a.phone)===key);
     if(!client&&!acct)return undefined;
     return {name:client?.name||acct?.name||'Клиент',phone:client?.phone||acct?.phone||'+'+key,
-      balance:Math.max(0,Number(acct?.balance)||0),cars:(client?.cars||[]).filter(Boolean).slice(0,10),lastVisit:client?.lastVisitDate||'',lastService:client?.lastService||''};
+      balance:Math.max(0,Number(acct?.balance)||0),cars:(client?.cars||[]).filter(Boolean).slice(0,10),lastVisit:client?.lastVisitDate||'',lastService:client?.lastService||'',history:store.crmState.orders.filter(o=>lookupPhone(o.clientPhone)===key&&o.stage==='ready'&&o.completedAt).sort((a,b)=>String(b.completedAt).localeCompare(String(a.completedAt))).slice(0,10).map(o=>({date:Studio.day(new Date(o.completedAt)),car:o.carModel,services:o.services||[]}))};
   };
   if(pathname==='/api/ops/clients/lookup'&&req.method==='POST'){
     const client=lookupClient(body.phone);
@@ -1205,6 +1233,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       text:delivery.text || text,
       at: new Date().toISOString(),
       sender: senderName,
+      senderId: actor.user.id,
       senderRole,
       requestId, externalId:delivery.externalId || '',
       status: delivery.live ? 'sent' : 'saved',
