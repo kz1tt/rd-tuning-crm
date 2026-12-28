@@ -512,6 +512,18 @@
   }
 
   // ── 1. OMNICHANNEL INBOX (AVITO / MAX / WHATSAPP) & MEGAFON VATS ───────────
+  function fitMobileChat(){
+    if(window.innerWidth>875||document.body?.dataset.activeView!=='inbox'||!ops.mobileThreadOpen||ops.activeInboxTab!=='chats')return;
+    const panel=document.querySelector('.inbox-split.is-thread-open .inbox-thread-panel');
+    if(!panel)return;
+    const viewport=window.visualViewport;
+    const bottom=(viewport?.offsetTop||0)+(viewport?.height||window.innerHeight);
+    const dock=document.getElementById('mobile-tabbar');
+    const dockTop=dock?.getBoundingClientRect().top;
+    const limit=dockTop>0&&dockTop<bottom?dockTop-8:bottom-8;
+    const top=Math.max(viewport?.offsetTop||0,panel.getBoundingClientRect().top);
+    panel.style.setProperty('--mobile-chat-height',Math.max(180,Math.floor(limit-top))+'px');
+  }
   function renderInbox() {
     const chatsPane = document.getElementById('inbox-chats-pane');
     const callsPane = document.getElementById('inbox-calls-pane');
@@ -582,6 +594,10 @@
   }
 
   function renderChatsPane(container) {
+    const oldScroll=container.querySelector("#chat-messages-scroll");
+    const oldTop=oldScroll?.scrollTop||0;
+    const wasAtBottom=!oldScroll||oldScroll.scrollHeight-oldScroll.clientHeight-oldTop<80;
+    const oldThread=oldScroll?.dataset.threadId;
     const q = (ops.chatSearch || '').trim().toLowerCase();
     const filtered = ops.chats.filter((c) => {
       if (ops.chatFilter !== 'all' && c.channel !== ops.chatFilter) return false;
@@ -725,17 +741,20 @@
               </div>
             </div>
           </div>
-          <div class="chat-thread-actions">
+          <div class="chat-thread-actions-shell">
+            <button type="button" class="btn btn-ghost btn-sm chat-actions-toggle" id="btn-chat-actions-toggle" aria-label="Действия с чатом" aria-expanded="false" aria-controls="chat-thread-actions">⋯</button>
+            <div class="chat-thread-actions" id="chat-thread-actions">
             <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-assign">
               ${activeChat.assignedTo ? `${esc(activeChat.assignedTo.split(' ')[0])}` : 'Взять'}
             </button>
             ${activeChat.clientPhone ? `<button type="button" class="btn btn-live btn-sm" id="btn-chat-call">Позвонить</button>` : ''}
             <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'calc' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-calc">Калькулятор</button>
             <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'deal' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-deal">${linkedOrder ? `#${esc(B().displayNumber(linkedOrder))}` : '+ В воронку'}</button>
+            </div>
           </div>
         </div>
 
-        <div class="chat-messages" id="chat-messages-scroll">
+        <div class="chat-messages" id="chat-messages-scroll" data-thread-id="${esc(activeChat.id)}">
           ${activeChat.channel==='avito' && document.body.dataset.demo!=='true' ? `<div style="padding:8px;display:flex;justify-content:center;gap:8px"><button type="button" class="btn btn-ghost btn-sm" id="btn-avito-history" ${activeChat.historyNext===null?'disabled':''}>${activeChat.historyNext===undefined?'Загрузить историю Авито':activeChat.historyNext===null?'История загружена':'Загрузить более ранние сообщения'}</button>${activeChat.historyLimited?'<span class="page-sub">Предел истории API</span>':''}</div>`:''}
           ${msgsHtml}
         </div>
@@ -904,10 +923,18 @@
     // Scroll messages to bottom (and re-scroll once any newly loaded photo finishes decoding)
     const sc = container.querySelector('#chat-messages-scroll');
     if (sc) {
-      sc.scrollTop = sc.scrollHeight;
+      const followBottom=wasAtBottom||oldThread!==sc.dataset.threadId;
+      sc.scrollTop = followBottom ? sc.scrollHeight : oldTop;
       sc.querySelectorAll('img').forEach((im) => {
-        if (!im.complete) im.addEventListener('load', () => { sc.scrollTop = sc.scrollHeight; }, { once: true });
+        if (followBottom && !im.complete) im.addEventListener('load', () => { if(sc.scrollHeight-sc.clientHeight-sc.scrollTop<160)sc.scrollTop = sc.scrollHeight; }, { once: true });
       });
+    }
+    if(window.innerWidth<=875&&ops.mobileThreadOpen)requestAnimationFrame(fitMobileChat);
+    const actionToggle=container.querySelector('#btn-chat-actions-toggle');
+    const actionMenu=container.querySelector('#chat-thread-actions');
+    if(actionToggle&&actionMenu){
+      actionToggle.onclick=()=>{const open=actionMenu.classList.toggle('is-open');actionToggle.setAttribute('aria-expanded',String(open));};
+      actionMenu.addEventListener('click',()=>{actionMenu.classList.remove('is-open');actionToggle.setAttribute('aria-expanded','false');});
     }
 
     // Search & filter chips
@@ -946,6 +973,7 @@
         }
         ops.activeChatId = id;
         ops.mobileThreadOpen = true;
+        if(window.innerWidth<=875)window.scrollTo({top:0,behavior:'instant'});
         const chObj = ops.chats.find((x) => x.id === id);
         if (chObj && chObj.unread > 0) {
           const read=await apiJson(`/api/ops/chats/${encodeURIComponent(id)}/read`, { method: 'POST' });
@@ -959,6 +987,7 @@
     if (backBtn) {
       backBtn.onclick = () => {
         ops.mobileThreadOpen = false;
+        if(window.innerWidth<=875){ops.sidePanelOpen=false;window.scrollTo({top:0,behavior:'instant'});}
         renderInbox();
       };
     }
@@ -1036,7 +1065,8 @@
       const autoResizeReply = () => {
         if (!replyInp) return;
         replyInp.style.height = 'auto';
-        replyInp.style.height = Math.min(180, Math.max(58, replyInp.scrollHeight)) + 'px';
+        replyInp.style.height = Math.min(window.innerWidth<=875?110:180, Math.max(window.innerWidth<=875?46:58, replyInp.scrollHeight)) + 'px';
+        if(window.innerWidth<=875)requestAnimationFrame(fitMobileChat);
       };
       if (replyInp) {
         autoResizeReply();
@@ -2332,6 +2362,8 @@
     window.addEventListener('focus',()=>void liveRefresh(true));
     window.addEventListener('pageshow',()=>void liveRefresh(true));
     window.addEventListener('online',()=>void liveRefresh(true));
+    window.addEventListener('resize',()=>requestAnimationFrame(fitMobileChat));
+    window.visualViewport?.addEventListener('resize',()=>requestAnimationFrame(fitMobileChat));
     setInterval(()=>void liveRefresh(), 4000);
   });
 })();

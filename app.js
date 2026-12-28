@@ -902,6 +902,7 @@
     const managerMode = isManagerMode();
     const masterMode = isMasterMode();
     const locked = isRoleSwitchLocked();
+    document.body.dataset.crmRole = managerMode ? "manager" : masterMode ? "master" : "owner";
     const roleSwitch = document.querySelector('.role-switch');
     if (roleSwitch) roleSwitch.classList.toggle('hidden-role', locked);
     document.getElementById('role-owner')?.classList.toggle('active', ownerMode);

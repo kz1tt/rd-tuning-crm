@@ -5572,3 +5572,42 @@ body[data-demo="false"] :is([data-sim-ch],#btn-sim-b24-lead,#btn-sim-tg-lead,#bt
   #board-switch { width:100% }
   #board-switch .seg-btn { flex:1 1 50%; min-height:38px }
 }
+
+/* Compact mobile conversation: retain the ordinary CRM navigation. */
+.chat-actions-toggle{display:none}
+.chat-thread-actions-shell{position:relative;min-width:0}
+body[data-crm-role="manager"] .bar-brand,
+body[data-crm-role="manager"] #btn-new-order{display:none!important}
+@media (max-width:875px){
+  html,body{max-width:100%;overflow-x:clip;overscroll-behavior-x:none}
+  body[data-crm-role="manager"] .studio-bar{display:none!important}
+  body[data-active-view="inbox"]:has(.inbox-split.is-thread-open) .main{padding-top:6px;padding-inline:8px;padding-bottom:calc(86px + env(safe-area-inset-bottom))!important}
+  #view-inbox:has(.inbox-split.is-thread-open) .page-head{display:none}
+  .inbox-split.is-thread-open{min-height:0;gap:0;grid-template-columns:minmax(0,1fr)}
+  .inbox-split.is-thread-open .inbox-thread-panel{height:var(--mobile-chat-height,calc(100dvh - 154px));min-height:0;max-height:none;min-width:0;border-radius:12px!important}
+  .chat-thread-head{padding:9px 10px;gap:7px;flex-wrap:nowrap;flex-shrink:0;position:relative;z-index:3;min-width:0}
+  .chat-thread-who{flex:1;gap:8px;min-width:0}
+  .chat-thread-who>div{min-width:0}
+  .chat-thread-title{flex-wrap:nowrap;gap:5px;font-size:13px;min-width:0}
+  .chat-thread-title strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .chat-thread-title img{flex-shrink:0;width:27px;height:27px}
+  .chat-thread-title .ch-pill{flex-shrink:0;font-size:10px;padding:3px 6px}
+  .chat-thread-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+  .chat-back-mob{flex-shrink:0;min-height:40px;padding-inline:7px;font-size:12px}
+  .chat-actions-toggle{display:inline-flex!important;min-height:40px;width:40px;padding:0;font-size:24px;line-height:1}
+  .chat-thread-actions{display:none;position:absolute;right:0;top:calc(100% + 6px);width:min(230px,75vw);padding:8px;background:#1a1d24;border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 12px 30px #0009;z-index:5}
+  .chat-thread-actions.is-open{display:flex;flex-direction:column;align-items:stretch}
+  .chat-thread-actions .btn{width:100%;justify-content:flex-start;min-height:42px;text-align:left}
+  .inbox-split.is-thread-open .chat-messages{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;padding:10px 8px;gap:8px;scrollbar-width:thin}
+  .msg-row{min-width:0}
+  .msg-bubble{max-width:94%;min-width:0;padding:9px 11px}
+  .msg-text{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+  .msg-bubble audio{width:100%;max-width:100%}
+  .chat-composer-wrap{flex-shrink:0;min-width:0;padding:7px 8px;gap:5px;max-height:52%;overflow-y:auto}
+  .chat-composer{min-width:0;gap:6px}
+  .chat-reply-textarea{min-height:46px!important;max-height:110px;font-size:16px;min-width:0;padding:8px 9px!important}
+  .chat-send-btn{min-height:44px;padding-inline:10px;font-size:12.5px;flex-shrink:0}
+  .btn-attach-photo{width:40px;min-height:44px}
+  .waba-lock-box,.waba-tpl-row{min-width:0}
+}
+#btn-install-crm[hidden]{display:none!important}

@@ -456,3 +456,12 @@ test('Telegram callback rejects missing secret, unknown users, groups and edited
     assert.equal((await(await fetch(url+'/api/config')).json()).tgChat,'');
   });
 });
+test('Public PWA entrypoint and worker are served from root without serving source secrets',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'crm-pwa-'));
+  await withServer(environment(temp.path),async(api)=>{
+    const manifest=await api.raw('/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal((await manifest.json()).display,'standalone');
+    const sw=await api.raw('/service-worker.js');assert.equal(sw.status,200);assert.match(sw.headers.get('content-type'),/javascript/);
+    assert.match(await sw.text(),/Do not cache authenticated pages/);assert.equal((await api.raw('/pwa.js')).status,200);
+    assert.equal((await api.raw('/ops-store.mjs')).status,404);
+  });
+});
