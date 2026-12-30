@@ -229,6 +229,7 @@ export function demoState() {
   const rolls = structuredClone(DEFAULT_ROLLS);
   const days = [0, 7, 2, 15, 0, 0];
   const paid = [20000, 70000, 120000, 148000, 0, 0];
+  const spanById = { 'RD-2418': 2, 'RD-2419': 4, 'RD-2420': 3, 'RD-2421': 2, 'RD-2422': 3, 'RD-2424': 2 };
   for (const [i,o] of orders.entries()) {
     const at = new Date(Date.now() - days[i]*86400000).toISOString();
     const doneCount={new:0,inspect:1,work:2,qc:4,ready:5}[o.stage];
@@ -236,8 +237,11 @@ export function demoState() {
     o.createdAt = at;
     o.prepayment = paid[i] || 0;
     o.payments = o.prepayment ? [{at,amount:o.prepayment}] : [];
+    o.spanDays = spanById[o.id] || 2;
     if(o.stage==='ready') o.completedAt=at;
     if(o.bayId && o.stage!=='ready') o.slot = {day:globalThis.Studio.day(), start:540, end:1260};
+    if(o.id==='RD-2422') { o.bayId = 1; o.slot = {day:globalThis.Studio.day(new Date(), 4), start:540, end:1260}; }
+    if(o.id==='RD-2424') { o.bayId = 2; o.slot = {day:globalThis.Studio.day(new Date(), 2), start:540, end:1260}; }
   }
   return {orders,clients,rolls};
 }

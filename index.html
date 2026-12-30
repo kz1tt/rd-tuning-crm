@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Верхний стеклянный «Пульт студии» с 4 живыми боксами -->
+  <!-- Верхняя панель в стиле Fairlead -->
   <header class="studio-bar">
     <button type="button" class="mobile-menu-btn" id="btn-mobile-menu">Меню</button>
 
@@ -31,14 +31,28 @@
       </span>
     </button>
 
-    <div class="bay-strip" id="bay-strip" aria-label="Пульт боксов в реальном времени"></div>
+    <div class="fl-top-search">
+      <svg class="fl-search-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="text" id="top-quick-search" placeholder="Поиск по авто, клиенту, номеру..." autocomplete="off" />
+      <kbd class="fl-kbd">Ctrl K</kbd>
+    </div>
 
     <div class="bar-right">
+      <div class="fl-accent-dots" id="fl-accent-dots" role="group" aria-label="Акцентный цвет">
+        <button type="button" class="fl-dot is-active" data-set-accent="emerald" title="Изумрудный" aria-label="Изумрудный акцент" style="--dot:#14D896;"></button>
+        <button type="button" class="fl-dot" data-set-accent="gold" title="Золотой" aria-label="Золотой акцент" style="--dot:#ECC109;"></button>
+        <button type="button" class="fl-dot" data-set-accent="sky" title="Голубой" aria-label="Голубой акцент" style="--dot:#4DA8EE;"></button>
+        <button type="button" class="fl-dot" data-set-accent="red" title="Красный" aria-label="Красный акцент" style="--dot:#F24856;"></button>
+      </div>
+      <button type="button" class="fl-icon-btn" id="btn-theme-mode" title="Переключить тему" aria-label="Светлая или тёмная тема">
+        <svg class="ic-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="ic-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
       <div class="cloud-pill" id="cloud-pill" role="status" title="Связь с сервером">
         <span class="cloud-dot"></span>
         <span id="cloud-status-text">Подключение…</span>
       </div>
-      <button type="button" class="btn btn-primary" id="btn-new-order">+ Новая машина</button>
+      <button type="button" class="btn btn-primary fl-pill-cta" id="btn-new-order">+ Новая машина</button>
     </div>
   </header>
 
@@ -92,6 +106,11 @@
         <span class="nav-badge" id="nav-int-badge">0/5</span>
       </button>
 
+      <div class="fl-side-bays">
+        <div class="fl-side-section-lbl">Боксы студии</div>
+        <div class="bay-strip" id="bay-strip" aria-label="Боксы студии в реальном времени"></div>
+      </div>
+
       <div class="sidebar-foot">
         <div class="sidebar-kpi" data-owner-only="1">
           <div class="sidebar-kpi-label" id="side-kpi-label">Плановая маржа заказов</div>
@@ -105,13 +124,13 @@
     <main class="main">
       <!-- 1. ВОРОНКА И БОКСЫ -->
       <section class="view active" id="view-pipeline">
-        <div class="page-head">
+        <div class="page-head fl-greeting-head" id="fl-hero-header">
           <div>
             <h1 class="page-title">Воронка и боксы</h1>
           </div>
         </div>
 
-        <div class="kpi-grid" id="kpi-grid"></div>
+        <div class="fl-dashboard-top" id="kpi-grid"></div>
 
         <div class="kanban-tools">
           <input type="text" id="order-search" class="input" placeholder="Поиск по авто, госномеру, клиенту, мастеру..." style="min-width:270px;flex:1;max-width:420px;" />
