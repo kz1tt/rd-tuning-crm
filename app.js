@@ -6,6 +6,7 @@
     RUB: { sym: '₽', rate: 1 },
     BYN: { sym: 'BYN', rate: 0.035 },
     USD: { sym: '$', rate: 0.011 },
+    ILS: { sym: '₪', rate: 0.04 },
     KZT: { sym: '₸', rate: 5.2 },
   };
 
@@ -988,37 +989,106 @@
     return { done, total, pct: Math.round((done / total) * 100) };
   }
 
+  const BAY_COLORS = ['#14D896', '#E67E35', '#4DA8EE', '#9B87F5'];
+  const MASTER_PASTELS = ['#B9F3D0', '#BDD7FF', '#FFE2B3', '#E3C9FF'];
+
+  function getInitials2(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '??';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  function applyFairleadTheme(accent, mode) {
+    const validAccents = new Set(['emerald', 'gold', 'sky', 'red']);
+    const acc = validAccents.has(accent) ? accent : 'emerald';
+    const th = mode === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.accent = acc;
+    document.documentElement.dataset.theme = th;
+    try {
+      localStorage.setItem('lsk_crm_accent', acc);
+      localStorage.setItem('lsk_crm_theme', th);
+    } catch {}
+    document.querySelectorAll('#fl-accent-dots [data-set-accent]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.setAccent === acc);
+    });
+  }
+
+  function initFairleadChrome() {
+    let savedAcc = 'emerald';
+    let savedTheme = 'dark';
+    try {
+      savedAcc = localStorage.getItem('lsk_crm_accent') || 'emerald';
+      savedTheme = localStorage.getItem('lsk_crm_theme') || 'dark';
+    } catch {}
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlAcc = (urlParams.get('accent') || '').trim().toLowerCase();
+    const urlTheme = (urlParams.get('theme') || '').trim().toLowerCase();
+    if (['emerald', 'gold', 'sky', 'red'].includes(urlAcc)) savedAcc = urlAcc;
+    if (urlTheme === 'light' || urlTheme === 'dark') savedTheme = urlTheme;
+    applyFairleadTheme(savedAcc, savedTheme);
+
+    document.querySelectorAll('#fl-accent-dots [data-set-accent]').forEach((btn) => {
+      btn.onclick = () => {
+        applyFairleadTheme(btn.dataset.setAccent, document.documentElement.dataset.theme || 'dark');
+      };
+    });
+    const themeBtn = document.getElementById('btn-theme-mode');
+    if (themeBtn) {
+      themeBtn.onclick = () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        applyFairleadTheme(document.documentElement.dataset.accent || 'emerald', next);
+      };
+    }
+
+    const topSearch = document.getElementById('top-quick-search');
+    const kanbanSearch = document.getElementById('order-search');
+    if (topSearch && kanbanSearch) {
+      topSearch.oninput = () => {
+        kanbanSearch.value = topSearch.value;
+        if (activeView !== 'pipeline' && topSearch.value.trim()) switchView('pipeline');
+        renderKanban();
+      };
+      kanbanSearch.addEventListener('input', () => {
+        if (topSearch.value !== kanbanSearch.value) topSearch.value = kanbanSearch.value;
+      });
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          topSearch.focus();
+          topSearch.select();
+        }
+      });
+    }
+  }
+
   function renderBayStrip() {
     const strip = document.getElementById('bay-strip');
+    if (!strip) return;
     strip.innerHTML = '';
     const masterMode = isMasterMode();
-    BAYS.forEach((bay) => {
-      const order=state.orders.find(o=>Number(o.bayId)===bay.id&&Studio.active(o));
-      if(order && reservedOnly(order)){
-        const reserved=document.createElement('div');
-        reserved.className='bay-capsule is-busy';
-        reserved.innerHTML=`<div class="bay-info"><div class="bay-top">${esc(bay.name)} · ${esc(bay.spec)}</div><div class="bay-car">Время забронировано</div></div>`;
+    BAYS.forEach((bay, idx) => {
+      const order = state.orders.find((o) => Number(o.bayId) === bay.id && Studio.active(o));
+      if (order && reservedOnly(order)) {
+        const reserved = document.createElement('div');
+        reserved.className = 'fl-side-bay is-busy';
+        reserved.innerHTML = `<span class="fl-side-dot" style="background:${BAY_COLORS[idx % BAY_COLORS.length]};"></span><span class="fl-side-bay-copy"><strong>Время забронировано</strong><small>${esc(bay.name)} · ${esc(bay.spec)}</small></span>`;
         strip.appendChild(reserved);
         return;
       }
       const isForeign = Boolean(masterMode && order && order.masterName !== activeMasterName);
       const prog = order ? calcOrderProgress(order) : null;
+      const dotColor = order ? BAY_COLORS[idx % BAY_COLORS.length] : 'rgba(255,255,255,0.22)';
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'bay-capsule' + (order ? ' is-busy' : '');
+      btn.className = 'fl-side-bay' + (order ? ' is-busy' : ' is-free');
       if (isForeign) btn.style.opacity = '0.58';
       btn.innerHTML = `
-        <div class="bay-info">
-          <div class="bay-top">
-            <span>${esc(bay.name)} · ${esc(bay.spec)}</span>
-          </div>
-          <div class="bay-car">${order ? (isForeign ? `Занят (${esc(order.masterName.split(' ')[0])})` : esc(order.carModel)) : 'Готов принять авто'}</div>
-          <div class="bay-foot-row">
-            ${order
-              ? `<span class="bay-prog-track"><span class="bay-prog-fill" style="width:${isForeign ? 0 : prog.pct}%"></span></span><span class="bay-prog-lbl mono">${isForeign ? 'Чужой' : prog.done + ' из ' + prog.total}</span>`
-              : `<span class="bay-free-dot"></span><span class="bay-free-lbl">Свободен</span>`}
-          </div>
-        </div>
+        <span class="fl-side-dot" style="background:${dotColor};"></span>
+        <span class="fl-side-bay-copy">
+          <strong>${order ? (isForeign ? `Бокс ${bay.id} (занят)` : esc(order.carModel)) : `${esc(bay.name)} · Свободен`}</strong>
+          <small>${order ? `${esc(bay.name)} · ${isForeign ? 'Чужой' : prog.done + '/' + prog.total}` : esc(bay.spec)}</small>
+        </span>
       `;
       btn.onclick = () => {
         if (order) {
@@ -1040,11 +1110,11 @@
     const visible=accepted.filter(o=>!Studio.finished(o));
     const totalRev = visible.reduce((s, o) => s + (Number(o.price) || 0), 0);
     const totalProfit = visible.reduce((s, o) => s + calcOrderEcon(o).profit, 0);
-    const totalFilmM = visible.filter(o=>Studio.mode(o)==='used').reduce((s, o) => s + calcOrderEcon(o).totalMeters, 0);
     const totalMasterPay = visible.reduce((s, o) => s + calcOrderEcon(o).masterPay, 0);
-    const avgMargin = totalRev > 0 ? Math.round((totalProfit / totalRev) * 100) : 0;
-    const busyBays=BAYS.filter(b=>visible.some(o=>+o.bayId===b.id&&Studio.active(o))).length;
-    const vipDue = Studio.customers(state).filter(c=>c.nextTouchDays!=null && c.nextTouchDays<=0).length;
+    const todayCash = accepted.reduce((sum, o) => sum + Studio.payments(o, Studio.day(), Studio.day()), 0);
+    const busyBays = BAYS.filter((b) => visible.some((o) => +o.bayId === b.id && Studio.active(o))).length;
+    const freeBay = BAYS.find((b) => !visible.some((o) => +o.bayId === b.id && Studio.active(o)));
+    const vipDue = Studio.customers(state).filter((c) => c.nextTouchDays != null && c.nextTouchDays <= 0).length;
 
     document.getElementById('nav-count-orders').textContent = visible.length;
     document.getElementById('nav-count-vip').textContent = vipDue;
@@ -1055,100 +1125,203 @@
     document.getElementById('side-kpi-label').textContent = isMasterMode() ? `Начислено (${activeMasterName.split(' ')[0]})` : 'Чистая маржа по активным';
     document.getElementById('side-margin').textContent = isMasterMode() ? rub(totalMasterPay) : rub(totalProfit);
 
-    const bayPct = Math.round((busyBays / Math.max(1, BAYS.length)) * 100);
-    const bayCirc = 100.53;
-    const bayOffset = (bayCirc * (1 - bayPct / 100)).toFixed(2);
-
-    if (isMasterMode()) {
-      const doneSteps = visible.reduce((sum, o) => sum + ensureChecklist(o).filter((x) => x.done).length, 0);
-      const totalSteps = visible.reduce((sum, o) => sum + ensureChecklist(o).length, 0);
-      document.getElementById('kpi-grid').innerHTML = `
-        <div class="kpi-card">
-          <div class="kpi-label">Мои машины в работе</div>
-          <div class="kpi-value">${visible.length} авто</div>
-          <div class="kpi-foot">${esc(activeMasterName)}</div>
+    // 1. Fairlead Greeting & Pastel Master Avatar Workload Bar
+    const heroHead = document.getElementById('fl-hero-header');
+    if (heroHead) {
+      const hr = new Date().getHours();
+      const greetBase = hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
+      const who = isMasterMode() ? `, ${activeMasterName.split(' ')[0]}` : isManagerMode() ? ', менеджер' : '';
+      const dateFull = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+      const dateCap = dateFull.charAt(0).toUpperCase() + dateFull.slice(1);
+      const mastersToShow = (MASTERS_LIST.length ? MASTERS_LIST : ['Артём Громов', 'Денис Кравцов', 'Максим Лебедев']).slice(0, 4);
+      const avatarsHtml = mastersToShow.map((m, idx) => (
+        `<span class="fl-av" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};" title="${esc(m)}">${esc(getInitials2(m))}</span>`
+      )).join('');
+      const loadMsg = freeBay
+        ? `Занято ${busyBays} из ${BAYS.length} боксов · ${freeBay.name} свободен`
+        : `Все ${BAYS.length} боксов в работе`;
+      heroHead.innerHTML = `
+        <div class="fl-greet-left">
+          <h1 class="page-title">${esc(greetBase + who)}</h1>
+          <div class="fl-greet-date">${esc(dateCap)}</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Моё начисление</div>
-          <div class="kpi-value" style="color:var(--live)">${rub(totalMasterPay)}</div>
-          <div class="kpi-foot good">По активным нарядам</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Расход плёнки</div>
-          <div class="kpi-value">${totalFilmM.toFixed(1)} пог. м</div>
-          <div class="kpi-foot">Метраж по заказам</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Чек-лист</div>
-          <div class="kpi-value">${doneSteps} / ${totalSteps}</div>
-          <div class="kpi-foot">Выполнено этапов</div>
+        <div class="fl-workload-pill">
+          <div class="fl-av-stack">${avatarsHtml}</div>
+          <span class="fl-workload-txt">${esc(loadMsg)}</span>
+          <button type="button" class="fl-accent-cta" id="btn-fl-quick-book">${freeBay ? `Занять ${esc(freeBay.name)}` : 'Все боксы'}</button>
         </div>
       `;
-      return;
+      const qBook = heroHead.querySelector('#btn-fl-quick-book');
+      if (qBook) {
+        qBook.onclick = () => {
+          if (freeBay) openNewOrderModal(freeBay.id);
+          else document.getElementById('bay-schedule-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+      }
     }
 
-    if (isManagerMode()) {
-      const readyCnt = accepted.length-visible.length;
-      const inspectCnt=visible.filter(o=>o.stage==='inspect').length;
-      document.getElementById('kpi-grid').innerHTML = `
-        <div class="kpi-card">
-          <div class="kpi-label">Заказы в работе</div>
-          <div class="kpi-value">${visible.length} авто</div>
-          <div class="kpi-foot">Сумма: ${rub(totalRev)}</div>
-        </div>
-        <div class="kpi-card kpi-card-ring">
-          <div>
-            <div class="kpi-label">Загрузка боксов</div>
-            <div class="kpi-value">${busyBays} / ${BAYS.length}</div>
-            <div class="kpi-foot warn">${BAYS.length - busyBays > 0 ? 'Есть свободный бокс' : 'Все боксы заняты'}</div>
+    // 2. Solid Accent Hero Banner + 2-Column Fairlead Metrics
+    const readyCnt = accepted.length - visible.length;
+    const activeCnt = visible.filter((o) => o.stage === 'work' || o.stage === 'qc').length;
+    const queueCnt = visible.filter((o) => o.stage === 'new' || o.stage === 'inspect').length;
+    const totalCnt = Math.max(1, accepted.length);
+    const doneW = Math.round((readyCnt / totalCnt) * 100);
+    const activeW = Math.round((activeCnt / totalCnt) * 100);
+
+    const priorityOrder = { ready: 0, qc: 1, work: 2, inspect: 3, new: 4 };
+    const topOrders = [...accepted]
+      .sort((a, b) => (priorityOrder[a.stage] ?? 9) - (priorityOrder[b.stage] ?? 9))
+      .slice(0, 3);
+
+    const rowsHtml = topOrders.length
+      ? topOrders.map((o) => {
+          const isReady = o.stage === 'ready';
+          const bayObj = BAYS.find((b) => b.id === Number(o.bayId));
+          const svc = (o.services && o.services[0]) ? o.services[0] : 'Детейлинг';
+          const badgeTxt = isReady
+            ? 'Готово к выдаче'
+            : bayObj
+              ? `${bayObj.name} · ${o.dueDate || 'В работе'}`
+              : (o.dueDate || 'Приёмка');
+          return `
+            <button type="button" class="fl-hero-row" data-hero-order="${esc(o.id)}">
+              <span class="fl-hero-check${isReady ? ' is-done' : ''}" aria-hidden="true">${isReady ? '✓' : ''}</span>
+              <span class="fl-hero-row-title">${esc(o.carModel)} <span class="fl-hero-row-svc">${esc(svc)}</span></span>
+              <span class="fl-hero-row-tag${isReady || o.stage === 'qc' ? ' is-dark' : ''}">${esc(badgeTxt)}</span>
+            </button>
+          `;
+        }).join('')
+      : '<div class="fl-hero-empty">Активных заказов пока нет. Нажмите «+ Новая машина», чтобы добавить первый автомобиль.</div>';
+
+    const footRight = isMasterMode()
+      ? `Начислено: ${rub(totalMasterPay)}`
+      : isManagerMode()
+        ? `Сумма заказов: ${rub(totalRev)}`
+        : `Поступило сегодня: ${rub(todayCash)} · Маржа: ${rub(totalProfit)}`;
+
+    // Left metric card: 4 Squircle Bay Fill Tiles (Fairlead Hours-this-week look)
+    const masterMode = isMasterMode();
+    const bayTilesHtml = BAYS.map((bay, idx) => {
+      const occ = state.orders.find((o) => +o.bayId === bay.id && Studio.active(o));
+      if (occ && reservedOnly(occ)) {
+        return `
+          <div class="fl-bay-tile is-busy" title="Время забронировано">
+            <span class="fl-bay-squircle">
+              <span class="fl-bay-fill" style="height:28%;"></span>
+              <span class="fl-bay-tile-val mono">•••</span>
+              <span class="fl-bay-tile-car">Резерв</span>
+            </span>
+            <span class="fl-bay-tile-lbl">${esc(bay.name)}</span>
           </div>
-          <div class="mini-ring" aria-hidden="true">
-            <svg viewBox="0 0 40 40"><circle class="mr-bg" cx="20" cy="20" r="16"/><circle class="mr-fg" cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="${bayOffset}"/></svg>
-            <span>${bayPct}%</span>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">На приёмке</div>
-          <div class="kpi-value">${inspectCnt} авто</div>
-          <div class="kpi-foot">Приёмка и осмотр</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Готово к выдаче</div>
-          <div class="kpi-value" style="color:var(--live)">${readyCnt} авто</div>
-          <div class="kpi-foot good">Можно выдавать клиенту</div>
-        </div>
+        `;
+      }
+      const isForeign = Boolean(masterMode && occ && occ.masterName !== activeMasterName);
+      const prog = occ ? calcOrderProgress(occ) : { done: 0, total: 5, pct: 0 };
+      const fillPct = occ ? (isForeign ? 35 : Math.max(18, prog.pct)) : 0;
+      const carShort = occ ? (isForeign ? 'Занят' : occ.carModel.split(' ').slice(0, 2).join(' ')) : 'Свободен';
+      return `
+        <button type="button" class="fl-bay-tile${occ ? ' is-busy' : ''}${idx === 2 && occ ? ' is-hot' : ''}" data-tile-bay="${bay.id}" data-tile-order="${occ && !isForeign ? esc(occ.id) : ''}" title="${occ ? esc(occ.carModel + ' · ' + prog.done + '/' + prog.total) : esc(bay.name + ' свободен')}">
+          <span class="fl-bay-squircle">
+            <span class="fl-bay-fill" style="height:${fillPct}%;"></span>
+            <span class="fl-bay-tile-val mono">${occ ? (isForeign ? '···' : `${prog.done}/${prog.total}`) : '+'}</span>
+            <span class="fl-bay-tile-car">${esc(carShort)}</span>
+          </span>
+          <span class="fl-bay-tile-lbl">${esc(bay.name)}</span>
+        </button>
       `;
-      return;
-    }
+    }).join('');
 
-    document.getElementById('kpi-grid').innerHTML = `
-      <div class="kpi-card">
-        <div class="kpi-label">Сегодня по принятым авто</div>
-        <div class="kpi-value">${rub(accepted.reduce((sum,o)=>sum+Studio.payments(o,Studio.day(),Studio.day()),0))}</div>
-        <div class="kpi-foot">К оплате по заказам ${rub(accepted.reduce((s,o)=>s+Studio.due(o),0))}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Плановая маржа заказов</div>
-        <div class="kpi-value" style="color:var(--live)">${rub(totalProfit)}</div>
-        <div class="kpi-foot good">После плёнки и % мастерам (${avgMargin}%)</div>
-      </div>
-      <div class="kpi-card kpi-card-ring">
-        <div>
-          <div class="kpi-label">Загрузка боксов сейчас</div>
-          <div class="kpi-value">${busyBays} / ${BAYS.length}</div>
-          <div class="kpi-foot warn">${BAYS.length - busyBays > 0 ? 'Есть свободное окно под запись' : 'Все боксы загружены'}</div>
+    // Right metric card: Multi-color Directions / VIP bars (Fairlead Projects look)
+    const dirTotals = [
+      { label: 'Полиуретан PPF', color: '#14D896', val: 0 },
+      { label: 'Полировка / Керамика', color: '#E67E35', val: 0 },
+      { label: 'Шумоизоляция / Тонировка', color: '#4DA8EE', val: 0 },
+    ];
+    visible.forEach((o) => {
+      const txt = (o.services || []).join(' ').toLowerCase();
+      const pr = Number(o.price) || 0;
+      if (txt.includes('ppf') || txt.includes('оклейк') || txt.includes('полиуретан')) dirTotals[0].val += pr;
+      else if (txt.includes('полиров') || txt.includes('керамик')) dirTotals[1].val += pr;
+      else dirTotals[2].val += pr;
+    });
+    const dirSum = Math.max(1, dirTotals.reduce((s, d) => s + d.val, 0));
+    const vipTotal = Math.max(1, Studio.customers(state).length);
+    const vipPct = Math.min(100, Math.round((vipDue / vipTotal) * 100));
+    const dirsHtml = [
+      ...dirTotals.map((d) => {
+        const pct = Math.round((d.val / dirSum) * 100);
+        return `
+          <div class="fl-dir-row">
+            <span class="fl-dir-lbl">${esc(d.label)}</span>
+            <span class="fl-dir-track"><span class="fl-dir-fill" style="width:${pct}%;background:${d.color};"></span></span>
+            <span class="fl-dir-val mono">${pct}%</span>
+          </div>
+        `;
+      }),
+      `
+        <button type="button" class="fl-dir-row fl-dir-btn" id="btn-fl-goto-vip">
+          <span class="fl-dir-lbl">VIP на возврат</span>
+          <span class="fl-dir-track"><span class="fl-dir-fill" style="width:${vipPct}%;background:#9B87F5;"></span></span>
+          <span class="fl-dir-val mono">${vipDue} чел.</span>
+        </button>
+      `,
+    ].join('');
+
+    const gridEl = document.getElementById('kpi-grid');
+    gridEl.innerHTML = `
+      <div class="fl-hero-banner">
+        <div class="fl-hero-main">
+          <div class="fl-hero-count-col">
+            <span class="fl-hero-kicker">${masterMode ? 'Мои заказы' : 'Заказы в работе'}</span>
+            <div class="fl-hero-num mono">${visible.length}</div>
+          </div>
+          <div class="fl-hero-rows">${rowsHtml}</div>
         </div>
-        <div class="mini-ring" aria-hidden="true">
-          <svg viewBox="0 0 40 40"><circle class="mr-bg" cx="20" cy="20" r="16"/><circle class="mr-fg" cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="${bayOffset}"/></svg>
-          <span>${bayPct}%</span>
+        <div class="fl-hero-prog-track" aria-hidden="true">
+          ${doneW > 0 ? `<span class="fl-hp-done" style="width:${doneW}%;"></span>` : ''}
+          ${activeW > 0 ? `<span class="fl-hp-active" style="width:${activeW}%;"></span>` : ''}
+        </div>
+        <div class="fl-hero-foot">
+          <div class="fl-hero-legend">
+            <span><i class="dot-done"></i>${readyCnt} готово</span>
+            <span><i class="dot-act"></i>${activeCnt} в боксе</span>
+            <span><i class="dot-q"></i>${queueCnt} на приёмке</span>
+          </div>
+          <div class="fl-hero-right mono">${esc(footRight)}</div>
         </div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Пора связаться</div>
-        <div class="kpi-value">${vipDue} чел.</div>
-        <div class="kpi-foot alert">Клиенты к контрольному визиту</div>
+      <div class="fl-metrics-row">
+        <div class="panel fl-bays-card">
+          <div class="fl-card-head">
+            <span class="fl-card-kicker">Боксы сейчас</span>
+            <span class="fl-card-sub mono">${masterMode ? `Мои авто: ${visible.length}` : `Сегодня: ${rub(todayCash)}`}</span>
+          </div>
+          <div class="fl-big-frac mono">${busyBays}<span>/${BAYS.length}</span></div>
+          <div class="fl-bay-tiles">${bayTilesHtml}</div>
+        </div>
+
+        <div class="panel fl-dirs-card">
+          <div class="fl-card-head">
+            <span class="fl-card-kicker">Направления и клиенты</span>
+            <span class="fl-card-sub mono">${rub(totalRev)}</span>
+          </div>
+          <div class="fl-dirs-list">${dirsHtml}</div>
+        </div>
       </div>
     `;
+
+    gridEl.querySelectorAll('[data-hero-order]').forEach((btn) => {
+      btn.onclick = () => openOrderDrawer(btn.dataset.heroOrder);
+    });
+    gridEl.querySelectorAll('[data-tile-bay]').forEach((btn) => {
+      btn.onclick = () => {
+        const oid = btn.dataset.tileOrder;
+        if (oid) openOrderDrawer(oid);
+        else openNewOrderModal(Number(btn.dataset.tileBay));
+      };
+    });
+    const vipBtn = gridEl.querySelector('#btn-fl-goto-vip');
+    if (vipBtn && !masterMode) vipBtn.onclick = () => switchView('clients');
   }
 
   function renderMasterFilter() {
@@ -1306,7 +1479,10 @@
           </div>
           <div class="order-body">
             <div class="order-car">${esc(o.carModel)}</div>
-            <div class="order-client">${esc(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName)} · ${esc(o.masterName || 'Без мастера')}</div>
+            <div class="order-client order-client-fl">
+              <span class="fl-mini-av" style="background:${MASTER_PASTELS[Math.max(0, MASTERS_LIST.indexOf(o.masterName)) % MASTER_PASTELS.length]};">${esc(getInitials2(o.masterName || 'Н'))}</span>
+              <span>${esc(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName)} · ${esc(o.masterName || 'Без мастера')}</span>
+            </div>
             <div class="tag-row">
               ${o.slot && o.bayId && !Studio.finished(o)?'<span class="tag">'+esc(o.slot.day.slice(5).split('-').reverse().join('.'))+' · '+Studio.clock(o.slot.start)+'</span>':''}
               ${bayObj ? `<span class="tag bay">${esc(bayObj.name)}</span>` : ''}
@@ -1362,9 +1538,44 @@
     renderBaySchedule();
   }
 
-  let plannerMode = 'timeline'; // 'timeline' | 'week'
-  let plannerDayIdx = 0; // 0 = Сегодня, 1 = Завтра, 2 = Послезавтра
+  let plannerHorizon = 14; // 14 (2 недели) | 28 (4 недели)
   let plannerSpecFilter = 'all'; // 'all' | 'ppf' | 'polish' | 'noise'
+  let plannerMasterFilter = 'all';
+  let plannerScrubOffset = 0; // offset in days from today (0 = Сегодня)
+  let plannerPlayTimer = null;
+
+  function stopPlannerPlayback() {
+    if (plannerPlayTimer) {
+      clearInterval(plannerPlayTimer);
+      plannerPlayTimer = null;
+    }
+  }
+
+  function dayDiff(fromDay, toDay) {
+    return Math.round((Date.parse(toDay + 'T00:00:00Z') - Date.parse(fromDay + 'T00:00:00Z')) / 86400000);
+  }
+  function addDaysStr(dayStr, delta) {
+    return new Date(Date.parse(dayStr + 'T00:00:00Z') + delta * 86400000).toISOString().slice(0, 10);
+  }
+  function fmtShortRuDay(dayStr) {
+    return new Date(dayStr + 'T00:00:00Z')
+      .toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+      .replace(/\.$/, '');
+  }
+  function getOrderSpanDays(o) {
+    const n = Number(o.spanDays);
+    if (Number.isFinite(n) && n >= 1) return Math.min(21, Math.round(n));
+    const txt = (o.services || []).join(' ').toLowerCase();
+    if (txt.includes('полн') || txt.includes('матов')) return 4;
+    if (txt.includes('шумоиз')) return 3;
+    return 2;
+  }
+  function dayWord(n) {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return 'день';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'дня';
+    return 'дней';
+  }
 
   function slotFields(s){
     return `<div class="slot-fields">
@@ -1387,6 +1598,7 @@
     if(next<1260)intervals.push([next,1260]);
     return intervals;
   }
+
   function renderBaySchedule() {
     const view = document.getElementById('view-pipeline');
     if (!view) return;
@@ -1394,12 +1606,10 @@
     if (!wrap) {
       wrap = document.createElement('div');
       wrap.id = 'bay-schedule-panel';
-      wrap.className = 'panel planner-panel';
-      wrap.style.marginTop = '16px';
+      wrap.className = 'panel fl-timeline-panel';
       view.appendChild(wrap);
     }
 
-    const dayLabels = ['Сегодня', 'Завтра', 'Послезавтра'];
     const filterMap = [
       { id: 'all', label: 'Все боксы' },
       { id: 'ppf', label: 'PPF' },
@@ -1416,199 +1626,403 @@
     };
 
     const filteredBays = BAYS.filter(matchSpec);
-    const selectedDay=Studio.day(new Date(),plannerDayIdx);
-    const activeOrders=state.orders.filter(o=>Studio.occupied(o,selectedDay));
-    const busyBayIds = new Set(activeOrders.filter((o) => o.bayId).map((o) => Number(o.bayId)));
-    const freeBays = BAYS.filter((b) => !busyBayIds.has(b.id));
-
-    const nowMin=Studio.nowMinutes();
-    const nowPct=Math.max(0,Math.min(100,(nowMin-540)/7.2));
-    const nowStr=Studio.clock(nowMin);
-
-    const hours = [9, 11, 13, 15, 17, 19, 21];
-    const hoursHeadHtml = hours.map((h) => `<span>${String(h).padStart(2, '0')}:00</span>`).join('');
-
-    const totalBookedHours=Number((activeOrders.filter(o=>!reservedOnly(o)).reduce((sum,o)=>sum+Studio.slot(o).end-Studio.slot(o).start,0)/60).toFixed(1));
-    const freeRoomItems=[];
-    const baySlots=filteredBays.map(bay=>{
-      const bookings=activeOrders.filter(o=>+o.bayId===bay.id);
-      for(const [start,end] of freeIntervals(bookings))freeRoomItems.push({
-        title:bay.name,sub:Studio.clock(start)+'-'+Studio.clock(end),bayId:bay.id,start,end,freeLabel:'Записать'
-      });
-      return {bay,blocks:bookings.map(order=>({
-        order,startH:Studio.slot(order).start/60,endH:Studio.slot(order).end/60,
-        isForeign:isMasterMode()&&order.masterName!==activeMasterName,prog:calcOrderProgress(order)
-      }))};
+    const todayStr = Studio.day();
+    const totalDays = plannerHorizon; // 14 or 28
+    const leadDays = totalDays === 14 ? 2 : 3;
+    const winStartStr = addDaysStr(todayStr, -leadDays);
+    const axisDays = Array.from({ length: totalDays }, (_, idx) => {
+      const dStr = addDaysStr(winStartStr, idx);
+      const dt = new Date(dStr + 'T00:00:00Z');
+      const dow = dt.getUTCDay();
+      return {
+        idx,
+        dStr,
+        num: dt.getUTCDate(),
+        isWeekend: dow === 0 || dow === 6,
+        isToday: dStr === todayStr,
+        showWeekLbl: dow === 1 || (idx === 0 && dow >= 2 && dow <= 4),
+        weekLbl: fmtShortRuDay(dStr),
+      };
     });
 
-    let bodyHtml = '';
-    if (plannerMode === 'timeline') {
-      const rowsHtml = baySlots.map(({ bay, blocks }) => {
-        const isFree = blocks.length === 0;
-        const blocksHtml = blocks.map((blk) => {
-          const leftPct = ((blk.startH - 9) / 12) * 100;
-          const widthPct = ((blk.endH - blk.startH) / 12) * 100;
-          const tone = blk.order.stage === 'qc' ? 'is-qc' : blk.order.stage === 'work' ? 'is-work' : 'is-in';
-          const timeLbl=Studio.clock(Studio.slot(blk.order).start)+'-'+Studio.clock(Studio.slot(blk.order).end);
-          if(reservedOnly(blk.order))return `<div class="tl-block is-in" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%"><span class="tl-block-car">Забронировано</span><span class="tl-block-time">${timeLbl}</span></div>`;
-          const title = blk.isForeign ? `Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
-          return `
-            <button type="button" class="tl-block ${tone}" data-tl-order="${esc(blk.order.id)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${esc(title)} · ${timeLbl}">
-              <div class="tl-block-top">
-                <span class="tl-block-car">${esc(title)}</span>
-                <span class="tl-block-time mono">${timeLbl}</span>
-              </div>
-              <div class="tl-block-sub">
-                <span>${esc(blk.order.masterName || 'Без мастера')}</span>
-                <span class="mono">${blk.prog.done}/${blk.prog.total}</span>
-              </div>
-              <span class="tl-block-bar"><i style="width:${blk.prog.pct}%"></i></span>
-            </button>
-          `;
-        }).join('');
+    const scrubDayOffset = Math.max(-leadDays, Math.min(totalDays - leadDays - 1, plannerScrubOffset));
+    const scrubColIdx = leadDays + scrubDayOffset;
+    const scrubDateStr = addDaysStr(todayStr, scrubDayOffset);
+    const scrubPct = ((scrubColIdx + 0.5) / totalDays) * 100;
+    const isScrubbed = scrubDayOffset !== 0;
 
-        const emptyBtn = isFree
-          ? `<button type="button" class="tl-free-slot" data-tl-book-bay="${bay.id}">+ Записать авто в ${esc(bay.name)}</button>`
-          : '';
+    const mastersList = MASTERS_LIST.length ? MASTERS_LIST : ['Артём Громов', 'Денис Кравцов', 'Максим Лебедев'];
+    const masterPillsHtml = mastersList.map((m, idx) => {
+      const act = plannerMasterFilter === m;
+      return `<button type="button" class="fl-tl-av${act ? ' is-active' : ''}" data-pl-master="${esc(m)}" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};" title="Фильтр: ${esc(m)}">${esc(getInitials2(m))}</button>`;
+    }).join('');
+
+    const rowsHtml = filteredBays.map((bay) => {
+      const bayIdx = BAYS.findIndex((b) => b.id === bay.id);
+      const bayColor = BAY_COLORS[Math.max(0, bayIdx) % BAY_COLORS.length];
+      const bookings = state.orders
+        .filter((o) => Number(o.bayId) === bay.id && !Studio.finished(o))
+        .filter((o) => plannerMasterFilter === 'all' || o.masterName === plannerMasterFilter)
+        .map((o) => {
+          const startDay = o.slot?.day || todayStr;
+          const span = getOrderSpanDays(o);
+          const startCol = dayDiff(winStartStr, startDay);
+          const endCol = startCol + span;
+          return { order: o, startDay, span, startCol, endCol };
+        })
+        .filter((b) => b.endCol > 0 && b.startCol < totalDays)
+        .sort((a, b) => a.startCol - b.startCol);
+
+      const isFree = bookings.length === 0;
+      const itemsHtml = bookings.map((blk, bIdx) => {
+        const visStart = Math.max(0, blk.startCol);
+        const visEnd = Math.min(totalDays, blk.endCol);
+        const leftPct = (visStart / totalDays) * 100;
+        const widthPct = Math.max((1 / totalDays) * 100, ((visEnd - visStart) / totalDays) * 100);
+        const isForeign = isMasterMode() && blk.order.masterName !== activeMasterName;
+        const prog = calcOrderProgress(blk.order);
+        const mIdx = Math.max(0, mastersList.indexOf(blk.order.masterName));
+        const avBg = MASTER_PASTELS[mIdx % MASTER_PASTELS.length];
+        const endDateStr = addDaysStr(blk.startDay, blk.span - 1);
+        const isFuture = blk.startCol > scrubColIdx;
+        const isDone = blk.endCol <= scrubColIdx;
+        const rangeLbl = `${fmtShortRuDay(blk.startDay)} - ${fmtShortRuDay(endDateStr)} · ${blk.span} ${dayWord(blk.span)}`;
+        const title = isForeign ? `Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
+
+        // Dependency connector line to next booking in same bay
+        const nextBlk = bookings[bIdx + 1];
+        let connHtml = '';
+        if (nextBlk && nextBlk.startCol >= visEnd) {
+          const cLeft = (visEnd / totalDays) * 100;
+          const cWidth = Math.max(0.6, ((Math.min(totalDays, nextBlk.startCol) - visEnd) / totalDays) * 100);
+          connHtml = `<span class="fl-gantt-conn" style="left:${cLeft.toFixed(2)}%;width:${cWidth.toFixed(2)}%;--bar-c:${bayColor};" aria-hidden="true"></span>`;
+        }
+        const diamondLeft = Math.min(99.2, ((visEnd / totalDays) * 100));
+        const showDiamond = bIdx === bookings.length - 1;
 
         return `
-          <div class="tl-row">
-            <div class="tl-bay-cell">
-              <div class="tl-bay-title">
-                <span class="tl-dot ${isFree ? 'is-free' : 'is-busy'}"></span>
-                <span>${esc(bay.name)}</span>
-              </div>
-              <div class="tl-bay-spec">${esc(bay.spec)}</div>
-            </div>
-            <div class="tl-lane">
-              <div class="tl-gridlines" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-              ${blocksHtml}
-              ${emptyBtn}
-            </div>
+          ${connHtml}
+          <div class="fl-gantt-pill ${isFuture ? 'is-outlined' : 'is-solid'}${isDone ? ' is-done' : ''}${isForeign ? ' is-locked' : ''}"
+               data-tl-order="${esc(blk.order.id)}"
+               data-bay-id="${bay.id}"
+               data-start-day="${esc(blk.startDay)}"
+               data-span="${blk.span}"
+               data-start-col="${blk.startCol}"
+               style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;--bar-c:${bayColor};"
+               title="${esc(title)} · ${rangeLbl}">
+            ${!isForeign ? '<span class="fl-gantt-handle is-left" data-drag-mode="resize-l" aria-hidden="true"></span>' : ''}
+            <span class="fl-gantt-av" style="background:${avBg};">${esc(getInitials2(blk.order.masterName || 'М'))}</span>
+            <span class="fl-gantt-title">${esc(title)}</span>
+            <span class="fl-gantt-end">${isDone ? '✓' : (isFuture ? '◔' : `${prog.done}/${prog.total}`)}</span>
+            ${!isForeign ? '<span class="fl-gantt-handle is-right" data-drag-mode="resize-r" aria-hidden="true"></span>' : ''}
+            <span class="fl-gantt-tip mono">${esc(rangeLbl)}</span>
           </div>
+          ${showDiamond ? `<span class="fl-gantt-diamond" style="left:${diamondLeft.toFixed(2)}%;background:${bayColor};" aria-hidden="true"></span>` : ''}
         `;
       }).join('');
 
-      bodyHtml = `
-        <div class="planner-grid">
-          <div class="tl-scroll">
-            <div class="tl-board">
-              <div class="tl-axis-row">
-                <div class="tl-bay-head">Бокс / зона</div>
-                <div class="tl-hours-head">
-                  ${hoursHeadHtml}
-                  ${plannerDayIdx === 0 ? `<span class="tl-now-pill mono" style="left:${nowPct.toFixed(2)}%;">${nowStr}</span>` : ''}
-                </div>
-              </div>
-              <div class="tl-rows-wrap">
-                ${plannerDayIdx === 0 ? `<div class="tl-now-line" style="--now-pct:${(nowPct / 100).toFixed(4)};" aria-hidden="true"></div>` : ''}
-                ${rowsHtml}
-              </div>
+      const freeSlotBtn = isFree
+        ? `<button type="button" class="fl-gantt-empty" data-tl-book-bay="${bay.id}" data-day="${esc(scrubDateStr)}" style="--bar-c:${bayColor};">+ Записать в ${esc(bay.name)}</button>`
+        : '';
+
+      const dayColsBg = axisDays.map((d) => `<span class="${d.isWeekend ? 'is-wknd' : ''}${d.isToday ? ' is-today-col' : ''}" data-click-bay="${bay.id}" data-click-day="${esc(d.dStr)}"></span>`).join('');
+
+      return `
+        <div class="fl-tl-row">
+          <div class="fl-tl-bay">
+            <div class="fl-tl-bay-top">
+              <span class="fl-tl-dot" style="background:${isFree ? 'rgba(255,255,255,0.22)' : bayColor};"></span>
+              <strong>${esc(bay.name)}</strong>
             </div>
+            <span class="fl-tl-spec">${esc(bay.spec)}</span>
+            <span class="fl-tl-meta">${isFree ? 'Свободен' : `${bookings.length} в плане · до ${fmtShortRuDay(addDaysStr(bookings[bookings.length - 1].startDay, bookings[bookings.length - 1].span - 1))}`}</span>
           </div>
-
-          <aside class="planner-side">
-            <div class="ps-card">
-              <div class="ps-title">Загрузка · ${dayLabels[plannerDayIdx]}</div>
-              <div class="ps-kpis">
-                <div class="ps-kpi"><strong class="mono">${busyBayIds.size}/${BAYS.length}</strong><span>Боксов занято</span></div>
-                <div class="ps-kpi"><strong class="mono">${totalBookedHours} ч</strong><span>В работе</span></div>
-                <div class="ps-kpi"><strong class="mono" style="color:var(--live);">${freeBays.length}</strong><span>Свободно боксов</span></div>
-                <div class="ps-kpi"><strong class="mono">${state.orders.filter((o) => o.stage === 'ready').length}</strong><span>К выдаче</span></div>
-              </div>
-            </div>
-            <div class="ps-card">
-              <div class="ps-title">Свободные окна</div>
-              <div class="ps-free-list">
-                ${freeRoomItems.length ? freeRoomItems.map((it) => `
-                  <div class="ps-free-row">
-                    <div>
-                      <div class="ps-free-name">${esc(it.title)}</div>
-                      <div class="ps-free-sub">${esc(it.sub)}</div>
-                    </div>
-                    <button type="button" class="btn btn-ghost btn-xs" data-tl-book-bay="${it.bayId}" data-start="${it.start}" data-end="${it.end}">+ ${it.freeLabel}</button>
-                  </div>
-                `).join('') : '<div class="ps-free-sub">Все боксы плотно расписаны до вечера</div>'}
-              </div>
-            </div>
-          </aside>
+          <div class="fl-tl-lane" data-lane-bay="${bay.id}">
+            <div class="fl-tl-gridlines" style="--cols:${totalDays};">${dayColsBg}</div>
+            ${itemsHtml}
+            ${freeSlotBtn}
+          </div>
         </div>
       `;
-    } else {
-      const days = ['Сегодня', 'Завтра', '+2 дня', '+3 дня', '+4 дня'];
-      const rowsHtml = filteredBays.map((bay) => {
-        const cells=days.map((label,i)=>{
-          const day=Studio.day(new Date(),i);
-          const bookings=state.orders.filter(o=>+o.bayId===bay.id&&Studio.occupied(o,day)).sort((a,b)=>Studio.slot(a).start-Studio.slot(b).start);
-          const items=bookings.map(o=>reservedOnly(o)?`<div class="wk-entry"><span>${Studio.clock(Studio.slot(o).start)}-${Studio.clock(Studio.slot(o).end)}</span>Забронировано</div>`:`<button class="wk-entry" data-tl-order="${esc(o.id)}"><span>${Studio.clock(Studio.slot(o).start)}-${Studio.clock(Studio.slot(o).end)}</span>${esc(o.carModel)}</button>`).join('');
-          const free=freeIntervals(bookings);
-          const add=free.length?`<button class="wk-add" data-tl-book-bay="${bay.id}" data-offset="${i}" data-start="${free[0][0]}" data-end="${free[0][1]}">+ Свободно</button>`:'';
-          return `<td class="${bookings.length?'wk-busy':'wk-free'}">${items}${add}</td>`;
-        }).join('');
-        return `<tr><td class="sched-bay-col">${esc(bay.name)}<div class="tl-bay-spec">${esc(bay.spec)}</div></td>${cells}</tr>`;
-      }).join('');
+    }).join('');
 
-      bodyHtml = `
-        <div class="sched-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;">
-          <table class="sched-table wk-table">
-            <thead>
-              <tr>
-                <th class="sched-bay-col">Бокс</th>
-                ${days.map((d) => `<th>${d}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-        </div>
-      `;
-    }
+    const weekHeadersHtml = axisDays.map((d) => (
+      `<div class="fl-tl-day-col${d.isWeekend ? ' is-wknd' : ''}${d.isToday ? ' is-today' : ''}">
+        <span class="fl-tl-wk">${d.showWeekLbl ? esc(d.weekLbl) : ''}</span>
+        <span class="fl-tl-dn">${d.num}</span>
+      </div>`
+    )).join('');
 
     wrap.innerHTML = `
-      <div class="planner-head">
-        <div>
-          <div class="section-title" style="margin:0;">Планировщик боксов и мастеров</div>
-          <div class="page-sub" style="margin:2px 0 0;">Живая шкала 09:00-21:00 · кликните по машине или свободному окну для записи</div>
+      <div class="fl-tl-head">
+        <div class="fl-tl-head-left">
+          <div class="section-title" style="margin:0;">Таймлайн боксов</div>
+          <span class="fl-tl-hint">Тяните запись, её край или белую дату · следующая машина сдвигается сама</span>
         </div>
-        <div class="planner-controls">
-          <div class="seg-pills">
-            <button type="button" class="seg-btn ${plannerMode === 'timeline' ? 'is-active' : ''}" data-pl-mode="timeline">По часам</button>
-            <button type="button" class="seg-btn ${plannerMode === 'week' ? 'is-active' : ''}" data-pl-mode="week">На 5 дней</button>
+        <div class="fl-tl-toolbar">
+          <div class="fl-tl-avatars" role="group" aria-label="Фильтр по мастеру">
+            ${masterPillsHtml}
           </div>
-          ${plannerMode === 'timeline' ? `
-            <div class="seg-pills">
-              ${dayLabels.map((lbl, idx) => `<button type="button" class="seg-btn ${plannerDayIdx === idx ? 'is-active' : ''}" data-pl-day="${idx}">${lbl}</button>`).join('')}
-            </div>
-          ` : ''}
+          ${isScrubbed ? '<button type="button" class="fl-tl-action-btn" id="btn-pl-reset-now">↺ К сегодня</button>' : ''}
+          <button type="button" class="fl-tl-action-btn${plannerPlayTimer ? ' is-playing' : ''}" id="btn-pl-play">${plannerPlayTimer ? '❚❚ Пауза' : '▷ Проиграть план'}</button>
+          <div class="seg-pills">
+            <button type="button" class="seg-btn ${plannerHorizon === 14 ? 'is-active' : ''}" data-pl-horizon="14">2 недели</button>
+            <button type="button" class="seg-btn ${plannerHorizon === 28 ? 'is-active' : ''}" data-pl-horizon="28">4 недели</button>
+          </div>
         </div>
       </div>
 
-      <div class="planner-filters">
+      <div class="planner-filters" style="margin-bottom:10px;">
         ${filterMap.map((f) => `<button type="button" class="pf-chip ${plannerSpecFilter === f.id ? 'is-active' : ''}" data-pl-spec="${f.id}">${f.label}</button>`).join('')}
+        ${plannerMasterFilter !== 'all' ? `<button type="button" class="pf-chip is-active" id="btn-pl-clear-master">Мастер: ${esc(plannerMasterFilter)} ×</button>` : ''}
       </div>
 
-      ${bodyHtml}
+      <div class="fl-tl-scroll">
+        <div class="fl-tl-board${totalDays === 28 ? ' is-wide' : ''}">
+          <div class="fl-tl-axis">
+            <div class="fl-tl-axis-lbl">Бокс / зона</div>
+            <div class="fl-tl-days" id="fl-tl-axis-track" style="--cols:${totalDays};">
+              ${weekHeadersHtml}
+              <button type="button" class="fl-tl-scrubber mono" id="fl-tl-scrubber" style="left:${scrubPct.toFixed(2)}%;" title="Потяните дату по графику">
+                ${isScrubbed ? esc(fmtShortRuDay(scrubDateStr)) : 'Сегодня'}
+              </button>
+            </div>
+          </div>
+          <div class="fl-tl-rows" id="fl-tl-rows">
+            <div class="fl-tl-marker-line" id="fl-tl-marker-line" style="left:calc(180px + (100% - 180px) * ${(scrubPct / 100).toFixed(4)});" aria-hidden="true"></div>
+            ${rowsHtml}
+          </div>
+        </div>
+      </div>
     `;
 
-    wrap.querySelectorAll('[data-pl-mode]').forEach((b) => {
-      b.onclick = () => { plannerMode = b.dataset.plMode; renderBaySchedule(); };
-    });
-    wrap.querySelectorAll('[data-pl-day]').forEach((b) => {
-      b.onclick = () => { plannerDayIdx = Number(b.dataset.plDay) || 0; renderBaySchedule(); };
+    // Toolbar handlers
+    wrap.querySelectorAll('[data-pl-horizon]').forEach((b) => {
+      b.onclick = () => {
+        stopPlannerPlayback();
+        plannerHorizon = Number(b.dataset.plHorizon) || 14;
+        renderBaySchedule();
+      };
     });
     wrap.querySelectorAll('[data-pl-spec]').forEach((b) => {
       b.onclick = () => { plannerSpecFilter = b.dataset.plSpec; renderBaySchedule(); };
     });
-    wrap.querySelectorAll('[data-tl-order]').forEach((el) => {
-      el.onclick = () => {
-        if (el.dataset.tlOrder) openOrderDrawer(el.dataset.tlOrder);
+    wrap.querySelectorAll('[data-pl-master]').forEach((b) => {
+      b.onclick = () => {
+        const m = b.dataset.plMaster;
+        plannerMasterFilter = plannerMasterFilter === m ? 'all' : m;
+        renderBaySchedule();
+      };
+    });
+    const clearM = wrap.querySelector('#btn-pl-clear-master');
+    if (clearM) clearM.onclick = () => { plannerMasterFilter = 'all'; renderBaySchedule(); };
+
+    const resetBtn = wrap.querySelector('#btn-pl-reset-now');
+    if (resetBtn) resetBtn.onclick = () => { stopPlannerPlayback(); plannerScrubOffset = 0; renderBaySchedule(); };
+
+    const playBtn = wrap.querySelector('#btn-pl-play');
+    if (playBtn) {
+      playBtn.onclick = () => {
+        if (plannerPlayTimer) {
+          stopPlannerPlayback();
+          renderBaySchedule();
+          return;
+        }
+        const maxOff = totalDays - leadDays - 1;
+        if (plannerScrubOffset >= maxOff) plannerScrubOffset = 0;
+        plannerPlayTimer = setInterval(() => {
+          plannerScrubOffset += 1;
+          if (plannerScrubOffset >= maxOff) {
+            plannerScrubOffset = maxOff;
+            stopPlannerPlayback();
+          }
+          renderBaySchedule();
+        }, 520);
+        renderBaySchedule();
+      };
+    }
+
+    // Draggable White Date Scrubber ("Drag the date. See any day of the plan")
+    const scrubber = wrap.querySelector('#fl-tl-scrubber');
+    const axisTrack = wrap.querySelector('#fl-tl-axis-track');
+    if (scrubber && axisTrack) {
+      scrubber.onpointerdown = (ev) => {
+        ev.preventDefault();
+        stopPlannerPlayback();
+        scrubber.setPointerCapture?.(ev.pointerId);
+        const onMove = (e) => {
+          const rect = axisTrack.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / Math.max(1, rect.width)));
+          const colIdx = Math.floor(ratio * totalDays);
+          const nextOff = colIdx - leadDays;
+          if (nextOff !== plannerScrubOffset) {
+            plannerScrubOffset = nextOff;
+            const pct = ((colIdx + 0.5) / totalDays) * 100;
+            const dStr = addDaysStr(todayStr, nextOff);
+            scrubber.style.left = pct.toFixed(2) + '%';
+            scrubber.textContent = nextOff === 0 ? 'Сегодня' : fmtShortRuDay(dStr);
+            const line = wrap.querySelector('#fl-tl-marker-line');
+            if (line) line.style.left = `calc(180px + (100% - 180px) * ${(pct / 100).toFixed(4)})`;
+          }
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          renderBaySchedule();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      };
+    }
+
+    // Multi-Day Drag-to-Move & Resize + Fairlead Auto-Cascade Push!
+    wrap.querySelectorAll('.fl-gantt-pill').forEach((pill) => {
+      const oid = pill.dataset.tlOrder;
+      const locked = pill.classList.contains('is-locked');
+      pill.onpointerdown = (ev) => {
+        if (locked) {
+          openOrderDrawer(oid);
+          return;
+        }
+        const lane = pill.closest('.fl-tl-lane');
+        if (!lane) return;
+        const bayId = Number(pill.dataset.bayId);
+        const dragMode = ev.target.closest('[data-drag-mode]')?.dataset.dragMode || 'move';
+        const origStartCol = Number(pill.dataset.startCol);
+        const origSpan = Number(pill.dataset.span) || 2;
+        const startX = ev.clientX;
+        const laneRect = lane.getBoundingClientRect();
+        const colW = Math.max(16, laneRect.width / totalDays);
+        let curStartCol = origStartCol;
+        let curSpan = origSpan;
+        let moved = false;
+
+        // Collect sibling pills in the same bay that follow this order for live cascade preview
+        const followingPills = [...lane.querySelectorAll('.fl-gantt-pill')]
+          .filter((el) => el !== pill && Number(el.dataset.startCol) >= origStartCol)
+          .sort((a, b) => Number(a.dataset.startCol) - Number(b.dataset.startCol))
+          .map((el) => ({
+            el,
+            id: el.dataset.tlOrder,
+            origStart: Number(el.dataset.startCol),
+            span: Number(el.dataset.span) || 2,
+            curStart: Number(el.dataset.startCol),
+          }));
+
+        const onMove = (e) => {
+          const dx = e.clientX - startX;
+          if (!moved && Math.abs(dx) < 5) return;
+          moved = true;
+          pill.classList.add('is-dragging');
+          const dCols = Math.round(dx / colW);
+          if (dragMode === 'resize-r') {
+            curSpan = Math.max(1, Math.min(totalDays - origStartCol, origSpan + dCols));
+            curStartCol = origStartCol;
+          } else if (dragMode === 'resize-l') {
+            const maxShift = origSpan - 1;
+            const shift = Math.max(-origStartCol, Math.min(maxShift, dCols));
+            curStartCol = origStartCol + shift;
+            curSpan = origSpan - shift;
+          } else {
+            curStartCol = Math.max(0, Math.min(totalDays - origSpan, origStartCol + dCols));
+            curSpan = origSpan;
+          }
+
+          const lPct = (Math.max(0, curStartCol) / totalDays) * 100;
+          const wPct = (curSpan / totalDays) * 100;
+          pill.style.left = lPct.toFixed(2) + '%';
+          pill.style.width = wPct.toFixed(2) + '%';
+          const newStartDay = addDaysStr(winStartStr, curStartCol);
+          const newEndDay = addDaysStr(newStartDay, curSpan - 1);
+          const tip = pill.querySelector('.fl-gantt-tip');
+          if (tip) tip.textContent = `${fmtShortRuDay(newStartDay)} - ${fmtShortRuDay(newEndDay)} · ${curSpan} ${dayWord(curSpan)}`;
+
+          // Fairlead signature: push downstream cars forward live when extended!
+          let cursorEnd = curStartCol + curSpan;
+          followingPills.forEach((sib) => {
+            sib.curStart = Math.max(sib.origStart, cursorEnd);
+            cursorEnd = sib.curStart + sib.span;
+            sib.el.style.left = ((Math.min(totalDays - 1, sib.curStart) / totalDays) * 100).toFixed(2) + '%';
+            sib.el.classList.toggle('is-pushed', sib.curStart !== sib.origStart);
+          });
+        };
+
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          pill.classList.remove('is-dragging');
+          followingPills.forEach((sib) => sib.el.classList.remove('is-pushed'));
+          if (!moved) {
+            if (oid) openOrderDrawer(oid);
+            return;
+          }
+          const ord = state.orders.find((x) => x.id === oid);
+          if (!ord) return;
+          const newStartDay = addDaysStr(winStartStr, curStartCol);
+          const prevSnap = new Map();
+          const saveBackup = (o) => prevSnap.set(o.id, { slot: o.slot ? { ...o.slot } : null, spanDays: o.spanDays, stage: o.stage });
+          saveBackup(ord);
+          ord.slot = { day: newStartDay, start: ord.slot?.start ?? 540, end: ord.slot?.end ?? 1260 };
+          ord.spanDays = curSpan;
+          if (newStartDay > todayStr && (ord.stage === 'work' || ord.stage === 'qc')) {
+            ord.stage = 'inspect';
+          }
+
+          let pushedCount = 0;
+          followingPills.forEach((sib) => {
+            if (sib.curStart !== sib.origStart) {
+              const sOrd = state.orders.find((x) => x.id === sib.id);
+              if (sOrd) {
+                saveBackup(sOrd);
+                const sDay = addDaysStr(winStartStr, sib.curStart);
+                sOrd.slot = { day: sDay, start: sOrd.slot?.start ?? 540, end: sOrd.slot?.end ?? 1260 };
+                if (sDay > todayStr && (sOrd.stage === 'work' || sOrd.stage === 'qc')) sOrd.stage = 'inspect';
+                pushedCount++;
+              }
+            }
+          });
+
+          // Validate all touched orders cleanly
+          let err = '';
+          for (const id of prevSnap.keys()) {
+            const checkOrd = state.orders.find((x) => x.id === id);
+            const e = Studio.bookingError(checkOrd, state.orders);
+            if (e) { err = e; break; }
+          }
+          if (err) {
+            prevSnap.forEach((bak, id) => {
+              const o = state.orders.find((x) => x.id === id);
+              if (o) { o.slot = bak.slot; o.spanDays = bak.spanDays; o.stage = bak.stage; }
+            });
+            toast(err);
+            renderBaySchedule();
+            return;
+          }
+          saveState();
+          renderAll();
+          const newEndDay = addDaysStr(newStartDay, curSpan - 1);
+          const pushNote = pushedCount > 0 ? ` (сдвинуто далее: ${pushedCount})` : '';
+          toast(`${ord.carModel}: ${fmtShortRuDay(newStartDay)} - ${fmtShortRuDay(newEndDay)} (${curSpan} ${dayWord(curSpan)})${pushNote}`);
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      };
+    });
+
+    // Click empty day cell or "+ Записать" button to book on that exact date!
+    wrap.querySelectorAll('[data-click-day]').forEach((cell) => {
+      cell.onclick = () => {
+        const bayId = Number(cell.dataset.clickBay);
+        const day = cell.dataset.clickDay || todayStr;
+        openNewOrderModal(bayId, { day, start: 540, end: 1260 });
       };
     });
     wrap.querySelectorAll('[data-tl-book-bay]').forEach((el) => {
       el.onclick = () => {
         const bayId = Number(el.dataset.tlBookBay);
-        const start=Number(el.dataset.start)||540;
-        const day=Studio.day(new Date(),Number(el.dataset.offset??plannerDayIdx));
-        openNewOrderModal(bayId,{day,start,end:Math.min(start+120,Number(el.dataset.end)||1260)});
+        const day = el.dataset.day || todayStr;
+        openNewOrderModal(bayId, { day, start: 540, end: 1260 });
       };
     });
   }
@@ -1624,13 +2038,39 @@
     const reserved = rolls.reduce((sum, r) => sum + r.reserved, 0);
     const totalLeftRub = rolls.reduce((sum, r) => sum + r.left * r.costPerM, 0);
     const used = rolls.reduce((sum, r) => sum + r.used, 0);
+    const totalAll = Math.max(1, available + reserved + used);
+    const availPct = Math.round((available / totalAll) * 100);
+    const resPct = Math.round((reserved / totalAll) * 100);
     const lowCount = rolls.filter(r => r.left <= 6).length;
 
+    kpi.className = 'fl-rolls-hero-wrap';
     kpi.innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Доступно на складе</div><div class="kpi-value">${lengthText(available)}</div><div class="kpi-foot">В резерве ${lengthText(reserved)}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Стоимость остатка</div><div class="kpi-value">${rub(totalLeftRub)}</div><div class="kpi-foot">По закупочной цене, без резерва</div></div>
-      <div class="kpi-card"><div class="kpi-label">Списано</div><div class="kpi-value">${lengthText(used)}</div><div class="kpi-foot">С учётом обрезков</div></div>
-      <div class="kpi-card"><div class="kpi-label">Осталось 6 м или меньше</div><div class="kpi-value" style="color:${lowCount ? 'var(--warn)' : 'var(--ink)'};">${lowCount} рул.</div><div class="kpi-foot">${!rolls.length ? 'Пока нет рулонов' : lowCount ? 'Пора пополнить запас' : 'Запаса достаточно'}</div></div>
+      <div class="fl-hero-banner fl-rolls-hero">
+        <div class="fl-rolls-hero-top">
+          <div>
+            <span class="fl-hero-kicker">Доступно на складе</span>
+            <div class="fl-hero-num mono">${lengthText(available)}</div>
+          </div>
+          <div class="fl-rolls-hero-stats">
+            <div><span>Стоимость остатка</span><strong class="mono">${rub(totalLeftRub)}</strong></div>
+            <div><span>В резерве</span><strong class="mono">${lengthText(reserved)}</strong></div>
+            <div><span>Списано</span><strong class="mono">${lengthText(used)}</strong></div>
+            <div><span>Менее 6 м</span><strong class="mono">${lowCount} рул.</strong></div>
+          </div>
+        </div>
+        <div class="fl-hero-prog-track" aria-hidden="true">
+          ${availPct > 0 ? `<span class="fl-hp-done" style="width:${availPct}%;"></span>` : ''}
+          ${resPct > 0 ? `<span class="fl-hp-active" style="width:${resPct}%;"></span>` : ''}
+        </div>
+        <div class="fl-hero-foot">
+          <div class="fl-hero-legend">
+            <span><i class="dot-done"></i>Доступно ${availPct}%</span>
+            <span><i class="dot-act"></i>Резерв ${resPct}%</span>
+            <span><i class="dot-q"></i>Списано ${Math.max(0, 100 - availPct - resPct)}%</span>
+          </div>
+          <div class="fl-hero-right">${lowCount ? `Пора пополнить: ${lowCount} рул.` : `${rolls.length} активных рулонов`}</div>
+        </div>
+      </div>
     `;
 
     grid.innerHTML = '';
@@ -2531,7 +2971,7 @@
     const grid = document.getElementById('vip-grid');
     grid.innerHTML = '';
 
-    Studio.customers(state).forEach((c) => {
+    Studio.customers(state).forEach((c, idx) => {
       const isDue = c.nextTouchDays != null && c.nextTouchDays <= 0;
       const multiCars = c.cars && c.cars.length > 1;
       const card = document.createElement('article');
@@ -2541,9 +2981,12 @@
       card.dataset.clientName = c.name || '';
       card.innerHTML = `
         <div class="client-top">
-          <div>
-            <div class="client-name">${esc(c.name)} ${multiCars ? `<span class="pill pill-vip" style="margin-left:4px;">${c.cars.length} авто</span>` : ''}</div>
-            <div class="client-car">${multiCars ? c.cars.map((x) => esc(x)).join(' / ') : `${esc(c.car)} · <span class="mono">${esc(c.plate||'')}</span>`}</div>
+          <div class="fl-client-id">
+            <span class="fl-av fl-client-av" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};">${esc(getInitials2(c.name))}</span>
+            <div style="min-width:0;">
+              <div class="client-name">${esc(c.name)} ${multiCars ? `<span class="pill pill-vip" style="margin-left:4px;">${c.cars.length} авто</span>` : ''}</div>
+              <div class="client-car">${multiCars ? c.cars.map((x) => esc(x)).join(' / ') : `${esc(c.car)} · <span class="mono">${esc(c.plate||'')}</span>`}</div>
+            </div>
           </div>
           <span class="pill ${isDue ? 'pill-due' : 'pill-ok'}">${isDue ? 'Пора вернуть' : c.nextTouchDays==null ? 'В работе' : 'Через ' + c.nextTouchDays + ' дн.'}</span>
         </div>
@@ -3436,6 +3879,7 @@
   }
 
   function init() {
+    initFairleadChrome();
     ensureDynamicContainers();
     let calendarDay=Studio.day();
     setInterval(()=>{
