@@ -21,21 +21,31 @@
   const occupied = (o, date=day()) => !!o.bayId && !finished(o) && (!o.slot || o.slot.day===date);
   const active = o => occupied(o) && (!o.slot || (nowMinutes()>=o.slot.start && nowMinutes()<o.slot.end));
   const slot = o => o.slot || {day:day(),start:540,end:1260};
-  // Suggest a free interval within opening hours without changing a manually selected time.
-  function firstSlot(orders, bayIds, date, after) {
-    const options = [];
-    for (const id of bayIds) {
-      let start = Math.max(540,after);
-      const busy = orders.filter(o=>+o.bayId===id && occupied(o,date)).map(slot).sort((a,b)=>a.start-b.start);
-      for (const interval of [...busy,{start:1260,end:1260}]) {
-        if (start < interval.start) {
-          options.push({day:date,start,end:Math.min(start+120,interval.start)});
-        }
-        start = Math.max(start,interval.end);
-      }
+  // Opening hours are expressed in studio-local minutes. Touching bookings do not overlap.
+  function freeSlots(orders, bayId, date, after=540) {
+    const slots = [];
+    let start = Math.max(540,after);
+    const busy = orders.filter(o=>+o.bayId===bayId && occupied(o,date)).map(slot).sort((a,b)=>a.start-b.start);
+    for (const interval of [...busy,{start:1260,end:1260}]) {
+      if (start < interval.start) slots.push({day:date,start,end:interval.start});
+      start = Math.max(start,interval.end);
     }
-    return options.sort((a,b)=>a.start-b.start || b.end-a.end)[0] || null;
+    return slots;
   }
+  function firstSlot(orders, bayIds, date, after) {
+    const options = bayIds.flatMap(id=>freeSlots(orders,id,date,after));
+    const first = options.sort((a,b)=>a.start-b.start || b.end-a.end)[0];
+    return first ? {...first,end:Math.min(first.start+120,first.end)} : null;
+  }
+
+  function quote(services, mult) {
+    const picked = services.map(s=>({...s,price:Math.round(s.base*mult/1000)*1000}));
+    const total = picked.reduce((sum,s)=>sum+s.price,0);
+    const meters = picked.reduce((sum,s)=>sum+(s.meters||0)*(mult>1.15?1.1:1),0);
+    const days = picked.reduce((sum,s)=>sum+s.days,0);
+    return {picked,total,meters:Math.round((meters+1e-9)*10)/10,days:Math.max(1,Math.ceil(days))};
+  }
+
   function bookingError(o,orders) {
     if (!o.bayId || finished(o)) return '';
     const s=slot(o);
@@ -138,5 +148,5 @@
     return {active:sorted.slice(0,limit),archive:sorted.slice(limit)};
   }
   globalThis.Studio={chatArchive,accepted,boardOrders,customers,keys,day,setZone(z){zone=z||zone},clock,minutes,nowMinutes,eq,due,finished,slot,occupied,active,
-    firstSlot,bookingError,inventory,mode,stockError,changes,payments,serverFields,meters};
+    freeSlots,firstSlot,quote,bookingError,inventory,mode,stockError,changes,payments,serverFields,meters};
 })();

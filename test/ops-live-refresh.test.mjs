@@ -9,7 +9,8 @@ test('Ops inbox catches up on mobile resume and skips hidden or overlapping poll
   const window={innerWidth:390,location:{protocol:'https:'},addEventListener:(event,fn)=>winEvents[event]=fn};
   const CrmSync={reset(){},offline(){}};
   const fetch=async()=>{requests++;if(resolvePaused===null)await new Promise(r=>resolvePaused=r);return {ok:true,status:200,json:async()=>({ok:true,unchanged:true})}};
-  vm.runInNewContext(readFileSync(new URL('../ops-module.js',import.meta.url),'utf8'),{document,window,CrmSync,fetch,AbortSignal,setInterval:fn=>{tick=fn}});
+  const scripts = ['locale.js','ops-module.js'].map(name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')).join('\n');
+  vm.runInNewContext(scripts,{document,window,location:{search:''},URLSearchParams,CrmSync,fetch,AbortSignal,setInterval:fn=>{tick=fn}});
   docEvents.DOMContentLoaded();await flush();assert.equal(requests,1);
   document.hidden=true;tick();winEvents.focus();await flush();assert.equal(requests,1);
   document.hidden=false;docEvents.visibilitychange();await flush();assert.equal(requests,2);

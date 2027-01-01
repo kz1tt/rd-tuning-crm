@@ -12,8 +12,8 @@
       if(standalone())return;
       if(installPrompt){const prompt=installPrompt;installPrompt=null;try{await prompt.prompt();await prompt.userChoice;}catch{}syncButton();return;}
       if(/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1){
-        alert('В Safari нажмите «Поделиться» (квадрат со стрелкой вверх) → «На экран Домой» → «Добавить».');
-      }else alert('Откройте меню браузера и выберите «Установить приложение» или «Добавить на главный экран».');
+        alert(L.text('В Safari нажмите «Поделиться» (квадрат со стрелкой вверх) → «На экран Домой» → «Добавить».'));
+      }else alert(L.text('Откройте меню браузера и выберите «Установить приложение» или «Добавить на главный экран».'));
     };
     for(const id of ['btn-install-crm','btn-manager-install-crm']){const btn=document.getElementById(id);if(btn)btn.onclick=install;}
   });

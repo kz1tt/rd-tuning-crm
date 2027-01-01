@@ -1326,7 +1326,8 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
         stage:'new',source,clientName:chat.clientName||'Новый клиент',clientPhone:chat.clientPhone||'',
         carModel:String(body.carModel||chat.carHint||'Запрос из '+source).trim(),
         services:Array.isArray(body.services)&&body.services.length?body.services.map(String):['Уточнить услуги'],
-        price:body.price??0,masterName:'Не назначен',masterPct:30,rollId:'',defects:{},
+        price:body.price??0,masterName:'Не назначен',masterPct:30,defects:{},
+        filmMeters:body.filmMeters??0,rollId:String(body.rollId||''),
         notes:source+' · '+(first?.text||'См. переписку')
       };
       changeStore(store,{requestId:crypto.randomUUID(),changes:[{kind:'orders',op:'add',id,values}]},actor.user,next=>{

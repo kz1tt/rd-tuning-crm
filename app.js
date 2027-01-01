@@ -9,14 +9,6 @@
   }
 
   const CFG_KEY = 'rd_tuning_crm_cfg_v2';
-  const CURRENCIES = {
-    RUB: { sym: '₽', rate: 1 },
-    BYN: { sym: 'BYN', rate: 0.035 },
-    USD: { sym: '$', rate: 0.011 },
-    ILS: { sym: '₪', rate: 0.04 },
-    KZT: { sym: '₸', rate: 5.2 },
-  };
-
   const BAYS = [
     { id: 1, name: 'Бокс 1', spec: 'Полиуретан PPF' },
     { id: 2, name: 'Бокс 2', spec: 'Полировка / Керамика' },
@@ -25,32 +17,32 @@
   ];
 
   const STAGES = [
-    { id: 'new', label: 'Новые заявки', color: '#60a5fa', pct: 15 },
-    { id: 'inspect', label: 'Приёмка и осмотр', color: '#f59e0b', pct: 35 },
-    { id: 'work', label: 'В боксе (работа)', color: '#34d399', pct: 68 },
-    { id: 'qc', label: 'Контроль качества', color: '#d4a15e', pct: 88 },
-    { id: 'ready', label: 'Готово к выдаче', color: '#a7f3d0', pct: 100 },
+    { id: 'new', label: L.text('Новые заявки'), color: '#60a5fa', pct: 15 },
+    { id: 'inspect', label: L.text('Приёмка и осмотр'), color: '#f59e0b', pct: 35 },
+    { id: 'work', label: L.text('В боксе (работа)'), color: '#34d399', pct: 68 },
+    { id: 'qc', label: L.text('Контроль качества'), color: '#d4a15e', pct: 88 },
+    { id: 'ready', label: L.text('Готово к выдаче'), color: '#a7f3d0', pct: 100 },
   ];
 
   const BODY_ZONES = [
-    { id: 'front_bumper', label: 'Передний бампер' },
-    { id: 'hood', label: 'Капот' },
-    { id: 'windshield', label: 'Лобовое стекло' },
-    { id: 'left_fender', label: 'Левое крыло' },
-    { id: 'right_fender', label: 'Правое крыло' },
-    { id: 'left_doors', label: 'Левые двери' },
-    { id: 'right_doors', label: 'Правые двери' },
-    { id: 'roof', label: 'Крыша' },
-    { id: 'trunk', label: 'Багажник / зад. дверь' },
-    { id: 'rear_bumper', label: 'Задний бампер' },
+    { id: 'front_bumper', label: L.text('Передний бампер') },
+    { id: 'hood', label: L.text('Капот') },
+    { id: 'windshield', label: L.text('Лобовое стекло') },
+    { id: 'left_fender', label: L.text('Левое крыло') },
+    { id: 'right_fender', label: L.text('Правое крыло') },
+    { id: 'left_doors', label: L.text('Левые двери') },
+    { id: 'right_doors', label: L.text('Правые двери') },
+    { id: 'roof', label: L.text('Крыша') },
+    { id: 'trunk', label: L.text('Багажник / зад. дверь') },
+    { id: 'rear_bumper', label: L.text('Задний бампер') },
   ];
 
   const MARK_CYCLE = ['', 'ppf', 'chip', 'scratch', 'polish'];
   const MARK_LABELS = {
-    '': 'Без замечаний',
-    ppf: 'Оклейка PPF',
-    chip: 'Скол ЛКП',
-    scratch: 'Царапина',
+    '': L.text('Без замечаний'),
+    ppf: L.text('Оклейка PPF'),
+    chip: L.text('Скол ЛКП'),
+    scratch: L.text('Царапина'),
     polish: 'Полировка',
   };
 
@@ -63,28 +55,28 @@
   ];
 
   const UPSELL_CATALOG = [
-    { key: 'лобов', title: 'Бронирование лобового стекла', price: 24000, desc: 'Защита от сколов на трассе в 1 визит: пока авто уже в боксе' },
-    { key: 'антидожд', title: 'Антидождь на все стёкла', price: 9500, desc: 'Наносится за 40 минут, маржа студии выше 80%' },
-    { key: 'шумоиз', title: 'Шумоизоляция колёсных арок', price: 28000, desc: 'Популярная допуслуга студии: комфортная тишина на трассе' },
-    { key: 'кож', title: 'Керамическая защита кожи и экранов', price: 18000, desc: 'Защита салона от окрашивания и царапин глянца' },
+    { key: 'лобов', title: 'Бронирование лобового стекла', price: 24000, desc: L.text('Защита от сколов на трассе в 1 визит: пока авто уже в боксе') },
+    { key: 'антидожд', title: 'Антидождь на все стёкла', price: 9500, desc: L.text('Наносится за 40 минут, маржа студии выше 80%') },
+    { key: 'шумоиз', title: 'Шумоизоляция колёсных арок', price: 28000, desc: L.text('Популярная допуслуга студии: комфортная тишина на трассе') },
+    { key: 'кож', title: 'Керамическая защита кожи и экранов', price: 18000, desc: L.text('Защита салона от окрашивания и царапин глянца') },
   ];
 
   const CALC_CLASSES = [
-    { id: 'sedan', label: 'Седан / Купе', sub: 'BMW 3/4, C-Class', mult: 1.0 },
-    { id: 'suv', label: 'Кроссовер', sub: 'X5, Cayenne, Q7', mult: 1.18 },
-    { id: 'big', label: 'Внедорожник', sub: 'G63, Li L9, RR', mult: 1.32 },
-    { id: 'sport', label: 'Премиум / Спорт', sub: '911, AMG GT, M4', mult: 1.25 },
+    { id: 'sedan', label: L.text('Седан / Купе'), sub: 'BMW 3/4, C-Class', mult: 1.0 },
+    { id: 'suv', label: L.text('Кроссовер'), sub: 'X5, Cayenne, Q7', mult: 1.18 },
+    { id: 'big', label: L.text('Внедорожник'), sub: 'G63, Li L9, RR', mult: 1.32 },
+    { id: 'sport', label: L.text('Премиум / Спорт'), sub: '911, AMG GT, M4', mult: 1.25 },
   ];
 
   const CALC_SERVICES = [
-    { id: 'ppf_risk', title: 'Зоны риска (PPF)', meta: 'Бампер, капот, крылья, фары, стойки', base: 85000, meters: 6.5, days: 1 },
-    { id: 'ppf_full', title: 'Полная оклейка PPF', meta: 'Весь кузов в полиуретан с подворотами', base: 235000, meters: 17.5, days: 4 },
-    { id: 'polish', title: 'Восстановительная полировка', meta: 'Устранение паутинки и глубокого глянца', base: 34000, meters: 0, days: 1 },
-    { id: 'ceramic', title: 'Керамика 9H (2 слоя)', meta: 'Гидрофоб + защита от реагентов и УФ', base: 38000, meters: 0, days: 1 },
-    { id: 'windshield', title: 'Броня лобового стекла', meta: 'Прозрачная защитная плёнка от сколов', base: 22000, meters: 1.8, days: 0.5 },
-    { id: 'shumka', title: 'Шумоизоляция салона', meta: 'Премиум-материалы: двери, арки, пол, багажник', base: 54000, meters: 0, days: 2 },
-    { id: 'antichrome', title: 'Антихром молдингов', meta: 'Оклейка в чёрный глянец / покраска', base: 26000, meters: 1.2, days: 1 },
-    { id: 'tint', title: 'Атермальная тонировка', meta: 'Защита салона от солнца и жары', base: 16000, meters: 2.0, days: 0.5 },
+    { id: 'ppf_risk', title: 'Зоны риска (PPF)', meta: L.text('Бампер, капот, крылья, фары, стойки'), base: 85000, meters: 6.5, days: 1 },
+    { id: 'ppf_full', title: 'Полная оклейка PPF', meta: L.text('Весь кузов в полиуретан с подворотами'), base: 235000, meters: 17.5, days: 4 },
+    { id: 'polish', title: 'Восстановительная полировка', meta: L.text('Устранение паутинки и глубокого глянца'), base: 34000, meters: 0, days: 1 },
+    { id: 'ceramic', title: 'Керамика 9H (2 слоя)', meta: L.text('Гидрофоб + защита от реагентов и УФ'), base: 38000, meters: 0, days: 1 },
+    { id: 'windshield', title: 'Броня лобового стекла', meta: L.text('Прозрачная защитная плёнка от сколов'), base: 22000, meters: 1.8, days: 0.5 },
+    { id: 'shumka', title: 'Шумоизоляция салона', meta: L.text('Премиум-материалы: двери, арки, пол, багажник'), base: 54000, meters: 0, days: 2 },
+    { id: 'antichrome', title: 'Антихром молдингов', meta: L.text('Оклейка в чёрный глянец / покраска'), base: 26000, meters: 1.2, days: 1 },
+    { id: 'tint', title: 'Атермальная тонировка', meta: L.text('Защита салона от солнца и жары'), base: 16000, meters: 2.0, days: 0.5 },
   ];
 
   const MASTERS_LIST = ['Артём Громов', 'Денис Кравцов', 'Максим Лебедев'];
@@ -94,16 +86,8 @@
     maksim: 'Максим Лебедев',
     maxim: 'Максим Лебедев',
   };
-  const MASTER_QUICK_SERVICES = [
-    'Полная оклейка PPF',
-    'Зоны риска PPF',
-    'Полировка кузова',
-    'Керамика 9H',
-    'Броня лобового',
-    'Шумоизоляция',
-    'Тонировка',
-    'Антихром',
-  ];
+  const serviceChips = ['Зоны риска PPF','Полная оклейка PPF','Полировка кузова','Керамика 9H',
+    'Броня лобового','Шумоизоляция','Антихром','Тонировка'];
 
   let cfg = loadCfg();
   let state={orders:[],clients:[],rolls:[],settings:[]};
@@ -111,7 +95,7 @@
   let boardMode = 'all';
   let activeOrderId = null;
   let calcClassId = 'suv';
-  let calcSelected = new Set(['ppf_risk', 'ceramic']);
+  let calcSelected = new Set();
   const initUrlParams = new URLSearchParams(window.location.search);
   const urlRoleParam = (initUrlParams.get('role') || initUrlParams.get('mode') || '').trim().toLowerCase();
   const urlMasterParam = (initUrlParams.get('master') || '').trim();
@@ -156,12 +140,11 @@
     const params = new URLSearchParams(window.location.search);
     const urlBrand = (params.get('brand') || '').trim();
     const urlCity = (params.get('city') || '').trim();
-    const urlCur = (params.get('cur') || '').trim().toUpperCase();
     const urlTaxRaw = params.get('tax');
     const urlTax = urlTaxRaw !== null && urlTaxRaw !== '' ? Math.max(0, Math.min(50, Number(urlTaxRaw) || 0)) : null;
     const savedCity = (saved.city || '').trim();
     const cleanSavedCity = savedCity === 'Краснодар' ? '' : savedCity;
-    const cur = CURRENCIES[urlCur] ? urlCur : (CURRENCIES[saved.cur] ? saved.cur : 'RUB');
+    const cur = L.cur;
     return {
       brand: studioName(urlBrand || saved.brand),
       city: urlCity || (urlBrand ? '' : cleanSavedCity),
@@ -199,28 +182,20 @@
     const error=Studio.bookingError(o,state.orders);
     if(error){toast(error);return false}
     if(Number(o.prepayment||0)+Number(o.bonusRedeemed||0)>Number(o.price||0)){
-      toast('Оплата и бонусы превышают сумму заказа');return false;
+      toast(L.text('Оплата и бонусы превышают сумму заказа'));return false;
     }
     if(!o.rollId&&o.stage!=='new'&&(o.filmMeters||o.filmWasteMeters)){
-      toast('Укажите рулон для резерва или списания');return false;
+      toast(L.text('Укажите рулон для резерва или списания'));return false;
     }
     const roll=getRoll(o.rollId);
     if(roll){
       const stock=Studio.inventory(roll,[o,...state.orders.filter(r=>r.id!==o.id)]);
-      if(stock.left<0){toast('На рулоне не хватает '+(-stock.left)+' м');return false}
+      if(stock.left<0){toast(L.text('На рулоне не хватает ')+(-stock.left)+L.text(' м'));return false}
     }
     return true;
   }
 
-  function getCurObj() {
-    return CURRENCIES[(cfg && cfg.cur) || 'RUB'] || CURRENCIES.RUB;
-  }
-
-  function rub(n) {
-    const c = getCurObj();
-    const val = Math.round((Number(n) || 0) * c.rate);
-    return val.toLocaleString('ru-RU') + ' ' + c.sym;
-  }
+  const rub = L.money;
 
   function esc(s) {
     return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -247,16 +222,17 @@
     const taxAmount = Math.round(price * (taxPct / 100));
     const profit = price - (Number(o.bonusRedeemed)||0) - filmCost - cons - masterPay - taxAmount;
     const marginPct = price > 0 ? Math.round((profit / price) * 100) : 0;
-    return { price, costPerM, totalMeters, filmCost, cons, masterPay, taxPct, taxAmount, profit, marginPct, rollName: roll ? roll.name : 'Без плёнки' };
+    return { price, costPerM, totalMeters, filmCost, cons, masterPay, masterPct:Number(o.masterPct)||0, taxPct, taxAmount, profit, marginPct, rollName: roll ? roll.name : L.text('Без плёнки') };
   }
 
   function toast(msg, undoFn) {
+    msg = L.error(msg);
     const el = document.getElementById('toast');
     if (!el) return;
     clearTimeout(window.__t);
     if (typeof undoFn === 'function') {
       el.classList.add('toast-undo');
-      el.innerHTML = `<span class="toast-check" aria-hidden="true">✓</span><span class="toast-msg">${esc(msg)}</span><button type="button" class="toast-undo-btn" id="btn-toast-undo">Отменить</button>`;
+      el.innerHTML = L.ui`<span class="toast-check" aria-hidden="true">✓</span><span class="toast-msg">${esc(msg)}</span><button type="button" class="toast-undo-btn" id="btn-toast-undo">Отменить</button>`;
       const btn = el.querySelector('#btn-toast-undo');
       if (btn) {
         btn.onclick = (e) => {
@@ -326,7 +302,7 @@
         rollsBtn.className = 'nav-item';
         rollsBtn.dataset.view = 'rolls';
         rollsBtn.dataset.ownerOnly = '1';
-        rollsBtn.innerHTML = '<span>Склад плёнки</span><span class="nav-badge" id="nav-count-rolls">4</span>';
+        rollsBtn.innerHTML = L.ui('<span>Склад плёнки</span><span class="nav-badge" id="nav-count-rolls">4</span>');
         pipelineNav.insertAdjacentElement('afterend', rollsBtn);
       }
     }
@@ -337,7 +313,7 @@
         const sec = document.createElement('section');
         sec.className = 'view';
         sec.id = 'view-rolls';
-        sec.innerHTML = `
+        sec.innerHTML = L.ui`
           <div class="page-head">
             <div>
               <h1 class="page-title">Склад плёнки</h1>
@@ -371,7 +347,7 @@
       const rm = document.createElement('div');
       rm.className = 'modal-backdrop';
       rm.id = 'new-roll-modal';
-      rm.innerHTML = `
+      rm.innerHTML = L.ui`
         <div class="modal">
           <div class="drawer-head" style="margin-bottom:12px;">
             <div>
@@ -387,7 +363,7 @@
             <div class="field-row">
               <div class="field">
                 <label>Закупочная цена за 1 пог. м (₽) *</label>
-                <input name="costPerM" class="input mono" type="number" required value="4600" />
+                <input name="costPerM" class="input mono" type="number" required step="0.01" value="${L.input(4600)}" />
               </div>
               <div class="field">
                 <label>Длина рулона (пог. м) *</label>
@@ -413,7 +389,7 @@
       mBtn.className = 'btn btn-ghost btn-sm';
       mBtn.id = 'btn-master-links';
       mBtn.dataset.ownerOnly = '1';
-      mBtn.textContent = 'Ссылки для мастеров';
+      mBtn.textContent = L.text('Ссылки для мастеров');
       shareBrandBtn.insertAdjacentElement('beforebegin', mBtn);
     }
 
@@ -441,7 +417,7 @@
       const mc = document.createElement('div');
       mc.className = 'panel';
       mc.id = 'master-access-card';
-      mc.innerHTML = `
+      mc.innerHTML = L.ui`
         <div class="section-title">
           <span>Ссылки для мастеров</span>
         </div>
@@ -462,7 +438,7 @@
       csvBtn.type = 'button';
       csvBtn.className = 'btn btn-ghost';
       csvBtn.id = 'btn-export-csv';
-      csvBtn.textContent = 'Выгрузить базу в Excel (CSV)';
+      csvBtn.textContent = L.text('Выгрузить базу в Excel (CSV)');
       finTgBtn.parentNode.insertBefore(wrap, finTgBtn);
       wrap.appendChild(csvBtn);
       wrap.appendChild(finTgBtn);
@@ -471,10 +447,10 @@
 
   function exportOrdersCsv() {
     const header = [
-      'ID', 'Автомобиль', 'Госномер', 'Клиент', 'Телефон', 'Услуги',
-      'Этап', 'Бокс', 'Мастер', 'Сумма (₽)', 'Оплачено (₽)', 'Остаток с клиента (₽)',
-      'Рулон плёнки', 'Расход плёнки (м)', 'Закупка плёнки (₽)', 'Выплата мастеру (₽)', 'Чистая маржа (₽)',
-      'Срок', 'Источник', 'Заметки',
+      'ID', L.text('Автомобиль'), L.text('Госномер'), L.text('Клиент'), L.text('Телефон'), L.text('Услуги'),
+      L.text('Этап'), L.text('Бокс'), L.text('Мастер'), L.text('Сумма (₽)'), L.text('Оплачено (₽)'), L.text('Остаток с клиента (₽)'),
+      L.text('Рулон плёнки'), L.text('Расход плёнки (м)'), L.text('Закупка плёнки (₽)'), L.text('Выплата мастеру (₽)'), L.text('Чистая маржа (₽)'),
+      L.text('Срок'), L.text('Источник'), L.text('Заметки'),
     ];
     const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const rows = state.orders.map((o) => {
@@ -484,11 +460,11 @@
       const prepay = Number(o.prepayment) || 0;
       const balance = Studio.due(o);
       return [
-        o.id, o.carModel, o.carPlate, o.clientName, o.clientPhone, (o.services || []).join(', '),
-        stObj ? stObj.label : o.stage, bayObj ? bayObj.name : '', o.masterName,
-        Number(o.price) || 0, prepay, balance,
-        econ.rollName, econ.totalMeters, econ.filmCost, econ.masterPay, econ.profit,
-        o.dueDate, o.source, o.notes,
+        o.id, o.carModel, o.carPlate, o.clientName, o.clientPhone, (o.services || []).map(L.display).join(', '),
+        stObj ? stObj.label : o.stage, bayObj ? L.display(bayObj.name) : '', o.masterName,
+        L.input(o.price), L.input(prepay), L.input(balance),
+        L.display(econ.rollName), econ.totalMeters, L.input(econ.filmCost), L.input(econ.masterPay), L.input(econ.profit),
+        L.display(o.dueDate), L.display(o.source), o.notes,
       ].map(csvCell).join(';');
     });
     const content = '\uFEFF' + [header.map(csvCell).join(';'), ...rows].join('\r\n');
@@ -502,7 +478,7 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast(`Выгружено ${state.orders.length} заказов в Excel (CSV)`);
+    toast(L.ui`Выгружено ${state.orders.length} заказов в Excel (CSV)`);
   }
 
   // ── Bitrix24 Two-Way Sync Helpers ────────────────────────────────────────
@@ -518,7 +494,7 @@
 
   async function syncStageToBitrix(order, stageLabel) {
     if (!order.bitrixId) return;
-    logBitrix(`Bitrix24 #${order.bitrixId} <- Статус «${stageLabel}» (${order.carModel})`);
+    logBitrix(L.ui`Bitrix24 #${order.bitrixId} <- Статус «${stageLabel}» (${order.carModel})`);
     if (cfg.b24Webhook) {
       try {
         await fetch(`${cfg.b24Webhook.replace(/\/$/, '')}/crm.timeline.comment.add.json`, {
@@ -528,7 +504,7 @@
             fields: {
               ENTITY_ID: order.bitrixId,
               ENTITY_TYPE: 'deal',
-              COMMENT: `[${cfg.brand} CRM] Авто ${order.carModel} переведено на этап: ${stageLabel}. Расход плёнки: ${calcOrderEcon(order).totalMeters} м.`,
+              COMMENT: `[${L.text(cfg.brand)} CRM] Авто ${order.carModel} переведено на этап: ${stageLabel}. Расход плёнки: ${calcOrderEcon(order).totalMeters} м.`,
             },
           }),
         });
@@ -538,16 +514,16 @@
 
   function simulateBitrixPull() {
     const samples = [
-      { car: 'Porsche Macan GTS', client: 'Вячеслав К.', phone: '+7 918 334-12-09', svc: 'Зоны риска PPF (SunTek)', price: 115000, roll: 'roll-suntek', m: 6.8 },
-      { car: 'BMW X7 M60i', client: 'Артём Н.', phone: '+7 988 901-44-22', svc: 'Полная оклейка PPF + Антихром', price: 320000, roll: 'roll-suntek', m: 19.5 },
-      { car: 'Range Rover Sport', client: 'Ольга Д.', phone: '+7 928 770-55-18', svc: 'Матовый полиуретан LLumar', price: 310000, roll: 'roll-llumar', m: 18.0 },
+      { car: 'Porsche Macan GTS', client: L.text('Вячеслав К.'), phone: '+7 918 334-12-09', svc: L.text('Зоны риска PPF (SunTek)'), price: 115000, roll: 'roll-suntek', m: 6.8 },
+      { car: 'BMW X7 M60i', client: L.text('Артём Н.'), phone: '+7 988 901-44-22', svc: L.text('Полная оклейка PPF + Антихром'), price: 320000, roll: 'roll-suntek', m: 19.5 },
+      { car: 'Range Rover Sport', client: L.text('Ольга Д.'), phone: '+7 928 770-55-18', svc: L.text('Матовый полиуретан LLumar'), price: 310000, roll: 'roll-llumar', m: 18.0 },
     ];
     const pick = samples[Math.floor(Math.random() * samples.length)];
     const b24Id = String(4812 + Math.floor(Math.random() * 80));
     const order = {
       id: 'RD-'+CrmSync.uid(),
       carModel: pick.car,
-      carPlate: 'Из Битрикс24',
+      carPlate: L.text('Из Битрикс24'),
       carColor: 'Уточнить при приёмке',
       carImage: '',
       clientName: pick.client,
@@ -572,23 +548,23 @@
     state.orders.unshift(order);
     saveState();
 
-    logBitrix(`Bitrix24 #${b24Id} -> Импортирована сделка: ${pick.car} (${rub(pick.price)})`);
+    logBitrix(L.ui`Bitrix24 #${b24Id} -> Импортирована сделка: ${pick.car} (${rub(pick.price)})`);
     renderAll();
-    toast(`Сделка #${b24Id} из Битрикс24 добавлена в воронку`);
+    toast(L.ui`Сделка #${b24Id} из Битрикс24 добавлена в воронку`);
   }
 
   async function connectBitrix24() {
     const url = (document.getElementById('b24-url').value || '').trim().replace(/\/$/, '');
-    if(document.body.dataset.demo==='true'){toast('Внешние подключения отключены');return}
+    if(document.body.dataset.demo==='true'){toast(L.text('Внешние подключения отключены'));return}
     if (!url) {
-      toast('Укажите адрес подключения Битрикс24');
+      toast(L.text('Укажите адрес подключения Битрикс24'));
       return;
     }
     try {
       const resp = await fetch(`${url}/crm.deal.list.json?ORDER[ID]=DESC&FILTER[CLOSED]=N&SELECT[]=ID&SELECT[]=TITLE&SELECT[]=OPPORTUNITY`);
       const data = await resp.json();
       if (!resp.ok || !data.result) {
-        toast('Битрикс24 не ответил: проверьте права вебхука (crm)');
+        toast(L.text('Битрикс24 не ответил: проверьте права вебхука (crm)'));
         return;
       }
       cfg.b24Webhook = url;
@@ -599,13 +575,13 @@
         if (state.orders.some((o) => o.bitrixId === String(d.ID))) return;
         state.orders.unshift({
           id: 'B24-' + d.ID,
-          carModel: d.TITLE || 'Сделка #' + d.ID,
+          carModel: d.TITLE || L.text('Сделка #') + d.ID,
           carPlate: 'Bitrix24 #' + d.ID,
           carColor: 'Из Битрикс24',
           carImage: '',
           clientName: 'Клиент Битрикс24',
           clientPhone: '',
-          services: ['Из Битрикс24'],
+          services: [L.text('Из Битрикс24')],
           stage: 'new',
           bayId: null,
           masterName: 'Не назначен',
@@ -625,11 +601,11 @@
         imported++;
       });
       saveState();
-      logBitrix(`Подключён реальный Битрикс24 · Импортировано сделок: ${imported}`);
+      logBitrix(L.ui`Подключён реальный Битрикс24 · Импортировано сделок: ${imported}`);
       renderAll();
-      toast(`Битрикс24 подключён! Подтянуто сделок: ${imported}`);
+      toast(L.ui`Битрикс24 подключён! Подтянуто сделок: ${imported}`);
     } catch (e) {
-      toast('Не удалось обратиться к Битрикс24 (CORS/сеть): ' + e.message);
+      toast(L.text('Не удалось обратиться к Битрикс24 (CORS/сеть): ') + e.message);
     }
   }
 
@@ -651,8 +627,8 @@
     return `<div class="tick-bar" style="--ticks:24;" aria-hidden="true">${'<span class="tick is-ok"></span>'.repeat(filled)}${'<span class="tick"></span>'.repeat(24 - filled)}</div>`;
   }
 
-  const metres = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-  const lengthText = n => metres.format(n) + ' м';
+  const metres = new Intl.NumberFormat(L.locale, { maximumFractionDigits: 2 });
+  const lengthText = n => metres.format(n) + L.text(' м');
 
   function filmStock() {
     return (state.rolls || []).map(r => ({
@@ -662,12 +638,12 @@
   }
 
   function rollLabel(roll) {
-    const name = roll.name.replace(/\s*\((\d+)[.,](\d+)\s*м\)\s*$/i, ' · $1,$2\u00a0м');
+    const name = L.english ? L.display(roll.name) : roll.name.replace(/\s*\((\d+)[.,](\d+)\s*м\)\s*$/i, ' · $1,$2\u00a0м');
     const spent = Studio.meters(Math.max(0, (Number(roll.total) || 0) - (Number(roll.left) || 0)));
     const leftPct = roll.total > 0 ? Math.max(0, Math.min(100, (roll.left / roll.total) * 100)) : 0;
     const spentPct = roll.total > 0 ? Math.max(0, Math.min(100, 100 - leftPct)) : 0;
     const low = roll.left <= 6;
-    return `
+    return L.ui`
       <svg class="film-outline" viewBox="0 0 46 36" aria-hidden="true" focusable="false"
         fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
         <g transform="translate(8 20) rotate(-23)">
@@ -678,8 +654,8 @@
         </g>
       </svg>
       <span class="film-detail">
-        <strong>${esc(name)}</strong>
-        <span class="client-car">Из ${lengthText(roll.total)} · Списано ${lengthText(roll.used)}${roll.reserved ? ' · Резерв ' + lengthText(roll.reserved) : ''}</span>
+        <strong>${esc(L.display(name))}</strong>
+        <span class="client-car">Из ${lengthText(roll.total)} · Списано ${lengthText(roll.used)}${roll.reserved ? L.text(' · Резерв ') + lengthText(roll.reserved) : ''}</span>
         <span class="film-bar" aria-hidden="true">
           ${leftPct > 0 ? `<span class="film-bar-left${low ? ' is-low' : ''}" style="width:${leftPct.toFixed(1)}%"></span>` : ''}
           ${spentPct > 0 ? `<span class="film-bar-spent" style="width:${spentPct.toFixed(1)}%"></span>` : ''}
@@ -693,15 +669,15 @@
 
   function filmPanel(rolls) {
     const total = field => lengthText(Studio.meters(rolls.reduce((sum, roll) => sum + roll[field], 0)));
-    const header = `
+    const header = L.ui`
       <div class="film-heading">
         <h2 class="section-title">Плёнка на складе</h2>
         <button id="btn-bento-open-rolls" type="button">На склад
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>
         </button>
       </div>`;
-    if (!rolls.length) return header + '<p class="film-empty">Добавьте первый рулон на складе, чтобы видеть остатки здесь.</p>';
-    return header + `
+    if (!rolls.length) return header + L.ui('<p class="film-empty">Добавьте первый рулон на складе, чтобы видеть остатки здесь.</p>');
+    return header + L.ui`
       <dl class="film-totals">
         <div><dt>Доступно</dt><dd>${total('left')}</dd></div>
         <div><dt>В резерве</dt><dd>${total('reserved')}</dd></div>
@@ -723,14 +699,14 @@
       const prevDay = Studio.day(new Date(), -1);
       return {
         key: 'day',
-        title: 'Отчёт за день',
-        cashLabel: 'Поступления за сегодня',
-        dateBadge: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }),
+        title: L.text('Отчёт за день'),
+        cashLabel: L.text('Поступления за сегодня'),
+        dateBadge: new Date().toLocaleDateString(L.locale, { day: 'numeric', month: 'long' }),
         from: today,
         to: today,
         prevFrom: prevDay,
         prevTo: prevDay,
-        prevLabel: 'ко вчера',
+        prevLabel: L.text('ко вчера'),
       };
     }
     if (mode === 'week') {
@@ -740,14 +716,14 @@
       const prevTo = Studio.day(new Date(), -mondayOffset - 1);
       return {
         key: 'week',
-        title: 'Отчёт за неделю',
-        cashLabel: 'Поступления за неделю',
-        dateBadge: `${new Date(from).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' })} - ${new Date(today).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`,
+        title: L.text('Отчёт за неделю'),
+        cashLabel: L.text('Поступления за неделю'),
+        dateBadge: `${new Date(from).toLocaleDateString(L.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })} - ${new Date(today).toLocaleDateString(L.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })}`,
         from,
         to: today,
         prevFrom,
         prevTo,
-        prevLabel: 'к прошлой неделе',
+        prevLabel: L.text('к прошлой неделе'),
       };
     }
     const from = today.slice(0, 8) + '01';
@@ -757,14 +733,14 @@
     const prevFrom = prevTo.slice(0, 8) + '01';
     return {
       key: 'month',
-      title: 'Отчёт за месяц',
-      cashLabel: 'Поступления за месяц',
-      dateBadge: new Date().toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }),
+      title: L.text('Отчёт за месяц'),
+      cashLabel: L.text('Поступления за месяц'),
+      dateBadge: new Date().toLocaleDateString(L.locale, { month: 'long', year: 'numeric' }),
       from,
       to: today,
       prevFrom,
       prevTo,
-      prevLabel: 'к прошлому месяцу',
+      prevLabel: L.text('к прошлому месяцу'),
     };
   }
 
@@ -775,16 +751,16 @@
     const busyBays = BAYS.filter(b => state.orders.some(o => +o.bayId === b.id && Studio.active(o))).length;
     const rolls = filmStock();
     const text = [
-      `${win.title}: ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}`,
-      `Период: ${win.dateBadge}`,
-      `Активных машин: ${state.orders.filter(o => Studio.accepted(o)&&!Studio.finished(o)).length} (занято боксов: ${busyBays}/${BAYS.length})`,
+      `${win.title}: ${L.text(cfg.brand)}${cfg.city ? ' (' + L.display(cfg.city) + ')' : ''}`,
+      L.ui`Период: ${win.dateBadge}`,
+      L.ui`Активных машин: ${state.orders.filter(o => Studio.accepted(o)&&!Studio.finished(o)).length} (занято боксов: ${busyBays}/${BAYS.length})`,
       `${win.cashLabel}: ${rub(stat.cash)}`,
-      `Расход плёнки (закупка): ${rub(stat.film)} (${stat.meters.toFixed(1)} м)`,
-      ...(Number(cfg.taxPct) > 0 ? [`Налог (${cfg.taxPct}%): ${rub(stat.tax)}`] : []),
-      `Маржа завершённых заказов: ${rub(stat.profit)}`,
+      L.ui`Расход плёнки (закупка): ${rub(stat.film)} (${stat.meters.toFixed(1)} м)`,
+      ...(Number(cfg.taxPct) > 0 ? [L.ui`Налог (${cfg.taxPct}%): ${rub(stat.tax)}`] : []),
+      L.ui`Маржа завершённых заказов: ${rub(stat.profit)}`,
       '',
-      'Плёнка на складе:',
-      ...rolls.map(r => `• ${r.name} - доступно ${lengthText(r.left)}, в резерве ${lengthText(r.reserved)}, списано ${lengthText(r.used)}`),
+      L.text('Плёнка на складе:'),
+      ...rolls.map(r => L.ui`• ${L.display(r.name)} - доступно ${lengthText(r.left)}, в резерве ${lengthText(r.reserved)}, списано ${lengthText(r.used)}`),
     ].join('\n');
     return { win, stat, prevStat, busyBays, rolls, text };
   }
@@ -792,7 +768,7 @@
   async function triggerDailyReport() {
     const { text, win } = buildDailyReportData(finReportPeriod);
     await copyToClipboard(text);
-    toast(`${win.title} скопирован`);
+    toast(L.ui`${win.title} скопирован`);
   }
 
   // ── Gemini AI Helpers ────────────────────────────────────────────────────
@@ -820,15 +796,15 @@
   // ── Renderers ────────────────────────────────────────────────────────────
   function renderBrand() {
     const brandNameEl = document.getElementById('brand-name');
-    const brandVal = studioName(cfg.brand);
+    const brandVal = L.text(studioName(cfg.brand));
     brandNameEl.textContent = brandVal;
-    document.getElementById('brand-city').textContent = cfg.city ? `${cfg.city} · Операционная CRM` : 'Операционная CRM студии';
+    document.getElementById('brand-city').textContent = cfg.city ? L.ui`${cfg.city} · Операционная CRM` : L.text('Операционная CRM студии');
     const parts = brandVal.split(/[\s_.]+/).filter(Boolean);
     const initials = /^[A-ZА-ЯЁ]{3}$/.test(parts[0] || '')
       ? parts[0].toUpperCase()
       : parts.slice(0, 2).map((w) => w[0].toUpperCase()).join('');
     const markEl = document.getElementById('brand-initials');
-    markEl.innerHTML = brandVal === DEFAULT_BRAND ? overviewIcon('car') : `<span class="brand-mark-txt">${esc(initials)}</span><span class="brand-mark-bar"></span>`;
+    markEl.innerHTML = brandVal === L.text(DEFAULT_BRAND) ? overviewIcon('car') : `<span class="brand-mark-txt">${esc(initials)}</span><span class="brand-mark-bar"></span>`;
     document.title = brandVal;
     const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (metaTitle) metaTitle.setAttribute('content', brandVal);
@@ -842,6 +818,8 @@
 
   function buildMasterWebUrl(masterName) {
     const u = new URL(window.location.href);
+    u.searchParams.set('lang',L.lang);
+    u.searchParams.set('cur',L.cur);
     u.searchParams.delete('track');
     u.searchParams.set('role', 'master');
     if (masterName) u.searchParams.set('master', masterName);
@@ -855,10 +833,10 @@
     const generalUrl = buildMasterWebUrl('');
     const rowsHtml = MASTERS_LIST.map((m) => {
       const mUrl = buildMasterWebUrl(m);
-      return `
+      return L.ui`
         <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div>
-            <div style="font-weight:700;font-size:13.5px;">${esc(m)}</div>
+            <div style="font-weight:700;font-size:13.5px;">${esc(L.display(m))}</div>
             <div class="page-sub" style="margin:2px 0 0;">Сразу открывается под него · чужие боксы, цены и телефоны заблокированы</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -869,7 +847,7 @@
       `;
     }).join('');
 
-    body.innerHTML = `
+    body.innerHTML = L.ui`
       <div class="drawer-head" style="margin-bottom:12px;">
         <div>
           <h2 class="page-title" style="font-size:18px;">Ссылки для мастеров</h2>
@@ -894,7 +872,7 @@
     body.querySelectorAll('[data-copy-url]').forEach((btn) => {
       btn.onclick = async () => {
         await copyToClipboard(btn.dataset.copyUrl);
-        toast('Ссылка скопирована');
+        toast(L.text('Ссылка скопирована'));
       };
     });
     document.getElementById('master-links-modal').classList.add('open');
@@ -926,26 +904,26 @@
       if (![...masterSel.options].some((opt) => opt.value === activeMasterName)) {
         const opt = document.createElement('option');
         opt.value = activeMasterName;
-        opt.textContent = 'Мастер: ' + activeMasterName;
+        opt.textContent = L.text('Мастер: ') + activeMasterName;
         masterSel.appendChild(opt);
       }
       masterSel.value = activeMasterName;
       masterSel.disabled = masterNameLocked;
     }
     const newBtn = document.getElementById('btn-new-order');
-    if (newBtn) newBtn.textContent = masterMode ? '+ Принять авто' : '+ Новый заказ';
+    if (newBtn) newBtn.textContent = masterMode ? L.text('+ Принять авто') : L.text('+ Новый заказ');
 
     const banner = document.getElementById('master-quick-banner');
     if (banner) {
       banner.classList.toggle('hidden-role', !masterMode);
       if (masterMode) {
-        banner.innerHTML = `
+        banner.innerHTML = L.ui`
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="pill pill-ok">Панель мастера</span>
-                <strong style="font-size:15px;">${esc(activeMasterName)}</strong>
-                ${roleLocked ? '<span class="pill pill-vip">Личная ссылка</span>' : ''}
+                <strong style="font-size:15px;">${esc(L.display(activeMasterName))}</strong>
+                ${roleLocked ? L.ui('<span class="pill pill-vip">Личная ссылка</span>') : ''}
               </div>
               <div class="page-sub" style="margin:4px 0 0;">Приёмка авто в бокс, учёт плёнки и фото «До / После».</div>
             </div>
@@ -995,7 +973,7 @@
   const MASTER_PASTELS = ['#B9F3D0', '#BDD7FF', '#FFE2B3', '#E3C9FF'];
 
   function getInitials2(name) {
-    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    const parts = String(L.display(name) || '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '??';
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[1][0]).toUpperCase();
@@ -1083,7 +1061,7 @@
       if (order && reservedOnly(order)) {
         const reserved = document.createElement('div');
         reserved.className = 'fl-side-bay is-busy';
-        reserved.innerHTML = `<span class="fl-side-dot" style="background:${BAY_COLORS[idx % BAY_COLORS.length]};"></span><span class="fl-side-bay-copy"><strong>Время забронировано</strong><small>${esc(bay.name)} · ${esc(bay.spec)}</small></span>`;
+        reserved.innerHTML = L.ui`<span class="fl-side-dot" style="background:${BAY_COLORS[idx % BAY_COLORS.length]};"></span><span class="fl-side-bay-copy"><strong>Время забронировано</strong><small>${esc(L.display(bay.name))} · ${esc(L.display(bay.spec))}</small></span>`;
         strip.appendChild(reserved);
         return;
       }
@@ -1097,14 +1075,14 @@
       btn.innerHTML = `
         <span class="fl-side-dot" style="background:${dotColor};"></span>
         <span class="fl-side-bay-copy">
-          <strong>${order ? (isForeign ? `Бокс ${bay.id} (занят)` : esc(order.carModel)) : `${esc(bay.name)} · Свободен`}</strong>
-          <small>${order ? `${esc(bay.name)} · ${isForeign ? 'Чужой' : prog.done + '/' + prog.total}` : esc(bay.spec)}</small>
+          <strong>${order ? (isForeign ? L.ui`Бокс ${bay.id} (занят)` : esc(order.carModel)) : L.ui`${esc(L.display(bay.name))} · Свободен`}</strong>
+          <small>${order ? `${esc(L.display(bay.name))} · ${isForeign ? L.text('Чужой') : prog.done + '/' + prog.total}` : esc(L.display(bay.spec))}</small>
         </span>
       `;
       btn.onclick = () => {
         if (order) {
           if (isForeign) {
-            toast(`В ${bay.name} машина другого мастера (${order.masterName}): доступ ограничен`);
+            toast(L.ui`В ${bay.name} машина другого мастера (${order.masterName}): доступ ограничен`);
             return;
           }
           openOrderDrawer(order.id);
@@ -1134,6 +1112,8 @@
   }
 
   const overviewIcons = {
+    plus:'M12 4v16M4 12h16',
+    calculator:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM8 7h8M8 12h1m3 0h1m3 0h.1M8 17h1m3 0h1m3 0h.1',
     calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4m10-4v4M3 10h18M7 14h2m4 0h2M7 17h2',
     wallet: 'M20 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15V6ZM3 8V6a2 2 0 0 1 2-2l11-2v4m5 5h-5a2 2 0 0 0 0 4h5z',
     chart: 'M3 17l7-7 4 4 7-8m-7 0h7v7',
@@ -1150,42 +1130,42 @@
 
   function serviceGroup(order) {
     const services = order.services?.[0] || '';
-    if (/ppf|оклейк|полиуретан|брон[ьяи]/i.test(services)) return 'Оклейка';
-    if (/полиров/i.test(services)) return 'Полировка';
-    if (/керамик/i.test(services)) return 'Керамика';
-    if (/тониров/i.test(services)) return 'Тонировка';
-    if (/шумоизол/i.test(services)) return 'Шумоизоляция';
-    return 'Прочее';
+    if (/ppf|оклейк|полиуретан|брон[ьяи]/i.test(services)) return L.text('Оклейка');
+    if (/полиров/i.test(services)) return L.text('Полировка');
+    if (/керамик/i.test(services)) return L.text('Керамика');
+    if (/тониров/i.test(services)) return L.text('Тонировка');
+    if (/шумоизол/i.test(services)) return L.text('Шумоизоляция');
+    return L.text('Прочее');
   }
 
   function shortCarName(name) {
-    return String(name || 'Авто').replace(/\s+(Competition|Coupe|Max)$/i, '').replace(/^Mercedes-AMG /i, 'AMG ').replace(/^Porsche Cayenne$/i, 'Cayenne');
+    return String(name || L.text('Авто')).replace(/\s+(Competition|Coupe|Max)$/i, '').replace(/^Mercedes-AMG /i, 'AMG ').replace(/^Porsche Cayenne$/i, 'Cayenne');
   }
 
-  const stageNames = {new:'Заявка', inspect:'Приёмка', work:'В работе', qc:'Контроль', ready:'К выдаче'};
+  const stageNames = {new:L.text('Заявка'), inspect:L.text('Приёмка'), work:L.text('В работе'), qc:L.text('Контроль'), ready:L.text('К выдаче')};
 
   function jobRow(order, index) {
     const status = stageNames[order.stage];
-    const bay = order.bayId && !Studio.finished(order) ? 'Бокс ' + order.bayId : '';
-    const service = order.services?.[0] || 'Услуга не указана';
-    const when = bay && order.slot ? Studio.clock(order.slot.start) + '–' + Studio.clock(order.slot.end) : '';
+    const bay = order.bayId && !Studio.finished(order) ? L.text('Бокс ') + order.bayId : '';
+    const service = order.services?.[0] || L.text('Услуга не указана');
+    const when = bay && order.slot ? (order.slot.day === Studio.day() ? '' : fmtShortRuDay(order.slot.day) + ' · ') + Studio.clock(order.slot.start) + '–' + Studio.clock(order.slot.end) : '';
     const due = order.dueDate && order.dueDate !== 'Уточнить' && !Studio.finished(order) ? order.dueDate : when;
     const caption = [bay, due || order.masterName].filter(Boolean).join(' · ');
     return `<button type="button" class="job-row" data-car="${esc(order.id)}">
       <img loading="${index < 4 ? 'eager' : 'lazy'}" alt="" src="${esc(resolveCarImage(order))}" />
       <span class="job-label"><strong>${esc(shortCarName(order.carModel))}</strong>
-      <span>${esc(service)}</span><small>${esc(caption || order.carPlate || displayNumber(order))}</small></span>
-      <span class="job-side"><span class="job-state" data-step="${esc(order.stage)}">${esc(status)}</span>
+      <span>${esc(L.display(service))}</span><small>${esc(L.display(caption) || order.carPlate || displayNumber(order))}</small></span>
+      <span class="job-side"><span class="job-state" data-step="${esc(order.stage)}">${esc(L.display(status))}</span>
         <small>${esc(order.carPlate || displayNumber(order))}</small></span>
     </button>`;
   }
 
   function currentJobs(active) {
     const work = [...active].sort((a,b) => Number(/^сегодня/i.test(b.dueDate)) - Number(/^сегодня/i.test(a.dueDate)));
-    return `<section class="current-jobs" aria-label="Активные заказы">
+    return L.ui`<section class="current-jobs" aria-label="Активные заказы">
       <header><h2>В работе <span>${work.length}</span></h2>
       <button type="button" data-summary="board">Все заказы ${overviewIcon('arrow')}</button></header>
-      <div class="job-list">${work.slice(0,4).map(jobRow).join('') || '<span class="jobs-empty">Сейчас нет машин в работе</span>'}</div>
+      <div class="job-list">${work.slice(0,4).map(jobRow).join('') || L.ui('<span class="jobs-empty">Сейчас нет машин в работе</span>')}</div>
     </section>`;
   }
 
@@ -1209,31 +1189,31 @@
     });
     const peak = bars.reduce((max, b) => Math.max(max, b.total, b.done), 1);
     const format = master ? String : rub;
-    const series = master ? ['Всего', 'Готово'] : ['Стоимость', 'Оплачено'];
+    const series = master ? [L.text('Всего'), L.text('Готово')] : [L.text('Стоимость'), L.text('Оплачено')];
     const columns = bars.map(({name, id, total, done}) => {
       const shortName = grouped ? name : shortCarName(name);
       const text = `${name} · ${series[0]} ${format(total)} · ${series[1]} ${format(done)}`;
-      return `<button type="button" class="ov-column" ${grouped ? 'data-group="'+esc(name)+'"' : 'data-car="'+esc(id)+'"'}
-        title="${esc(text)}" aria-label="${esc(text)}">
+      return `<button type="button" class="ov-column" ${grouped ? 'data-group="'+esc(L.display(name))+'"' : 'data-car="'+esc(id)+'"'}
+        title="${esc(L.display(text))}" aria-label="${esc(L.display(text))}">
         <span class="ov-pair" data-caption="${esc(format(total))}&#10;${esc(format(done))}"><i style="--height:${total/peak*100}%"></i><i style="--height:${done/peak*100}%"></i></span>
         <span class="ov-model">${esc(shortName)}</span>
       </button>`;
     }).join('');
     return `<section class="ov-plot">
-      <div class="ov-plot-head"><h2>${overviewIcon('bars')}${master ? 'Чек-листы' : 'Оплата заказов'}</h2>
-      ${master ? '' : `<div class="ov-group" role="group" aria-label="Группировка графика">
+      <div class="ov-plot-head"><h2>${overviewIcon('bars')}${master ? L.text('Чек-листы') : L.text('Оплата заказов')}</h2>
+      ${master ? '' : L.ui`<div class="ov-group" role="group" aria-label="Группировка графика">
         <button type="button" data-chart="cars" aria-pressed="${!grouped}">Авто</button>
         <button type="button" data-chart="services" aria-pressed="${grouped}">Услуги</button>
       </div>`}</div>
       <div class="ov-key"><span>${series[0]}</span><span>${series[1]}</span></div>
-      ${columns ? `<div class="ov-graph">${columns}</div>` : '<div class="ov-empty">Нет активных заказов</div>'}
+      ${columns ? `<div class="ov-graph">${columns}</div>` : L.ui('<div class="ov-empty">Нет активных заказов</div>')}
     </section>`;
   }
 
   function overviewMetric(action, icon, title, value, caption, extra='') {
     return `<button type="button" class="ov-metric" data-summary="${action}">
       <span class="ov-label">${overviewIcon(icon)}${title}${overviewIcon('arrow')}</span>
-      <strong>${esc(String(value))}</strong><small>${esc(caption)}</small>${extra}
+      <strong>${esc(String(value))}</strong><small>${esc(L.display(caption))}</small>${extra}
     </button>`;
   }
 
@@ -1251,22 +1231,26 @@
     document.getElementById('nav-count-orders').textContent = active.length;
     document.getElementById('nav-count-vip').textContent = contacts.length;
     document.getElementById('mob-count-orders').textContent = active.length;
-    const date = new Date(today).toLocaleDateString('ru-RU', {
+    const date = new Date(today).toLocaleDateString(L.locale, {
       weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'
     });
-    document.getElementById('fl-hero-header').innerHTML = `
-      <div class="ov-title"><h1 class="page-title">${master ? 'Мои заказы' : 'Сегодня в студии'}</h1>
+    document.getElementById('home-actions').innerHTML = L.ui`
+      <button type="button" data-home="create">${overviewIcon('plus')}<span>${master ? L.text('Принять авто') : L.text('Новый заказ')}</span></button>
+      <button type="button" data-home="schedule">${overviewIcon('calendar')}<span>Записать клиента</span></button>
+      <button type="button" data-home="calc">${overviewIcon('calculator')}<span>Рассчитать стоимость</span></button>`;
+    document.getElementById('fl-hero-header').innerHTML = L.ui`
+      <div class="ov-title"><h1 class="page-title">${master ? L.text('Мои заказы') : L.text('Сегодня в студии')}</h1>
         <time datetime="${today}">${esc(date)}</time></div>
       <div class="ov-actions">
 
         <button type="button" data-summary="schedule" title="Расписание боксов" aria-label="Расписание">${overviewIcon('calendar')}Расписание</button>
       </div>`;
     const main = master ? pay : due;
-    const heroLabel = master ? 'Мои начисления' : 'Осталось получить';
-    const workLabel = master ? activeMasterName : 'В работе на ' + rub(revenue);
+    const heroLabel = master ? L.text('Мои начисления') : L.text('Осталось получить');
+    const workLabel = master ? activeMasterName : L.text('В работе на ') + rub(revenue);
     const busyMeter = `<span class="ov-meter" aria-hidden="true" style="--fill:${percent}%">${percent}%</span>`;
     const grid = document.getElementById('kpi-grid');
-    grid.innerHTML = `
+    grid.innerHTML = L.ui`
       <div class="ov-pairing">
         <section class="ov-hero">
           <h2>${overviewIcon('wallet')}${heroLabel}</h2>
@@ -1277,19 +1261,19 @@
         ${paymentChart(active, master)}
       </div>
       <div class="ov-numbers focus-metrics">
-        ${overviewMetric('bays', 'bay', 'Записать в бокс', free.length + ' из ' + bays.length, 'Свободно сейчас', busyMeter)}
+        ${overviewMetric('bays', 'bay', L.text('Свободные боксы'), free.length + L.text(' из ') + bays.length, L.text('Свободно сейчас'), busyMeter)}
         ${master
-          ? overviewMetric('ready','check','К выдаче',ready.length,'Готовые автомобили')
-          : overviewMetric('margin','chart','Плановая маржа',rub(margin),revenue ? Math.round(margin/revenue*100) + '% по авто в работе' : 'Нет активных заказов')}
-        ${master ? overviewMetric('schedule','calendar','Мои записи',active.filter(o=>o.slot?.day===today).length,'На сегодня')
-          : overviewMetric('new','clients','Новые заявки',getVisibleOrders().filter(o=>o.stage==='new').length,'Открыть заявки')}
-        ${master ? overviewMetric('pay','car','В работе',active.length,'Мои автомобили')
-          : overviewMetric('ready','check','К выдаче',ready.length,'Готовые автомобили')}
+          ? overviewMetric('ready','check',L.text('К выдаче'),ready.length,L.text('Готовые автомобили'))
+          : overviewMetric('margin','chart',L.text('Плановая маржа'),rub(margin),revenue ? Math.round(margin/revenue*100) + L.text('% по авто в работе') : L.text('Нет активных заказов'))}
+        ${master ? overviewMetric('schedule','calendar',L.text('Мои записи'),active.filter(o=>o.slot?.day===today).length,L.text('На сегодня'))
+          : overviewMetric('new','clients',L.text('Новые заявки'),getVisibleOrders().filter(o=>o.stage==='new').length,L.text('Открыть заявки'))}
+        ${master ? overviewMetric('pay','car',L.text('В работе'),active.length,L.text('Мои автомобили'))
+          : overviewMetric('ready','check',L.text('К выдаче'),ready.length,L.text('Готовые автомобили'))}
       </div>
       ${currentJobs(active)}
       ${master ? '' : `<div class="ov-numbers other-metrics">
-        ${overviewMetric('today', 'wallet', 'Поступило сегодня', rub(cashFor(today,today)), 'Все платежи за день')}
-        ${overviewMetric('contacts', 'clients', 'Пора связаться', contacts.length, 'Контрольный визит')}
+        ${overviewMetric('today', 'wallet', L.text('Поступило сегодня'), rub(cashFor(today,today)), L.text('Все платежи за день'))}
+        ${overviewMetric('contacts', 'clients', L.text('Пора связаться'), contacts.length, L.text('Контрольный визит'))}
       </div>`}`;
     const dialog = document.getElementById('summary-dialog');
     if (dialog.open) {
@@ -1319,20 +1303,20 @@
       return;
     }
     const {active, ready, bays, contacts} = studioSnapshot();
-    const titles = {orders:'Активные заказы', pay:'Мои заказы', ready:'К выдаче', due:'Остаток к оплате', margin:'Плановая маржа',
-      bays:'Боксы сейчас', contacts:'Пора связаться', services:group};
+    const titles = {orders:L.text('Активные заказы'), pay:L.text('Мои заказы'), ready:L.text('К выдаче'), due:L.text('Остаток к оплате'), margin:L.text('Плановая маржа'),
+      bays:L.text('Боксы сейчас'), contacts:L.text('Пора связаться'), services:group};
     const row = (attr, title, subtitle, value) => `<button type="button" class="ov-item" ${attr}>
-      <span><b>${esc(title)}</b><small>${esc(subtitle)}</small></span><strong>${esc(value)}</strong>${overviewIcon('arrow')}</button>`;
+      <span><b>${esc(L.display(title))}</b><small>${esc(L.display(subtitle))}</small></span><strong>${esc(value)}</strong>${overviewIcon('arrow')}</button>`;
     let rows;
     if (type === 'contacts') {
-      rows = contacts.map(c => row(`data-contact="${esc(c.id)}"`, c.name, c.car, 'Клиент'));
+      rows = contacts.map(c => row(`data-contact="${esc(c.id)}"`, c.name, c.car, L.text('Клиент')));
     } else if (type === 'bays') {
       rows = bays.map(({id, name, spec, order}) => {
-        if (!order) return row(`data-book="${id}"`, name, spec, '+ Записать');
+        if (!order) return row(`data-book="${id}"`, name, spec, L.text('+ Записать'));
         if (reservedOnly(order) || (master && order.masterName !== activeMasterName)) {
-          return row('data-summary="schedule"', name, spec, 'Занят');
+          return row('data-summary="schedule"', name, spec, L.text('Занят'));
         }
-        return row(`data-car="${esc(order.id)}"`, name, order.carModel, 'Заказ');
+        return row(`data-car="${esc(order.id)}"`, name, order.carModel, L.text('Заказ'));
       });
     } else {
       const orders = type === 'ready' ? ready : active;
@@ -1342,17 +1326,17 @@
           const value = type === 'pay' ? calcOrderEcon(o).masterPay : type === 'margin' ? calcOrderEcon(o).profit :
             ['services','orders'].includes(type) ? o.price : Studio.due(o);
           return row(`data-car="${esc(o.id)}"`, o.carModel, o.carPlate || displayNumber(o),
-            type === 'ready' ? 'Открыть' : rub(value));
+            type === 'ready' ? L.text('Открыть') : rub(value));
         });
     }
     if (type === 'bays') {
-      rows.push(row('data-summary="schedule"', 'Расписание боксов', 'Выбрать другой день', 'Открыть'));
+      rows.push(row('data-summary="schedule"', L.text('Расписание боксов'), L.text('Выбрать другой день'), L.text('Открыть')));
     }
     dialog.dataset.summaryType = type;
     dialog.dataset.role = currentRole;
     dialog.dataset.group = group;
     dialog.querySelector('h2').textContent = titles[type];
-    const empty = type === 'due' ? 'По активным заказам нет задолженности' : 'Список пока пуст';
+    const empty = type === 'due' ? L.text('По активным заказам нет задолженности') : L.text('Список пока пуст');
     dialog.querySelector('.ov-list').innerHTML = rows.join('') || `<p>${empty}</p>`;
     if (!dialog.open) dialog.showModal();
   }
@@ -1391,7 +1375,7 @@
     const sel = document.getElementById('master-filter');
     const cur = sel.value || 'all';
     const masters = [...new Set(Studio.boardOrders(getVisibleOrders(),boardMode).map(o=>o.masterName).filter(Boolean))];
-    sel.innerHTML = '<option value="all">Все мастера</option>' + masters.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    sel.innerHTML = L.ui('<option value="all">Все мастера</option>') + masters.map((m) => `<option value="${esc(m)}">${esc(L.display(m))}</option>`).join('');
     if (masters.includes(cur)) sel.value = cur;
   }
 
@@ -1466,7 +1450,7 @@
         if (o.stage !== st.id) return false;
         if (master !== 'all' && o.masterName !== master) return false;
         if (q) {
-          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, o.clientName, isMasterMode() ? '' : o.clientPhone, o.masterName, o.source, ...(o.services || [])].join(' ').toLowerCase();
+          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, o.clientName, isMasterMode() ? '' : o.clientPhone, o.masterName, o.source, ...(o.services || []), ...(o.services || []).map(L.display), L.display(o.masterName)].join(' ').toLowerCase();
           if (!hay.includes(q) && !hay.replace(/[\s()+-]/g,'').includes(q.replace(/[\s()+-]/g,''))) return false;
         }
         return true;
@@ -1479,12 +1463,12 @@
       const col = document.createElement('div');
       col.className = 'col' + (mobileStageFilter !== 'all' && mobileStageFilter !== st.id ? ' mob-col-hidden' : '');
       col.dataset.stage = st.id;
-      col.innerHTML = `
+      col.innerHTML = L.ui`
         <div class="col-head">
           <div class="col-title">
-            <span class="st-badge ${STAGE_TONE[st.id] || 'st-tone-muted'}">${stagePieIcon(st.id, 13)}<span>${esc(st.label)}</span></span>
+            <span class="st-badge ${STAGE_TONE[st.id] || 'st-tone-muted'}">${stagePieIcon(st.id, 13)}<span>${esc(L.display(st.label))}</span></span>
           </div>
-          <div class="col-meta">${colOrders.length} · ${Math.round(colSum / 1000)}к</div>
+          <div class="col-meta">${colOrders.length} · ${rub(colSum)}</div>
         </div>
       `;
 
@@ -1506,7 +1490,7 @@
           saveState();
 
           renderAll();
-          toast(`Возвращено: ${target.carModel}`);
+          toast(L.ui`Возвращено: ${target.carModel}`);
         });
       };
 
@@ -1544,40 +1528,40 @@
           e.dataTransfer.setData('text/plain', o.id);
         };
         card.ondragend = () => { draggedOrderId = null; card.classList.remove('dragging'); };
-        card.innerHTML = `
+        card.innerHTML = L.ui`
           <div class="order-thumb">
             <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" loading="lazy" />
             <div class="order-thumb-grad"></div>
             <span class="order-plate">${esc(o.carPlate || displayNumber(o))}</span>
-            ${o.bitrixId || (o.source && o.source !== 'CRM') ? `<span class="order-source ${srcClass}">${esc(o.bitrixId ? 'Bitrix24 #' + o.bitrixId : o.source)}</span>` : ''}
+            ${o.bitrixId || (o.source && o.source !== 'CRM') ? `<span class="order-source ${srcClass}">${esc(L.display(o.bitrixId ? 'Bitrix24 #' + o.bitrixId : o.source))}</span>` : ''}
           </div>
           <div class="order-body">
             <div class="order-car">${esc(o.carModel)}</div>
-            <div class="order-service">${esc(o.services?.[0] || 'Услуги не указаны')}</div>
+            <div class="order-service">${esc(L.display(o.services?.[0] || L.text('Услуги не указаны')))}</div>
             <div class="order-client order-client-fl">
-              <span class="fl-mini-av" style="background:${MASTER_PASTELS[Math.max(0, MASTERS_LIST.indexOf(o.masterName)) % MASTER_PASTELS.length]};">${esc(getInitials2(o.masterName || 'Н'))}</span>
-              <span>${esc(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName)} · ${esc(o.masterName || 'Без мастера')}</span>
+              <span class="fl-mini-av" style="background:${MASTER_PASTELS[Math.max(0, MASTERS_LIST.indexOf(o.masterName)) % MASTER_PASTELS.length]};">${esc(L.display(getInitials2(o.masterName || L.text('Н'))))}</span>
+              <span>${esc(L.display(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName))} · ${esc(L.display(o.masterName || L.text('Без мастера')))}</span>
             </div>
             <div class="tag-row">
               ${o.slot && o.bayId && !Studio.finished(o)?'<span class="tag">'+esc(o.slot.day.slice(5).split('-').reverse().join('.'))+' · '+Studio.clock(o.slot.start)+'</span>':''}
-              ${bayObj ? `<span class="tag bay">${esc(bayObj.name)}</span>` : ''}
+              ${bayObj ? `<span class="tag bay">${esc(L.display(bayObj.name))}</span>` : ''}
               <span class="tag" title="Прогресс чек-листа">✓ ${prog.done}/${prog.total}</span>
-              ${econ.totalMeters > 0 ? `<span class="tag">${econ.totalMeters} м</span>` : ''}
-              ${!isMasterMode() && prepay > 0 ? `<span class="tag">Оплачено ${Math.round(prepay / 1000)}к</span>` : ''}
+              ${econ.totalMeters > 0 ? L.ui`<span class="tag">${econ.totalMeters} м</span>` : ''}
+              ${!isMasterMode() && prepay > 0 ? L.ui`<span class="tag">Оплачено ${rub(prepay)}</span>` : ''}
             </div>
             <div class="bar-track" style="height:4px;margin:2px 0 0;"><div class="bar-fill" style="width:${prog.pct}%;background:var(--live);"></div></div>
             <div class="order-foot">
               ${isMasterMode()
                 ? (Number(o.price) > 0
-                    ? `<span class="order-price" style="font-size:12px;color:var(--muted);">Выплата</span><span class="order-margin">+${rub(econ.masterPay)}</span>`
-                    : `<span class="order-price" style="font-size:12px;color:var(--muted);">Принято мастером</span><span class="order-margin" style="color:var(--accent);">Цена у владельца</span>`)
+                    ? L.ui`<span class="order-price" style="font-size:12px;color:var(--muted);">Выплата</span><span class="order-margin">+${rub(econ.masterPay)}</span>`
+                    : L.ui`<span class="order-price" style="font-size:12px;color:var(--muted);">Принято мастером</span><span class="order-margin" style="color:var(--accent);">Цена у владельца</span>`)
                 : isManagerMode()
                   ? (Number(o.price) > 0
-                      ? `<span class="order-price">${rub(o.price)}</span><span class="order-margin" style="color:var(--muted);">${Number(o.bonusRedeemed) > 0 ? 'Бонусы −' + rub(o.bonusRedeemed) : (prepay > 0 ? 'Аванс ' + rub(prepay) : esc(o.dueDate || 'В работе'))}</span>`
-                      : `<span class="order-price" style="color:var(--accent);">Указать цену</span><span class="order-margin" style="color:var(--muted);">${esc(o.source || 'Новая заявка')}</span>`)
+                      ? `<span class="order-price">${rub(o.price)}</span><span class="order-margin" style="color:var(--muted);">${Number(o.bonusRedeemed) > 0 ? L.text('Бонусы −') + rub(o.bonusRedeemed) : (prepay > 0 ? L.text('Аванс ') + rub(prepay) : esc(L.display(o.dueDate || L.text('В работе'))))}</span>`
+                      : L.ui`<span class="order-price" style="color:var(--accent);">Указать цену</span><span class="order-margin" style="color:var(--muted);">${esc(L.display(o.source || L.text('Новая заявка')))}</span>`)
                   : (Number(o.price) > 0
-                      ? `<span class="order-price">${rub(o.price)}</span><span class="order-margin">+${rub(econ.profit)} (${econ.marginPct}%)</span>`
-                      : `<span class="order-price" style="color:var(--accent);">Указать цену</span><span class="order-margin" style="color:var(--muted);">${esc(o.source || 'Новая заявка')}</span>`)}
+                      ? `<span class="order-price">${rub(o.price)}</span><span class="order-margin">${econ.profit>0?'+':''}${rub(econ.profit)} (${econ.marginPct}%)</span>`
+                      : L.ui`<span class="order-price" style="color:var(--accent);">Указать цену</span><span class="order-margin" style="color:var(--muted);">${esc(L.display(o.source || L.text('Новая заявка')))}</span>`)}
             </div>
           </div>
         `;
@@ -1589,20 +1573,20 @@
     });
 
     const list = document.getElementById('order-list');
-    list.innerHTML = listed.map(jobRow).join('') || '<div class="jobs-empty">Нет подходящих заказов. <button type="button" id="clear-orders">Сбросить фильтры</button></div>';
+    list.innerHTML = listed.map(jobRow).join('') || L.ui('<div class="jobs-empty">Нет подходящих заказов. <button type="button" id="clear-orders">Сбросить фильтры</button></div>');
     const clear = list.querySelector('#clear-orders');
     if (clear) clear.onclick = () => selectBoard();
     board.dataset.mobileStage = mobileStageFilter;
     if (pillsWrap) {
       const shortLabels = {
-        new: 'Новые',
-        inspect: 'Приёмка',
-        work: 'В боксе',
-        qc: 'Контроль',
-        ready: 'Готово'
+        new: L.text('Новые'),
+        inspect: L.text('Приёмка'),
+        work: L.text('В боксе'),
+        qc: L.text('Контроль'),
+        ready: L.text('Готово')
       };
       pillsWrap.innerHTML = [
-        `<button type="button" class="stage-pill tactile-chip ${mobileStageFilter === 'all' ? 'active' : ''}" data-stage-pick="all">Все <span class="sp-cnt">${totalShown}</span></button>`,
+        L.ui`<button type="button" class="stage-pill tactile-chip ${mobileStageFilter === 'all' ? 'active' : ''}" data-stage-pick="all">Все <span class="sp-cnt">${totalShown}</span></button>`,
         ...stageCounts.map((s) => `<button type="button" class="stage-pill tactile-chip ${mobileStageFilter === s.id ? 'active' : ''}" data-stage-pick="${esc(s.id)}"><span class="sp-pie-wrap ${STAGE_TONE[s.id] || ''}">${stagePieIcon(s.id, 14)}</span>${esc(shortLabels[s.id] || s.label)} <span class="sp-cnt">${s.count}</span></button>`)
       ].join('');
       pillsWrap.querySelectorAll('[data-stage-pick]').forEach((btn) => {
@@ -1640,26 +1624,28 @@
   }
   function fmtShortRuDay(dayStr) {
     return new Date(dayStr + 'T00:00:00Z')
-      .toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+      .toLocaleDateString(L.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
       .replace(/\.$/, '');
   }
   function getOrderSpanDays(o) {
     const n = Number(o.spanDays);
     if (Number.isFinite(n) && n >= 1) return Math.min(21, Math.round(n));
+    if (o.slot) return 1;
     const txt = (o.services || []).join(' ').toLowerCase();
     if (txt.includes('полн') || txt.includes('матов')) return 4;
     if (txt.includes('шумоиз')) return 3;
     return 2;
   }
   function dayWord(n) {
+    if (L.english) return n===1?'day':'days';
     const m10 = n % 10, m100 = n % 100;
-    if (m10 === 1 && m100 !== 11) return 'день';
-    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'дня';
-    return 'дней';
+    if (m10 === 1 && m100 !== 11) return L.text('день');
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return L.text('дня');
+    return L.text('дней');
   }
 
   function slotFields(s){
-    return `<div class="slot-fields">
+    return L.ui`<div class="slot-fields">
       <label class="field">День записи<input class="input" type="date" name="slotDay" value="${esc(s.day)}"></label>
       <label class="field">Начало<input class="input" type="time" min="09:00" max="20:59" name="slotStart" value="${Studio.clock(s.start)}"></label>
       <label class="field">Окончание<input class="input" type="time" min="09:01" max="21:00" name="slotEnd" value="${Studio.clock(s.end)}"></label>
@@ -1669,9 +1655,48 @@
     const val=name=>root.querySelector('[name="'+name+'"]').value;
     return {day:val('slotDay'),start:Studio.minutes(val('slotStart')),end:Studio.minutes(val('slotEnd'))};
   }
+  let scheduleMode = '0';
+  function renderDailySlots() {
+    const pane = document.getElementById('daily-slots');
+    document.querySelectorAll('#day-toggle [data-day]').forEach(button=>{
+      const selected = scheduleMode === button.dataset.day;
+      button.classList.toggle('is-active',selected);
+      button.setAttribute('aria-pressed',String(selected));
+    });
+    pane.hidden = scheduleMode === 'plan';
+    if (pane.hidden) return;
+    const date = Studio.day(new Date(),Number(scheduleMode));
+    const start = scheduleMode === '0' ? Math.ceil(Studio.nowMinutes()/15)*15 : 540;
+    const display = new Date(date).toLocaleDateString(L.locale,{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'});
+    const bays = BAYS.map(bay=> {
+      const slots = Studio.freeSlots(state.orders,bay.id,date,start);
+      const picks = [];
+      for (const range of slots) {
+        for (let at=range.start;at<range.end;at=(Math.floor(at/60)+1)*60) {
+          picks.push(`<button type="button" class="slot-pick" data-at="${at}" data-end="${Math.min(at+120,range.end)}" data-bay="${bay.id}"
+            aria-label="${esc(L.display(bay.name))} · ${Studio.clock(at)}">${Studio.clock(at)}</button>`);
+        }
+      }
+      const periods = slots.map(s=>Studio.clock(s.start)+'–'+Studio.clock(s.end)).join(' · ');
+      return {open:slots.length,html:`<section class="panel bay-day">
+        <header><strong>${esc(L.display(bay.name))}</strong><span>${esc(L.display(bay.spec))}</span></header>
+        <p>${periods || L.text('Нет свободных окон')}</p>
+        <div class="daily-hours">${picks.join('')}</div>
+      </section>`};
+    });
+    pane.innerHTML = L.ui`<div class="slot-date"><strong>${esc(display)}</strong><span>Свободное время</span></div>
+      <div class="day-bays">${bays.sort((a,b)=>Number(!!b.open)-Number(!!a.open)).map(b=>b.html).join('')}</div>`;
+    pane.onclick = event=>{
+      const pick=event.target.closest('.slot-pick');
+      if(!pick)return;
+      openNewOrderModal(Number(pick.dataset.bay),{day:date,start:Number(pick.dataset.at),end:Number(pick.dataset.end)});
+    };
+  }
+
   function renderBaySchedule() {
     const view = document.getElementById('view-schedule');
     if (!view) return;
+    renderDailySlots();
     let wrap = document.getElementById('bay-schedule-panel');
     if (!wrap) {
       wrap = document.createElement('div');
@@ -1680,11 +1705,13 @@
       view.appendChild(wrap);
     }
 
+    wrap.hidden = scheduleMode !== 'plan';
+    if (wrap.hidden) return;
     const filterMap = [
-      { id: 'all', label: 'Все боксы' },
+      { id: 'all', label: L.text('Все боксы') },
       { id: 'ppf', label: 'PPF' },
-      { id: 'polish', label: 'Полировка' },
-      { id: 'noise', label: 'Шумка' }
+      { id: 'polish', label: L.text('Полировка') },
+      { id: 'noise', label: L.text('Шумка') }
     ];
     const matchSpec = (bay) => {
       if (plannerSpecFilter === 'all') return true;
@@ -1724,7 +1751,7 @@
     const mastersList = MASTERS_LIST.length ? MASTERS_LIST : ['Артём Громов', 'Денис Кравцов', 'Максим Лебедев'];
     const masterPillsHtml = mastersList.map((m, idx) => {
       const act = plannerMasterFilter === m;
-      return `<button type="button" class="fl-tl-av${act ? ' is-active' : ''}" data-pl-master="${esc(m)}" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};" title="Фильтр: ${esc(m)}">${esc(getInitials2(m))}</button>`;
+      return L.ui`<button type="button" class="fl-tl-av${act ? ' is-active' : ''}" data-pl-master="${esc(m)}" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};" title="Фильтр: ${esc(L.display(m))}">${esc(L.display(getInitials2(m)))}</button>`;
     }).join('');
 
     const rowsHtml = filteredBays.map((bay) => {
@@ -1741,7 +1768,15 @@
           return { order: o, startDay, span, startCol, endCol };
         })
         .filter((b) => b.endCol > 0 && b.startCol < totalDays)
-        .sort((a, b) => a.startCol - b.startCol);
+        .sort((a, b) => a.startCol - b.startCol || (a.order.slot?.start || 0) - (b.order.slot?.start || 0));
+
+      // Keep several visits on the same day independently selectable in the day grid.
+      const trackEnds = [];
+      for (const visit of bookings) {
+        const freeTrack = trackEnds.findIndex(end=>end<=visit.startCol);
+        visit.track = freeTrack<0 ? trackEnds.length : freeTrack;
+        trackEnds[visit.track] = visit.endCol;
+      }
 
       const isFree = bookings.length === 0;
       const itemsHtml = bookings.map((blk, bIdx) => {
@@ -1756,19 +1791,22 @@
         const endDateStr = addDaysStr(blk.startDay, blk.span - 1);
         const isFuture = blk.startCol > scrubColIdx;
         const isDone = blk.endCol <= scrubColIdx;
-        const rangeLbl = `${fmtShortRuDay(blk.startDay)} - ${fmtShortRuDay(endDateStr)} · ${blk.span} ${dayWord(blk.span)}`;
-        const title = isForeign ? `Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
+        const appointment = blk.order.slot;
+        const rangeLbl = blk.span===1 && appointment
+          ? `${fmtShortRuDay(blk.startDay)} · ${Studio.clock(appointment.start)}–${Studio.clock(appointment.end)}`
+          : `${fmtShortRuDay(blk.startDay)} - ${fmtShortRuDay(endDateStr)} · ${blk.span} ${dayWord(blk.span)}`;
+        const title = isForeign ? L.ui`Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
 
         // Dependency connector line to next booking in same bay
         const nextBlk = bookings[bIdx + 1];
         let connHtml = '';
-        if (nextBlk && nextBlk.startCol >= visEnd) {
+        if (trackEnds.length===1 && nextBlk && nextBlk.startCol >= visEnd) {
           const cLeft = (visEnd / totalDays) * 100;
           const cWidth = Math.max(0.6, ((Math.min(totalDays, nextBlk.startCol) - visEnd) / totalDays) * 100);
           connHtml = `<span class="fl-gantt-conn" style="left:${cLeft.toFixed(2)}%;width:${cWidth.toFixed(2)}%;--bar-c:${bayColor};" aria-hidden="true"></span>`;
         }
         const diamondLeft = Math.min(99.2, ((visEnd / totalDays) * 100));
-        const showDiamond = bIdx === bookings.length - 1;
+        const showDiamond = trackEnds.length===1 && bIdx === bookings.length - 1;
 
         return `
           ${connHtml}
@@ -1776,13 +1814,13 @@
                data-tl-order="${esc(blk.order.id)}"
                data-bay-id="${bay.id}"
                data-start-day="${esc(blk.startDay)}"
-               data-span="${blk.span}"
+               data-span="${blk.span}" data-track="${blk.track}"
                data-start-col="${blk.startCol}"
-               style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;--bar-c:${bayColor};"
-               title="${esc(title)} · ${rangeLbl}">
+               style="top:${32+44*blk.track}px;left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;--bar-c:${bayColor};"
+               title="${esc(L.display(title))} · ${rangeLbl}">
             ${!isForeign ? '<span class="fl-gantt-handle is-left" data-drag-mode="resize-l" aria-hidden="true"></span>' : ''}
-            <span class="fl-gantt-av" style="background:${avBg};">${esc(getInitials2(blk.order.masterName || 'М'))}</span>
-            <span class="fl-gantt-title">${esc(title)}</span>
+            <span class="fl-gantt-av" style="background:${avBg};">${esc(L.display(getInitials2(blk.order.masterName || L.text('М'))))}</span>
+            <span class="fl-gantt-title">${esc(L.display(title))}</span>
             <span class="fl-gantt-end">${isDone ? '✓' : (isFuture ? '◔' : `${prog.done}/${prog.total}`)}</span>
             ${!isForeign ? '<span class="fl-gantt-handle is-right" data-drag-mode="resize-r" aria-hidden="true"></span>' : ''}
             <span class="fl-gantt-tip mono">${esc(rangeLbl)}</span>
@@ -1792,7 +1830,7 @@
       }).join('');
 
       const freeSlotBtn = isFree
-        ? `<button type="button" class="fl-gantt-empty" data-tl-book-bay="${bay.id}" data-day="${esc(scrubDateStr)}" style="--bar-c:${bayColor};">+ Записать в ${esc(bay.name)}</button>`
+        ? L.ui`<button type="button" class="fl-gantt-empty" data-tl-book-bay="${bay.id}" data-day="${esc(scrubDateStr)}" style="--bar-c:${bayColor};">+ Записать в ${esc(L.display(bay.name))}</button>`
         : '';
 
       const dayColsBg = axisDays.map((d) => `<span class="${d.isWeekend ? 'is-wknd' : ''}${d.isToday ? ' is-today-col' : ''}" data-click-bay="${bay.id}" data-click-day="${esc(d.dStr)}"></span>`).join('');
@@ -1802,12 +1840,12 @@
           <div class="fl-tl-bay">
             <div class="fl-tl-bay-top">
               <span class="fl-tl-dot" style="background:${isFree ? 'rgba(255,255,255,0.22)' : bayColor};"></span>
-              <strong>${esc(bay.name)}</strong>
+              <strong>${esc(L.display(bay.name))}</strong>
             </div>
-            <span class="fl-tl-spec">${esc(bay.spec)}</span>
-            <span class="fl-tl-meta">${isFree ? 'Свободен' : `${bookings.length} в плане · до ${fmtShortRuDay(addDaysStr(bookings[bookings.length - 1].startDay, bookings[bookings.length - 1].span - 1))}`}</span>
+            <span class="fl-tl-spec">${esc(L.display(bay.spec))}</span>
+            <span class="fl-tl-meta">${isFree ? L.text('Свободен') : L.ui`${bookings.length} в плане · до ${fmtShortRuDay(addDaysStr(winStartStr, Math.max(...trackEnds)-1))}`}</span>
           </div>
-          <div class="fl-tl-lane" data-lane-bay="${bay.id}">
+          <div class="fl-tl-lane" data-lane-bay="${bay.id}" style="height:${64+44*Math.max(0,trackEnds.length-1)}px">
             <div class="fl-tl-gridlines" style="--cols:${totalDays};">${dayColsBg}</div>
             ${itemsHtml}
             ${freeSlotBtn}
@@ -1823,7 +1861,7 @@
       </div>`
     )).join('');
 
-    wrap.innerHTML = `
+    wrap.innerHTML = L.ui`
       <div class="fl-tl-head">
         <div class="fl-tl-head-left">
           <div class="section-title" style="margin:0;">Расписание боксов</div>
@@ -1833,8 +1871,8 @@
           <div class="fl-tl-avatars" role="group" aria-label="Фильтр по мастеру">
             ${masterPillsHtml}
           </div>
-          ${isScrubbed ? '<button type="button" class="fl-tl-action-btn" id="btn-pl-reset-now">↺ К сегодня</button>' : ''}
-          <button type="button" class="fl-tl-action-btn${plannerPlayTimer ? ' is-playing' : ''}" id="btn-pl-play">${plannerPlayTimer ? '❚❚ Пауза' : '▷ Проиграть план'}</button>
+          ${isScrubbed ? L.ui('<button type="button" class="fl-tl-action-btn" id="btn-pl-reset-now">↺ К сегодня</button>') : ''}
+          <button type="button" class="fl-tl-action-btn${plannerPlayTimer ? ' is-playing' : ''}" id="btn-pl-play">${plannerPlayTimer ? L.text('❚❚ Пауза') : L.text('▷ Проиграть план')}</button>
           <div class="seg-pills">
             <button type="button" class="seg-btn ${plannerHorizon === 14 ? 'is-active' : ''}" data-pl-horizon="14">2 недели</button>
             <button type="button" class="seg-btn ${plannerHorizon === 28 ? 'is-active' : ''}" data-pl-horizon="28">4 недели</button>
@@ -1844,7 +1882,7 @@
 
       <div class="planner-filters" style="margin-bottom:10px;">
         ${filterMap.map((f) => `<button type="button" class="pf-chip ${plannerSpecFilter === f.id ? 'is-active' : ''}" data-pl-spec="${f.id}">${f.label}</button>`).join('')}
-        ${plannerMasterFilter !== 'all' ? `<button type="button" class="pf-chip is-active" id="btn-pl-clear-master">Мастер: ${esc(plannerMasterFilter)} ×</button>` : ''}
+        ${plannerMasterFilter !== 'all' ? L.ui`<button type="button" class="pf-chip is-active" id="btn-pl-clear-master">Мастер: ${esc(plannerMasterFilter)} ×</button>` : ''}
       </div>
 
       <div class="fl-tl-scroll">
@@ -1854,7 +1892,7 @@
             <div class="fl-tl-days" id="fl-tl-axis-track" style="--cols:${totalDays};">
               ${weekHeadersHtml}
               <button type="button" class="fl-tl-scrubber mono" id="fl-tl-scrubber" style="left:${scrubPct.toFixed(2)}%;" title="Потяните дату по графику">
-                ${isScrubbed ? esc(fmtShortRuDay(scrubDateStr)) : 'Сегодня'}
+                ${isScrubbed ? esc(fmtShortRuDay(scrubDateStr)) : L.text('Сегодня')}
               </button>
             </div>
           </div>
@@ -1930,7 +1968,7 @@
             const pct = ((colIdx + 0.5) / totalDays) * 100;
             const dStr = addDaysStr(todayStr, nextOff);
             scrubber.style.left = pct.toFixed(2) + '%';
-            scrubber.textContent = nextOff === 0 ? 'Сегодня' : fmtShortRuDay(dStr);
+            scrubber.textContent = nextOff === 0 ? L.text('Сегодня') : fmtShortRuDay(dStr);
             const line = wrap.querySelector('#fl-tl-marker-line');
             if (line) line.style.left = `calc(180px + (100% - 180px) * ${(pct / 100).toFixed(4)})`;
           }
@@ -1969,7 +2007,7 @@
 
         // Collect sibling pills in the same bay that follow this order for live cascade preview
         const followingPills = [...lane.querySelectorAll('.fl-gantt-pill')]
-          .filter((el) => el !== pill && Number(el.dataset.startCol) >= origStartCol)
+          .filter((el) => el !== pill && el.dataset.track === pill.dataset.track && Number(el.dataset.startCol) >= origStartCol)
           .sort((a, b) => Number(a.dataset.startCol) - Number(b.dataset.startCol))
           .map((el) => ({
             el,
@@ -2071,7 +2109,7 @@
           saveState();
           renderAll();
           const newEndDay = addDaysStr(newStartDay, curSpan - 1);
-          const pushNote = pushedCount > 0 ? ` (сдвинуто далее: ${pushedCount})` : '';
+          const pushNote = pushedCount > 0 ? L.ui` (сдвинуто далее: ${pushedCount})` : '';
           toast(`${ord.carModel}: ${fmtShortRuDay(newStartDay)} - ${fmtShortRuDay(newEndDay)} (${curSpan} ${dayWord(curSpan)})${pushNote}`);
         };
 
@@ -2114,7 +2152,7 @@
     const lowCount = rolls.filter(r => r.left <= 6).length;
 
     kpi.className = 'fl-rolls-hero-wrap';
-    kpi.innerHTML = `
+    kpi.innerHTML = L.ui`
       <div class="fl-hero-banner fl-rolls-hero">
         <div class="fl-rolls-hero-top">
           <div>
@@ -2138,7 +2176,7 @@
             <span><i class="dot-act"></i>Резерв ${resPct}%</span>
             <span><i class="dot-q"></i>Списано ${Math.max(0, 100 - availPct - resPct)}%</span>
           </div>
-          <div class="fl-hero-right">${lowCount ? `Пора пополнить: ${lowCount} рул.` : `${rolls.length} активных рулонов`}</div>
+          <div class="fl-hero-right">${lowCount ? L.ui`Пора пополнить: ${lowCount} рул.` : L.ui`${rolls.length} активных рулонов`}</div>
         </div>
       </div>
     `;
@@ -2151,12 +2189,12 @@
       card.dataset.rollId = r.id;
       card.tabIndex = -1;
       card.setAttribute('aria-label', r.name);
-      card.innerHTML = `
+      card.innerHTML = L.ui`
         <div class="roll-card-head">${rollLabel(u)}</div>
         <div class="field-row" style="margin-top:4px;">
           <div class="field" style="margin:0;">
             <label>Закупка за 1 пог. м (₽)</label>
-            <input type="number" class="input mono" data-roll-cost="${esc(r.id)}" value="${r.costPerM}" />
+            <input type="number" class="input mono" data-roll-cost="${esc(r.id)}" step="0.01" value="${L.input(r.costPerM)}" />
           </div>
           <div class="field" style="margin:0;">
             <label>Длина рулона (м)</label>
@@ -2166,10 +2204,10 @@
         <div style="font-size:12px;color:var(--muted);">Доступный остаток на сумму <strong class="mono" style="color:var(--ink);">${rub(u.left * (Number(r.costPerM) || 0))}</strong></div>
       `;
       card.querySelector('[data-roll-cost]').onchange = (e) => {
-        r.costPerM = Number(e.target.value) || 0;
+        r.costPerM = L.base(e.target.value,r.costPerM);
         saveState();
         renderAll();
-        toast(`Закупочная цена «${r.brand}» обновлена: ${rub(r.costPerM)}/м`);
+        toast(L.ui`Закупочная цена «${r.brand}» обновлена: ${rub(r.costPerM)}/м`);
       };
       card.querySelector('[data-roll-total]').onchange = (e) => {
         r.totalM = Number(e.target.value) || 15;
@@ -2197,35 +2235,35 @@
 
   function orderOverview(o, econ, owner, master) {
     const slot = o.bayId ? Studio.slot(o) : null;
-    const when = slot ? new Date(slot.day).toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'})
+    const when = slot ? new Date(slot.day).toLocaleDateString(L.locale,{day:'numeric',month:'short',timeZone:'UTC'})
       + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end) : '';
     const canBook = !Studio.finished(o);
-    return `<section class="drawer-section order-brief" data-panel="summary">
-      <div class="order-services">${esc((o.services || []).join(' · ') || 'Услуга не указана')}</div>
-      <div class="brief-line"><span>Клиент</span><strong>${esc(master ? o.clientName.split(' ')[0] : o.clientName)}</strong></div>
-      <div class="brief-line"><span>Мастер</span><strong>${esc(o.masterName || 'Не назначен')}</strong></div>
-      <div class="brief-line"><span>Выдача</span><strong>${esc(o.dueDate || 'Уточнить')}</strong></div>
+    return L.ui`<section class="drawer-section order-brief" data-panel="summary">
+      <div class="order-services">${esc(L.display((o.services || []).join(' · ') || L.text('Услуга не указана')))}</div>
+      <div class="brief-line"><span>Клиент</span><strong>${esc(L.display(master ? o.clientName.split(' ')[0] : o.clientName))}</strong></div>
+      <div class="brief-line"><span>Мастер</span><strong>${esc(L.display(o.masterName || 'Не назначен'))}</strong></div>
+      <div class="brief-line"><span>Выдача</span><strong>${esc(L.display(o.dueDate || 'Уточнить'))}</strong></div>
       ${canBook ? `<button type="button" class="book-link btn ${slot ? 'btn-ghost' : 'btn-primary'}" data-section-link="booking">
-        ${overviewIcon('calendar')} ${slot ? `<span>Бокс ${o.bayId}<small>${esc(when)}</small></span>Изменить` : 'Записать в бокс'}
+        ${overviewIcon('calendar')} ${slot ? L.ui`<span>Бокс ${o.bayId}<small>${esc(when)}</small></span>Изменить` : L.text('Записать в бокс')}
       </button>` : ''}
-      ${master ? '' : `<div class="brief-money">
+      ${master ? '' : L.ui`<div class="brief-money">
         <button type="button" data-section-link="payment"><span>К оплате ${overviewIcon('arrow')}</span><strong>${rub(Studio.due(o))}</strong></button>
-        ${owner ? `<button type="button" data-section-link="econ"><span>Маржа ${overviewIcon('arrow')}</span><strong>${econ.price ? rub(econ.profit) : 'Нет цены'}</strong></button>` : ''}
+        ${owner ? L.ui`<button type="button" data-section-link="econ"><span>Маржа ${overviewIcon('arrow')}</span><strong>${econ.price ? rub(econ.profit) : L.text('Нет цены')}</strong></button>` : ''}
       </div>`}
     </section>`;
   }
 
   function marginBreakdown(o, econ) {
     const costs = [
-      ['Стоимость заказа',econ.price],['Работа мастера (' + o.masterPct + '%)',econ.masterPay],
-      ['Плёнка',econ.filmCost],['Расходники',econ.cons],
-      ['Налог (' + econ.taxPct + '%)',econ.taxAmount],['Бонусы',Number(o.bonusRedeemed)||0]
+      [L.text('Стоимость заказа'),econ.price],[L.text('Работа мастера (') + o.masterPct + '%)',econ.masterPay],
+      [L.text('Плёнка'),econ.filmCost],[L.text('Расходники'),econ.cons],
+      [L.text('Налог (') + econ.taxPct + '%)',econ.taxAmount],[L.text('Бонусы'),Number(o.bonusRedeemed)||0]
     ];
-    return `<section class="drawer-section margin-view" data-panel="econ">
+    return L.ui`<section class="drawer-section margin-view" data-panel="econ">
       <span>Маржа заказа</span>
-      <h3>${econ.price ? rub(econ.profit) + ' · ' + econ.marginPct + '%' : 'Стоимость не указана'}</h3>
+      <h3>${econ.price ? rub(econ.profit) + ' · ' + econ.marginPct + '%' : L.text('Стоимость не указана')}</h3>
       ${costs.filter(([,v],i)=>i<4||v).map(([label,v],i) =>
-        `<div class="brief-line"><span>${esc(label)}</span><strong>${i && v ? '−' : ''}${rub(v)}</strong></div>`).join('')}
+        `<div class="brief-line"><span>${esc(L.display(label))}</span><strong>${i && v ? '−' : ''}${rub(v)}</strong></div>`).join('')}
     </section>`;
   }
 
@@ -2233,7 +2271,7 @@
     const o = state.orders.find((x) => x.id === orderId);
     if (!o) return;
     if (isMasterMode() && o.masterName !== activeMasterName) {
-      toast(`Доступ ограничен: наряд закреплён за мастером ${o.masterName || 'не назначен'}`);
+      toast(L.ui`Доступ ограничен: наряд закреплён за мастером ${o.masterName || L.text('не назначен')}`);
       return;
     }
     activeOrderId = orderId;
@@ -2264,13 +2302,13 @@
     const svcJoined = (o.services || []).join(' ').toLowerCase();
     const upsells = UPSELL_CATALOG.filter((u) => !svcJoined.includes(u.key)).slice(0, 2);
 
-    const rollOptions = '<option value="">Без плёнки (полировка / шумка)</option>' +
+    const rollOptions = L.ui('<option value="">Без плёнки (полировка / шумка)</option>') +
       (state.rolls || []).map((r) => {
         const u = getRollUsage(r.id);
         const label = !ownerMode
-          ? `${r.name} (остаток ${u.left} м)`
-          : `${r.name}: ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
-        return `<option value="${esc(r.id)}" ${o.rollId === r.id ? 'selected' : ''}>${esc(label)}</option>`;
+          ? L.ui`${L.display(r.name)} (остаток ${u.left} м)`
+          : L.ui`${L.display(r.name)}: ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
+        return `<option value="${esc(r.id)}" ${o.rollId === r.id ? 'selected' : ''}>${esc(L.display(label))}</option>`;
       }).join('');
 
     const imageSrc = resolveCarImage(o);
@@ -2279,18 +2317,18 @@
     const previousSection = sameOrder && drawer.dataset.section;
     const expanded = sameOrder ? [...drawer.querySelectorAll('details[open][data-fold]')].map(el=>el.dataset.fold) : [];
     drawer.dataset.order = o.id;
-    drawer.innerHTML = `
+    drawer.innerHTML = L.ui`
       <div class="drawer-head">
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="mono" style="color:var(--accent);font-weight:700;">#${esc(displayNumber(o))}</span>
             <span class="pill pill-ok">${esc(stageNames[o.stage])}</span>
             ${o.bitrixId ? `<span class="pill pill-vip">Bitrix24 #${esc(o.bitrixId)}</span>` : ''}
-            ${masterMode ? '<span class="pill pill-vip">Режим мастера</span>' : ''}
-            ${managerMode ? '<span class="pill pill-vip">Режим менеджера</span>' : ''}
+            ${masterMode ? L.ui('<span class="pill pill-vip">Режим мастера</span>') : ''}
+            ${managerMode ? L.ui('<span class="pill pill-vip">Режим менеджера</span>') : ''}
           </div>
           <h2 class="page-title" style="font-size:20px;margin-top:4px;">${esc(o.carModel)}</h2>
-          <p class="page-sub">${o.carColor && o.carColor !== 'Уточнить при приёмке' ? esc(o.carColor) + ' · ' : ''}<span class="mono">${esc(o.carPlate || '')}</span>${o.carVin ? ` · VIN <span class="mono">${esc(o.carVin)}</span>` : ''}</p>
+          <p class="page-sub">${o.carColor && o.carColor !== 'Уточнить при приёмке' ? esc(L.display(o.carColor)) + ' · ' : ''}<span class="mono">${esc(o.carPlate || '')}</span>${o.carVin ? ` · VIN <span class="mono">${esc(o.carVin)}</span>` : ''}</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-drawer">Закрыть</button>
       </div>
@@ -2302,10 +2340,10 @@
 
       <div class="drawer-jumps" aria-label="Разделы карточки">
         <button type="button" class="dj-pill" data-dj="summary">Заказ</button>
-        ${Studio.finished(o) ? '' : '<button type="button" class="dj-pill" data-dj="booking">Запись</button>'}
+        ${Studio.finished(o) ? '' : L.ui('<button type="button" class="dj-pill" data-dj="booking">Запись</button>')}
         <button type="button" class="dj-pill" data-dj="work">Работы</button>
-        ${masterMode ? '' : '<button type="button" class="dj-pill" data-dj="payment">Оплата</button>'}
-        <button type="button" class="dj-pill" data-dj="econ">${masterMode ? 'Плёнка' : managerMode ? 'Бонусы' : 'Маржа'}</button>
+        ${masterMode ? '' : L.ui('<button type="button" class="dj-pill" data-dj="payment">Оплата</button>')}
+        <button type="button" class="dj-pill" data-dj="econ">${masterMode ? L.text('Плёнка') : managerMode ? L.text('Бонусы') : L.text('Маржа')}</button>
       </div>
 
       ${orderOverview(o,econ,ownerMode,masterMode)}
@@ -2327,7 +2365,7 @@
             <select id="dr-master" class="input" ${masterMode ? 'disabled' : ''}>
               <option value="Не назначен" ${(!o.masterName || o.masterName === 'Не назначен') ? 'selected' : ''}>Не назначен</option>
               ${[...new Set([...MASTERS_LIST, o.masterName].filter((m) => m && m !== 'Не назначен'))]
-                .map((m) => `<option value="${esc(m)}" ${o.masterName === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                .map((m) => `<option value="${esc(m)}" ${o.masterName === m ? 'selected' : ''}>${esc(L.display(m))}</option>`).join('')}
             </select>
           </div>
           <div class="field">
@@ -2342,7 +2380,7 @@
           </div>
           <div class="field">
             <label>Телефон</label>
-            <input id="dr-phone" class="input mono" value="${esc(masterMode ? 'Скрыто (режим мастера)' : o.clientPhone)}" ${masterMode ? 'disabled' : ''} />
+            <input id="dr-phone" class="input mono" value="${esc(masterMode ? L.text('Скрыто (режим мастера)') : o.clientPhone)}" ${masterMode ? 'disabled' : ''} />
           </div>
         </div>
         ${masterMode ? '' : '<div id="dr-ops-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>'}
@@ -2352,15 +2390,15 @@
             ${(o.services || []).map((s, i) => `
               <span class="tag" style="display:inline-flex;align-items:center;gap:5px;">
                 ${esc(s)}
-                ${masterMode ? '' : `<button type="button" data-del-svc="${i}" style="border:none;background:none;color:var(--danger);padding:0;font-weight:700;line-height:1;" title="Убрать услугу">×</button>`}
+                ${masterMode ? '' : L.ui`<button type="button" data-del-svc="${i}" style="border:none;background:none;color:var(--danger);padding:0;font-weight:700;line-height:1;" title="Убрать услугу">×</button>`}
               </span>
-            `).join('') || '<span class="page-sub">Услуги не выбраны</span>'}
+            `).join('') || L.ui('<span class="page-sub">Услуги не выбраны</span>')}
           </div>
-          ${masterMode ? '' : `
+          ${masterMode ? '' : L.ui`
             <div style="display:flex;gap:6px;">
               <select id="dr-add-svc" class="input" style="flex:1;">
                 <option value="">+ Добавить услугу из прайса...</option>
-                ${CALC_SERVICES.map((s) => `<option value="${esc(s.title)}|${s.base}">${esc(s.title)} (+${rub(s.base)})</option>`).join('')}
+                ${CALC_SERVICES.map((s) => `<option value="${esc(s.title)}|${s.base}">${esc(L.display(s.title))} (+${rub(s.base)})</option>`).join('')}
               </select>
             </div>
           `}
@@ -2372,28 +2410,28 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-ghost btn-sm" id="btn-open-tracker">Трекер статуса для клиента</button>
-            ${masterMode ? '' : '<button type="button" class="btn btn-ghost btn-sm" id="btn-print-act">Печать / PDF Акт приёмки</button>'}
-            ${masterMode ? '' : '<button type="button" class="btn btn-live btn-sm" id="btn-ask-review">Запросить отзыв (2ГИС / Яндекс)</button>'}
+            ${masterMode ? '' : L.ui('<button type="button" class="btn btn-ghost btn-sm" id="btn-print-act">Печать / PDF Акт приёмки</button>')}
+            ${masterMode ? '' : L.ui('<button type="button" class="btn btn-live btn-sm" id="btn-ask-review">Запросить отзыв (2ГИС / Яндекс)</button>')}
           </div>
-          ${ownerMode ? '<button type="button" class="btn btn-danger btn-sm" id="btn-delete-order">Удалить заказ</button>' : ''}
+          ${ownerMode ? L.ui('<button type="button" class="btn btn-danger btn-sm" id="btn-delete-order">Удалить заказ</button>') : ''}
         </div>
         </details>
       </div>
 
-      ${masterMode?'':`<section class="drawer-section" data-panel="payment">
+      ${masterMode?'':L.ui`<section class="drawer-section" data-panel="payment">
         <div class="brief-line"><span>Стоимость заказа</span><strong>${rub(o.price)}</strong></div>
         <div class="brief-line"><span>Оплачено</span><strong>${rub(o.prepayment || 0)}</strong></div>
-        ${o.bonusRedeemed ? `<div class="brief-line"><span>Бонусами</span><strong>${rub(o.bonusRedeemed)}</strong></div>` : ''}
+        ${o.bonusRedeemed ? L.ui`<div class="brief-line"><span>Бонусами</span><strong>${rub(o.bonusRedeemed)}</strong></div>` : ''}
         <button type="button" class="btn btn-ghost btn-sm" data-section-link="econ">Изменить сумму и оплату</button>
       </section>
       <div class="drawer-section payments-row" data-panel="payment">
         <div><span class="page-sub">Осталось оплатить</span><strong class="mono">${rub(Studio.due(o))}</strong></div>
-        <button type="button" class="btn btn-primary btn-sm" id="pay-remainder" ${Studio.due(o)?'':'disabled'}>${Studio.due(o)?'Внести остаток':'Оплачено'}</button>
-        ${o.payments?.length?`<details><summary>История платежей</summary>${o.payments.map(p=>'<p>'+new Date(p.at).toLocaleString('ru-RU')+' · '+rub(p.amount)+'</p>').join('')}</details>`:''}
+        <button type="button" class="btn btn-primary btn-sm" id="pay-remainder" ${Studio.due(o)?'':'disabled'}>${Studio.due(o)?L.text('Внести остаток'):L.text('Оплачено')}</button>
+        ${o.payments?.length?L.ui`<details><summary>История платежей</summary>${o.payments.map(p=>'<p>'+new Date(p.at).toLocaleString(L.locale)+' · '+rub(p.amount)+'</p>').join('')}</details>`:''}
       </div>`}
       ${masterMode ? '' : '<div id="dr-ops-comms" data-panel="summary"></div>'}
 
-      ${masterMode ? `
+      ${masterMode ? L.ui`
         <div class="drawer-section" data-panel="econ">
           <div class="section-title">
             <span>Фактический расход плёнки (вносит мастер)</span>
@@ -2420,11 +2458,11 @@
             </div>
             <div style="text-align:right;">
               <div style="font-size:11.5px;color:var(--live);">Ваша выплата</div>
-              <div class="mono" style="font-size:18px;font-weight:800;color:var(--live);">${Number(o.price) > 0 ? rub(econ.masterPay) : 'Укажет владелец'}</div>
+              <div class="mono" style="font-size:18px;font-weight:800;color:var(--live);">${Number(o.price) > 0 ? rub(econ.masterPay) : L.text('Укажет владелец')}</div>
             </div>
           </div>
         </div>
-      ` : managerMode ? `
+      ` : managerMode ? L.ui`
         <div class="drawer-section" data-panel="econ">
           <div class="section-title">
             <span>Оплата клиента и бонусы</span>
@@ -2441,16 +2479,16 @@
           <div class="field-row" style="margin-bottom:10px;">
             <div class="field" style="margin:0;">
               <label>Сумма клиенту (₽)</label>
-              <input id="ec-price" class="input mono" type="number" value="${o.price}" />
+              <input id="ec-price" class="input mono" type="number" step="0.01" value="${L.input(o.price)}" />
             </div>
             <div class="field" style="margin:0;">
               <label>Всего оплачено (₽)</label>
-              <input id="ec-prepay" class="input mono" type="number" value="${o.prepayment || 0}" />
+              <input id="ec-prepay" class="input mono" type="number" step="0.01" value="${L.input(o.prepayment)}" />
             </div>
           </div>
           <div class="econ-summary">
             <div>
-              <div style="font-size:12px;color:var(--ink-2);">Оплачено: <strong class="mono">${rub(o.prepayment || 0)}</strong>${Number(o.bonusRedeemed) > 0 ? ` · Бонусы: <strong class="mono" style="color:var(--live);">−${rub(o.bonusRedeemed)}</strong>` : ''}</div>
+              <div style="font-size:12px;color:var(--ink-2);">Оплачено: <strong class="mono">${rub(o.prepayment || 0)}</strong>${Number(o.bonusRedeemed) > 0 ? L.ui` · Бонусы: <strong class="mono" style="color:var(--live);">−${rub(o.bonusRedeemed)}</strong>` : ''}</div>
               <div style="font-size:12px;color:var(--muted);">Себестоимость плёнки и чистая прибыль доступны только владельцу</div>
             </div>
             <div style="text-align:right;">
@@ -2460,12 +2498,12 @@
           </div>
           <div id="dr-ops-loyalty"></div>
         </div>
-      ` : `
+      ` : L.ui`
         ${marginBreakdown(o,econ)}
         <div class="drawer-section" data-panel="econ">
           <div class="section-title">
             <span>Стоимость и расходы</span>
-            <span class="page-sub" style="margin:0;">${esc(econ.rollName)}</span>
+            <span class="page-sub" style="margin:0;">${esc(L.display(econ.rollName))}</span>
           </div>
           <div class="field">
             <label>Рулон со склада</label>
@@ -2474,7 +2512,7 @@
           <div class="econ-grid">
             <div class="field" style="margin:0;">
               <label>Сумма (₽)</label>
-              <input id="ec-price" class="input mono" type="number" value="${o.price}" />
+              <input id="ec-price" class="input mono" type="number" step="0.01" value="${L.input(o.price)}" />
             </div>
             <div class="field" style="margin:0;">
               <label>Плёнка (м)</label>
@@ -2492,17 +2530,17 @@
           <div class="field-row" style="margin-bottom:10px;">
             <div class="field" style="margin:0;">
               <label>Прочие расходники (₽)</label>
-              <input id="ec-cons" class="input mono" type="number" value="${o.consumablesCost || 0}" />
+              <input id="ec-cons" class="input mono" type="number" step="0.01" value="${L.input(o.consumablesCost)}" />
             </div>
             <div class="field" style="margin:0;">
               <label>Всего оплачено (₽)</label>
-              <input id="ec-prepay" class="input mono" type="number" value="${o.prepayment || 0}" />
+              <input id="ec-prepay" class="input mono" type="number" step="0.01" value="${L.input(o.prepayment)}" />
             </div>
           </div>
           <div class="econ-summary">
             <div>
-              <div style="font-size:12px;color:var(--ink-2);">Плёнка: <strong class="mono">${econ.totalMeters} м × ${rub(econ.costPerM)} = ${rub(econ.filmCost)}</strong></div>
-              <div style="font-size:12px;color:var(--muted);">Мастеру (${o.masterPct}%): <strong class="mono">${rub(econ.masterPay)}</strong>${Number(o.bonusRedeemed) > 0 ? ` · Бонусы: <strong class="mono" style="color:var(--live);">−${rub(o.bonusRedeemed)}</strong>` : ''} · Остаток с клиента: <strong class="mono" style="color:var(--ink);">${rub(Math.max(0, (Number(o.price) || 0) - (Number(o.prepayment) || 0) - (Number(o.bonusRedeemed) || 0)))}</strong></div>
+              <div style="font-size:12px;color:var(--ink-2);">Плёнка: <strong class="mono">${metres.format(econ.totalMeters)} м × ${rub(econ.costPerM)} = ${rub(econ.filmCost)}</strong></div>
+              <div style="font-size:12px;color:var(--muted);">Мастеру (${o.masterPct}%): <strong class="mono">${rub(econ.masterPay)}</strong>${Number(o.bonusRedeemed) > 0 ? L.ui` · Бонусы: <strong class="mono" style="color:var(--live);">−${rub(o.bonusRedeemed)}</strong>` : ''} · Остаток с клиента: <strong class="mono" style="color:var(--ink);">${rub(Math.max(0, (Number(o.price) || 0) - (Number(o.prepayment) || 0) - (Number(o.bonusRedeemed) || 0)))}</strong></div>
             </div>
             <div style="text-align:right;">
               <div style="font-size:11.5px;color:var(--live);">Маржа (${econ.marginPct}%)</div>
@@ -2513,7 +2551,7 @@
         </div>
       `}
 
-      ${masterMode ? '' : `
+      ${masterMode ? '' : L.ui`
         <div class="drawer-section" id="dr-ai-section" data-panel="work">
           <div class="section-title">
             <span>ИИ-ассистент: отчёт или допродажа клиенту</span>
@@ -2522,7 +2560,7 @@
               <button type="button" class="btn btn-primary btn-sm" id="btn-ai-order-report">Отчёт «до / после»</button>
             </div>
           </div>
-          <div class="ai-box" id="dr-ai-output">${esc(o.lastAiReport || 'Нажмите «Отчёт «до / после»» или «Текст допродажи», чтобы за 2 секунды подготовить готовое сообщение клиенту.')}</div>
+          <div class="ai-box" id="dr-ai-output">${esc(o.lastAiReport || L.text('Нажмите «Отчёт «до / после»» или «Текст допродажи», чтобы за 2 секунды подготовить готовое сообщение клиенту.'))}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
             <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-ai-report">Скопировать текст</button>
           </div>
@@ -2553,14 +2591,14 @@
           </div>
         </div>
         ${photos.length
-          ? `<div class="photo-grid">${photos.map((p, i) => `
+          ? `<div class="photo-grid">${photos.map((p, i) => L.ui`
               <div class="photo-tile">
-                <img src="${esc(p.src)}" alt="${esc(p.tag)}" />
-                <span class="photo-tag">${esc(p.tag)}</span>
+                <img src="${esc(p.src)}" alt="${esc(L.display(p.tag))}" />
+                <span class="photo-tag">${esc(L.display(p.tag))}</span>
                 <button type="button" class="photo-del" data-del-photo="${i}" title="Удалить">×</button>
               </div>
             `).join('')}</div>`
-          : '<div class="page-sub">Загрузите фото до/после прямо с телефона мастера: они привяжутся к карточке автомобиля.</div>'}
+          : L.ui('<div class="page-sub">Загрузите фото до/после прямо с телефона мастера: они привяжутся к карточке автомобиля.</div>')}
       </div>
 
       <div class="drawer-section" data-panel="work">
@@ -2598,8 +2636,8 @@
             ${BODY_ZONES.map((z) => {
               const mark = defects[z.id] || '';
               return `<button type="button" class="zone-row zone-btn" data-zone="${esc(z.id)}" data-mark="${esc(mark)}">
-                <span>${esc(z.label)}</span>
-                <strong class="zone-badge">${esc(mark ? MARK_LABELS[mark] : '+ Отметить')}</strong>
+                <span>${esc(L.display(z.label))}</span>
+                <strong class="zone-badge">${esc(mark ? MARK_LABELS[mark] : L.text('+ Отметить'))}</strong>
               </button>`;
             }).join('')}
           </div>
@@ -2615,17 +2653,17 @@
       </div>
 
       ${masterMode ? '' : `
-        ${upsells.length ? `
+        ${upsells.length ? L.ui`
           <div class="drawer-section" data-panel="work">
             <div class="section-title">
               <span>Умная допродажа к этому авто</span>
               <span class="pill pill-vip">Нет в текущем заказе</span>
             </div>
-            ${upsells.map((u, idx) => `
+            ${upsells.map((u, idx) => L.ui`
               <div class="upsell-card">
                 <div>
-                  <div style="font-weight:700;font-size:13px;">${esc(u.title)} · <span class="mono" style="color:var(--accent);">+${rub(u.price)}</span></div>
-                  <div class="page-sub" style="margin:2px 0 0;">${esc(u.desc)}</div>
+                  <div style="font-weight:700;font-size:13px;">${esc(L.display(u.title))} · <span class="mono" style="color:var(--accent);">+${rub(u.price)}</span></div>
+                  <div class="page-sub" style="margin:2px 0 0;">${esc(L.display(u.desc))}</div>
                 </div>
                 <button type="button" class="btn btn-primary btn-sm" data-add-upsell="${idx}">+ Добавить</button>
               </div>
@@ -2694,9 +2732,13 @@
         const pctEl = drawer.querySelector('#ec-pct');
         if (clEl) o.clientName = clEl.value.trim() || o.clientName;
         if (phEl) o.clientPhone = phEl.value.trim();
-        if (prEl) o.price = Number(prEl.value) || 0;
-        if (consEl) o.consumablesCost = Number(consEl.value) || 0;
-        if (prepayEl) o.prepayment = Number(prepayEl.value) || 0;
+        if (prEl) o.price = L.base(prEl.value,o.price);
+        if (consEl) o.consumablesCost = L.base(consEl.value,o.consumablesCost);
+        if (prepayEl) {
+          const balance = Number(o.price) - Number(o.bonusRedeemed || 0);
+          o.prepayment = Number(prepayEl.value) === L.input(balance) && (ev?.target===prepayEl || !ev)
+            ? balance : L.base(prepayEl.value,o.prepayment);
+        }
         if (pctEl) o.masterPct = Number(pctEl.value) || 0;
       }
       if(!requireValid(o)){Object.assign(o,snap);renderOrderDrawer(o);return}
@@ -2714,20 +2756,20 @@
 
         renderAll();
         if (activeOrderId === o.id) renderOrderDrawer(o);
-        toast(`Откатили правку по ${o.carModel}`);
+        toast(L.ui`Откатили правку по ${o.carModel}`);
       };
       if (booking) {
         showOrderSection(drawer, 'summary');
         confirmed.then(ok => {
-          if (ok && activeOrderId === o.id) toast(o.bayId ? 'Запись сохранена · Бокс ' + o.bayId : 'Запись снята', undoEdit);
+          if (ok && activeOrderId === o.id) toast(o.bayId ? L.text('Запись сохранена · Бокс ') + o.bayId : L.text('Запись снята'), undoEdit);
         });
       } else if (prevStage !== o.stage) {
         const stObj = STAGES.find((s) => s.id === o.stage);
         toast(`${o.carModel} → ${stObj ? stObj.label : o.stage}`, undoEdit);
       } else if (masterMode && (mEl || wEl)) {
-        toast(`Списано ${calcOrderEcon(o).totalMeters} м плёнки`, undoEdit);
+        toast(L.ui`Списано ${calcOrderEcon(o).totalMeters} м плёнки`, undoEdit);
       } else if (snap.filmMeters !== o.filmMeters || snap.price !== o.price || snap.masterName !== o.masterName) {
-        CrmSync.confirmed().then(ok=>{if(ok)toast(`Сохранено: ${o.carModel}`,undoEdit)});
+        CrmSync.confirmed().then(ok=>{if(ok)toast(L.ui`Сохранено: ${o.carModel}`,undoEdit)});
       }
     };
 
@@ -2738,7 +2780,7 @@
     drawer.querySelector('[data-save-booking]').onclick = persistChange;
     const finalPay=drawer.querySelector('#pay-remainder');
     if(finalPay)finalPay.onclick=()=>{
-      drawer.querySelector('#ec-prepay').value=Number(o.prepayment||0)+Studio.due(o);
+      drawer.querySelector('#ec-prepay').value=L.input(Number(o.prepayment||0)+Studio.due(o));
       persistChange();
     };
 
@@ -2751,13 +2793,13 @@
 
         renderAll();
         renderOrderDrawer(o);
-        toast(`Убрана услуга: ${removed}`, () => {
+        toast(L.ui`Убрана услуга: ${removed}`, () => {
           o.services.splice(idx, 0, removed);
           saveState();
 
           renderAll();
           if (activeOrderId === o.id) renderOrderDrawer(o);
-          toast(`Вернули услугу: ${removed}`);
+          toast(L.ui`Вернули услугу: ${removed}`);
         });
       };
     });
@@ -2782,7 +2824,7 @@
 
           renderAll();
           if (activeOrderId === o.id) renderOrderDrawer(o);
-          toast('Услуга отменена');
+          toast(L.text('Услуга отменена'));
         });
       };
     }
@@ -2790,20 +2832,20 @@
     const delOrderBtn = drawer.querySelector('#btn-delete-order');
     if (delOrderBtn) {
       delOrderBtn.onclick = async () => {
-        if(o.prepayment||o.payments?.length||o.bonusRedeemed){toast('У заказа есть история платежей. Удаление недоступно.');return}
-        if (!confirm(`Удалить заказ ${o.carModel} (#${o.id})?`)) return;
+        if(o.prepayment||o.payments?.length||o.bonusRedeemed){toast(L.text('У заказа есть история платежей. Удаление недоступно.'));return}
+        if (!confirm(L.ui`Удалить заказ ${o.carModel} (#${o.id})?`)) return;
         const backupOrder = JSON.parse(JSON.stringify(o));
         const backupIdx = state.orders.findIndex((x) => x.id === o.id);
         state.orders = state.orders.filter((x) => x.id !== o.id);
         saveState();
         closeOrderDrawer();
         renderAll();
-        toast(`Удалён заказ ${backupOrder.carModel}`, () => {
+        toast(L.ui`Удалён заказ ${backupOrder.carModel}`, () => {
           state.orders.splice(Math.max(0, backupIdx), 0, backupOrder);
           saveState();
 
           renderAll();
-          toast(`Восстановлен: ${backupOrder.carModel}`);
+          toast(L.ui`Восстановлен: ${backupOrder.carModel}`);
         });
       };
     }
@@ -2837,7 +2879,7 @@
           saveState();
 
           renderOrderDrawer(o);
-          toast(`Фото «${tag}» добавлено`);
+          toast(L.ui`Фото «${tag}» добавлено`);
         };
         img.src = reader.result;
       };
@@ -2868,7 +2910,7 @@
 
         renderAll();
         renderOrderDrawer(o);
-        toast(`Добавлено в заказ: ${u.title} (+${rub(u.price)})`);
+        toast(L.ui`Добавлено в заказ: ${u.title} (+${rub(u.price)})`);
       };
     });
 
@@ -2901,14 +2943,14 @@
     if (aiBtn) {
       aiBtn.onclick = async () => {
         const box = drawer.querySelector('#dr-ai-output');
-        box.textContent = 'Генерируем живой отчёт по автомобилю...';
-        const fallback = `${o.clientName.split(' ')[0]}, добрый день! На связи ${cfg.brand}.\n\nПо вашему ${o.carModel} (${o.carColor || 'кузов'}) работы идут по графику: сейчас этап «${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}» (${(o.services || []).join(', ')}). Сделали фото под студийным светом: кромки и глянец выглядят идеально.\n\nОриентир по выдаче: ${o.dueDate || 'завтра вечером'}. Как закончим финальный контроль, сразу напишем!`;
-        const prompt = `Напиши короткое, вежливое, живое сообщение от управляющего студии "${cfg.brand}"${cfg.city ? ' (' + cfg.city + ')' : ''} клиенту ${o.clientName} о ходе работ с ${o.carModel}. Услуги: ${(o.services || []).join(', ')}. Этап: ${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}. Срок: ${o.dueDate}. 3 предложения.`;
+        box.textContent = L.text('Генерируем живой отчёт по автомобилю...');
+        const fallback = `${o.clientName.split(' ')[0]}, добрый день! На связи ${L.text(cfg.brand)}.\n\nПо вашему ${o.carModel} (${o.carColor || L.text('кузов')}) работы идут по графику: сейчас этап «${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}» (${(o.services || []).join(', ')}). Сделали фото под студийным светом: кромки и глянец выглядят идеально.\n\nОриентир по выдаче: ${o.dueDate || L.text('завтра вечером')}. Как закончим финальный контроль, сразу напишем!`;
+        const prompt = `Напиши короткое, вежливое, живое сообщение от управляющего студии "${L.text(cfg.brand)}"${cfg.city ? ' (' + L.display(cfg.city) + ')' : ''} клиенту ${o.clientName} о ходе работ с ${o.carModel}. Услуги: ${(o.services || []).join(', ')}. Этап: ${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}. Срок: ${o.dueDate}. 3 предложения.`;
         const text = await callGemini(prompt, fallback);
         o.lastAiReport = text;
         saveState();
         box.textContent = text;
-        toast(cfg.aiKey ? 'Отчёт сгенерирован через Gemini' : 'Отчёт готов');
+        toast(cfg.aiKey ? L.text('Отчёт сгенерирован через Gemini') : L.text('Отчёт готов'));
       };
     }
 
@@ -2917,18 +2959,18 @@
       aiUpBtn.onclick = async () => {
         const box = drawer.querySelector('#dr-ai-output');
         const targetUp = upsells[0] || UPSELL_CATALOG[0];
-        box.textContent = 'Подбираем деликатную допродажу...';
-        const fallback = `${o.clientName.split(' ')[0]}, добрый день! Пока ваш ${o.carModel} стоит у нас в боксе ${cfg.brand}, можем заодно сделать «${targetUp.title}» (${rub(targetUp.price)}). ${targetUp.desc}, и вам не придётся отдельно загонять машину второй раз. Добавить к текущему наряду?`;
-        const text = await callGemini(`Напиши короткое предложение допродажи "${targetUp.title}" (${rub(targetUp.price)}) для ${o.carModel} в студии "${cfg.brand}". 2-3 предложения.`, fallback);
+        box.textContent = L.text('Подбираем деликатную допродажу...');
+        const fallback = `${o.clientName.split(' ')[0]}, добрый день! Пока ваш ${o.carModel} стоит у нас в боксе ${L.text(cfg.brand)}, можем заодно сделать «${targetUp.title}» (${rub(targetUp.price)}). ${targetUp.desc}, и вам не придётся отдельно загонять машину второй раз. Добавить к текущему наряду?`;
+        const text = await callGemini(L.ui`Напиши короткое предложение допродажи "${targetUp.title}" (${rub(targetUp.price)}) для ${o.carModel} в студии "${L.text(cfg.brand)}". 2-3 предложения.`, fallback);
         o.lastAiReport = text;
         saveState();
         box.textContent = text;
-        toast('Текст допродажи готов');
+        toast(L.text('Текст допродажи готов'));
       };
     }
 
     const cpAi = drawer.querySelector('#btn-copy-ai-report');
-    if (cpAi) cpAi.onclick = async () => { await copyToClipboard(drawer.querySelector('#dr-ai-output').textContent); toast('Текст скопирован'); };
+    if (cpAi) cpAi.onclick = async () => { await copyToClipboard(drawer.querySelector('#dr-ai-output').textContent); toast(L.text('Текст скопирован')); };
 
     drawer.querySelector('#btn-open-tracker').onclick = () => openTrackerModal(o);
     const printBtn = drawer.querySelector('#btn-print-act');
@@ -2990,7 +3032,7 @@
           o.clientSignature = '';
           saveState();
 
-          toast('Подпись очищена');
+          toast(L.text('Подпись очищена'));
         };
       }
     }
@@ -3004,13 +3046,13 @@
   }
 
   function openReviewModal(o) {
-    const firstName = (o.clientName || 'Добрый день').split(' ')[0];
-    const msg = `${firstName}, добрый день! На связи ${cfg.brand}.\n\nКак вам результат по вашему ${o.carModel}? Если всё на 5 из 5: будем очень благодарны за пару слов на Яндекс.Картах или в 2ГИС, это сильно помогает нашей студии!\n\nА если вдруг заметили хоть малейшее замечание: напишите сразу сюда, всё оперативно проверим и поправим без вопросов.`;
+    const firstName = (o.clientName || L.text('Добрый день')).split(' ')[0];
+    const msg = L.ui`${firstName}, добрый день! На связи ${L.text(cfg.brand)}.\n\nКак вам результат по вашему ${o.carModel}? Если всё на 5 из 5: будем очень благодарны за пару слов на Яндекс.Картах или в 2ГИС, это сильно помогает нашей студии!\n\nА если вдруг заметили хоть малейшее замечание: напишите сразу сюда, всё оперативно проверим и поправим без вопросов.`;
     const digits = String(o.clientPhone || '').replace(/\D/g, '');
     const waUrl = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
     const body = document.getElementById('tg-preview-body');
     if (!body) return;
-    body.innerHTML = `
+    body.innerHTML = L.ui`
       <div class="drawer-head" style="margin-bottom:10px;">
         <div>
           <div class="page-sub" style="margin:0;">Сбор отзывов + перехват негатива до карт</div>
@@ -3025,7 +3067,7 @@
       </div>
     `;
     body.querySelector('#btn-close-rev').onclick = () => document.getElementById('tg-preview-modal').classList.remove('open');
-    body.querySelector('#btn-copy-rev').onclick = async () => { await copyToClipboard(msg); toast('Текст запроса отзыва скопирован'); };
+    body.querySelector('#btn-copy-rev').onclick = async () => { await copyToClipboard(msg); toast(L.text('Текст запроса отзыва скопирован')); };
     document.getElementById('tg-preview-modal').classList.add('open');
   }
 
@@ -3033,16 +3075,18 @@
     const idx = STAGES.findIndex((s) => s.id === o.stage);
     const body = document.getElementById('tracker-modal-body');
     const url = new URL(window.location.href);
+    url.searchParams.set('lang',L.lang);
+    url.searchParams.set('cur',L.cur);
     url.searchParams.set('brand', cfg.brand);
     if (cfg.city) url.searchParams.set('city', cfg.city);
     else url.searchParams.delete('city');
     url.searchParams.set('track', o.id);
 
-    body.innerHTML = `
+    body.innerHTML = L.ui`
       <div class="drawer-head" style="margin-bottom:12px;">
         <div>
           <div class="page-sub" style="margin:0;">Так клиент видит статус своей машины с телефона</div>
-          <h2 class="page-title" style="font-size:18px;margin-top:3px;">${esc(cfg.brand)} · Трекер #${esc(displayNumber(o))}</h2>
+          <h2 class="page-title" style="font-size:18px;margin-top:3px;">${esc(L.display(cfg.brand))} · Трекер #${esc(displayNumber(o))}</h2>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-tracker">Закрыть</button>
       </div>
@@ -3050,53 +3094,53 @@
         <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" style="width:100%;height:170px;object-fit:cover;" />
         <div style="padding:14px;">
           <div style="font-size:16px;font-weight:700;">${esc(o.carModel)}</div>
-          <div class="page-sub">${esc(o.carPlate || '')} · ${(o.services || []).map(esc).join(', ')}</div>
+          <div class="page-sub">${esc(o.carPlate || '')} · ${(o.services || []).map(L.display).map(esc).join(', ')}</div>
           <div class="tracker-steps">
             ${STAGES.map((s, i) => `
               <div class="tracker-step ${i < idx ? 'done' : i === idx ? 'current' : ''}">
                 <span class="mono">${i < idx ? '✓' : i === idx ? '●' : '○'}</span>
-                <span>${esc(s.label)}</span>
+                <span>${esc(L.display(s.label))}</span>
               </div>
             `).join('')}
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border);">
-            <span class="page-sub" style="margin:0;">Ориентир выдачи: <strong style="color:var(--ink);">${esc(o.dueDate || 'Уточняется')}</strong></span>
+            <span class="page-sub" style="margin:0;">Ориентир выдачи: <strong style="color:var(--ink);">${esc(L.display(o.dueDate || L.text('Уточняется')))}</strong></span>
             <button type="button" class="btn btn-primary btn-sm" id="btn-copy-tracker-link">Скопировать ссылку клиенту</button>
           </div>
         </div>
       </div>
     `;
     body.querySelector('#btn-close-tracker').onclick = () => document.getElementById('tracker-modal').classList.remove('open');
-    body.querySelector('#btn-copy-tracker-link').onclick = async () => { await copyToClipboard(url.toString()); toast('Ссылка трекера скопирована'); };
+    body.querySelector('#btn-copy-tracker-link').onclick = async () => { await copyToClipboard(url.toString()); toast(L.text('Ссылка трекера скопирована')); };
     document.getElementById('tracker-modal').classList.add('open');
   }
 
   function printAcceptanceAct(o) {
     const defects = o.defects || {};
     const rows = BODY_ZONES.filter((z) => defects[z.id])
-      .map((z) => `<tr><td style="border:1px solid #bbb;padding:6px;">${esc(z.label)}</td><td style="border:1px solid #bbb;padding:6px;">${esc(MARK_LABELS[defects[z.id]])}</td></tr>`)
+      .map((z) => `<tr><td style="border:1px solid #bbb;padding:6px;">${esc(L.display(z.label))}</td><td style="border:1px solid #bbb;padding:6px;">${esc(MARK_LABELS[defects[z.id]])}</td></tr>`)
       .join('');
-    document.getElementById('print-act').innerHTML = `
+    document.getElementById('print-act').innerHTML = L.ui`
       <h2 style="margin:0 0 6px;">АКТ ПРИЁМКИ-ПЕРЕДАЧИ АВТОМОБИЛЯ #${esc(displayNumber(o))}</h2>
-      <p style="margin:0 0 14px;color:#444;">Студия: <strong>${esc(cfg.brand)}</strong>${cfg.city ? ' (' + esc(cfg.city) + ')' : ''} · Дата: ${new Date().toLocaleDateString('ru-RU')}</p>
+      <p style="margin:0 0 14px;color:#444;">Студия: <strong>${esc(L.display(cfg.brand))}</strong>${cfg.city ? ' (' + esc(L.display(cfg.city)) + ')' : ''} · Дата: ${new Date().toLocaleDateString(L.locale)}</p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
-        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Автомобиль</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carModel)} (${esc(o.carColor)})</td></tr>
+        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Автомобиль</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carModel)} (${esc(L.display(o.carColor))})</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Госномер / VIN</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carPlate)} / ${esc(o.carVin || '-')}</td></tr>
-        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Клиент</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.clientName)}, ${esc(o.clientPhone)}</td></tr>
-        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Согласованные работы</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc((o.services || []).join(', '))}</td></tr>
+        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Клиент</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(L.display(o.clientName))}, ${esc(o.clientPhone)}</td></tr>
+        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Согласованные работы</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(L.display((o.services || []).join(', ')))}</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Стоимость</strong></td><td style="border:1px solid #bbb;padding:6px;"><strong>${rub(o.price)}</strong></td></tr>
       </table>
       <h3 style="margin:12px 0 6px;">Осмотр кузова при приёмке</h3>
       <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
         <tr><th style="border:1px solid #bbb;padding:6px;text-align:left;">Элемент</th><th style="border:1px solid #bbb;padding:6px;text-align:left;">Отметка</th></tr>
-        ${rows || '<tr><td colspan="2" style="border:1px solid #bbb;padding:6px;">Видимых повреждений ЛКП при приёмке не зафиксировано</td></tr>'}
+        ${rows || L.ui('<tr><td colspan="2" style="border:1px solid #bbb;padding:6px;">Видимых повреждений ЛКП при приёмке не зафиксировано</td></tr>')}
       </table>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:36px;gap:20px;">
         <div>
-          ${o.clientSignature ? `<div style="margin-bottom:4px;"><img src="${esc(o.clientSignature)}" alt="Подпись клиента" style="height:56px;filter:invert(1);" /></div>` : ''}
+          ${o.clientSignature ? L.ui`<div style="margin-bottom:4px;"><img src="${esc(o.clientSignature)}" alt="Подпись клиента" style="height:56px;filter:invert(1);" /></div>` : ''}
           <div>Сдал (Клиент): _______________________</div>
         </div>
-        <div>Принял (Мастер ${esc(o.masterName)}): _______________________</div>
+        <div>Принял (Мастер ${esc(L.display(o.masterName))}): _______________________</div>
       </div>
     `;
     window.print();
@@ -3116,23 +3160,23 @@
       card.dataset.clientPhone = c.phone || '';
       card.dataset.clientName = c.name || '';
       card.dataset.contactId = c.id;
-      card.innerHTML = `
+      card.innerHTML = L.ui`
         <div class="client-top">
           <div class="fl-client-id">
-            <span class="fl-av fl-client-av" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};">${esc(getInitials2(c.name))}</span>
+            <span class="fl-av fl-client-av" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};">${esc(L.display(getInitials2(c.name)))}</span>
             <div style="min-width:0;">
-              <div class="client-name">${esc(c.name)} ${multiCars ? `<span class="pill pill-vip" style="margin-left:4px;">${c.cars.length} авто</span>` : ''}</div>
-              <div class="client-car">${multiCars ? c.cars.map((x) => esc(x)).join(' / ') : `${esc(c.car)} · <span class="mono">${esc(c.plate||'')}</span>`}</div>
+              <div class="client-name">${esc(L.display(c.name))} ${multiCars ? L.ui`<span class="pill pill-vip" style="margin-left:4px;">${c.cars.length} авто</span>` : ''}</div>
+              <div class="client-car">${multiCars ? c.cars.map((x) => esc(x)).join(' / ') : `${esc(c.car)} · <span class="mono">${esc(L.display(c.plate||''))}</span>`}</div>
             </div>
           </div>
-          <span class="pill ${isDue ? 'pill-due' : 'pill-ok'}">${isDue ? 'Пора вернуть' : c.nextTouchDays==null ? 'В работе' : 'Через ' + c.nextTouchDays + ' дн.'}</span>
+          <span class="pill ${isDue ? 'pill-due' : 'pill-ok'}">${isDue ? L.text('Пора вернуть') : c.nextTouchDays==null ? L.text('В работе') : L.text('Через ') + c.nextTouchDays + L.text(' дн.')}</span>
         </div>
         <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-2);">
           <span>LTV: <strong class="mono" style="color:var(--ink);">${rub(c.ltv)}</strong> (${c.visits} виз.)</span>
-          <span class="mono">${esc(c.lastVisitDate)}</span>
+          <span class="mono">${esc(L.display(c.lastVisitDate))}</span>
         </div>
         <div style="font-size:12.5px;color:var(--muted);background:var(--surface-2);padding:8px 10px;border-radius:8px;border:1px solid var(--border);">
-          ${esc(c.touchReason)}
+          ${esc(L.display(c.touchReason))}
         </div>
         <div class="ai-box" id="vip-msg-${esc(c.id)}" style="${c.lastMsg ? '' : 'display:none;'}">${esc(c.lastMsg || '')}</div>
         <div class="client-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
@@ -3143,18 +3187,18 @@
       card.querySelector('[data-gen]').onclick = async () => {
         const box = card.querySelector(`#vip-msg-${c.id}`);
         box.style.display = 'block';
-        box.textContent = 'Подбираем деликатное сообщение для VIP-клиента...';
+        box.textContent = L.text('Подбираем деликатное сообщение для VIP-клиента...');
         const balance=window.OPS_MODULE?.balanceFor?.(c.phone,c.name)?.balance||0;
-        const bonus=balance?' У вас на счёте '+rub(balance)+' бонусами.':'';
-        const purpose=c.nextTouchDays==null?'Уточним детали записи?':'Приглашаем на обслуживание. '+c.touchReason+'. Подобрать удобное время?';
-        const msg=c.name.split(' ')[0]+', добрый день! Это '+cfg.brand+'. '+c.car+'. '+purpose+bonus;
+        const bonus=balance?L.text(' У вас на счёте ')+rub(balance)+L.text(' бонусами.'):'';
+        const purpose=c.nextTouchDays==null?L.text('Уточним детали записи?'):L.text('Приглашаем на обслуживание. ')+L.display(c.touchReason)+L.text('. Подобрать удобное время?');
+        const msg=c.name.split(' ')[0]+L.text(', добрый день! Это ')+cfg.brand+'. '+c.car+'. '+purpose+bonus;
         c.lastMsg = msg;
         box.textContent = msg;
-        toast('Сообщение возврата готово');
+        toast(L.text('Сообщение возврата готово'));
       };
       card.querySelector('[data-wa]').onclick = () => {
         const digits = (c.phone || '').replace(/\D/g, '');
-        const txt = c.lastMsg || `Добрый день, ${c.name.split(' ')[0]}! На связи ${cfg.brand}.`;
+        const txt = c.lastMsg || L.ui`Добрый день, ${c.name.split(' ')[0]}! На связи ${L.text(cfg.brand)}.`;
         window.open(`https://wa.me/${digits}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
       };
       grid.appendChild(card);
@@ -3164,6 +3208,27 @@
   }
 
   // ── Calculator View ──────────────────────────────────────────────────────
+  const quoteCosts = {masterPct:28,consumablesCost:5000};
+  function selectedQuote() {
+    const cl = CALC_CLASSES.find(item=>item.id===calcClassId) || CALC_CLASSES[0];
+    return Studio.quote(CALC_SERVICES.filter(s=>calcSelected.has(s.id)),cl.mult);
+  }
+
+  function suggestedRoll(meters) {
+    if (!meters) return null;
+    return state.rolls.find(r=>getRollUsage(r.id).left >= meters) || null;
+  }
+
+  function costLines(econ) {
+    return L.ui`<div class="quote-costs">
+      <div><span>Плёнка · ${metres.format(econ.totalMeters)} м × ${rub(econ.costPerM)}</span><b>${rub(econ.filmCost)}</b></div>
+      <div><span>Работа мастера (${econ.masterPct}%)</span><b>${rub(econ.masterPay)}</b></div>
+      <div><span>Расходники</span><b>${rub(econ.cons)}</b></div>
+      <div><span>Налог (${econ.taxPct}%)</span><b>${rub(econ.taxAmount)}</b></div>
+      <div><span>Все расходы</span><b>${rub(econ.price-econ.profit)}</b></div>
+    </div>`;
+  }
+
   function renderCalculator() {
     const clsWrap = document.getElementById('calc-class-tabs');
     clsWrap.innerHTML = '';
@@ -3171,7 +3236,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'class-btn' + (cl.id === calcClassId ? ' active' : '');
-      btn.innerHTML = `<div class="class-btn-title">${esc(cl.label)}</div><div class="class-btn-sub">${esc(cl.sub)}</div>`;
+      btn.innerHTML = `<div class="class-btn-title">${esc(L.display(cl.label))}</div><div class="class-btn-sub">${esc(cl.sub)}</div>`;
       btn.onclick = () => { calcClassId = cl.id; renderCalculator(); };
       clsWrap.appendChild(btn);
     });
@@ -3180,59 +3245,57 @@
     const svcWrap = document.getElementById('calc-svc-list');
     svcWrap.innerHTML = '';
 
-    let total = 0, totalMeters = 0, totalDays = 0;
-    const picked = [];
+    const {total, meters:totalMeters, days:daysLabel, picked} = selectedQuote();
+    const duration = L.english ? daysLabel+' '+dayWord(daysLabel) : daysLabel+' дн.';
     CALC_SERVICES.forEach((s) => {
-      const price = Math.round((s.base * cl.mult) / 1000) * 1000;
+      const price = Studio.quote([s],cl.mult).total;
       const isSel = calcSelected.has(s.id);
-      if (isSel) {
-        total += price;
-        totalMeters += s.meters * (cl.mult > 1.15 ? 1.1 : 1);
-        totalDays += s.days;
-        picked.push({ ...s, price });
-      }
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.setAttribute('aria-pressed',String(isSel));
       btn.className = 'svc-item' + (isSel ? ' selected' : '');
-      btn.innerHTML = `<div><div class="svc-title">${esc(s.title)}</div><div class="svc-meta">${esc(s.meta)}</div></div><div class="svc-price">${rub(price)}</div>`;
+      btn.innerHTML = `<div><div class="svc-title">${esc(L.display(s.title))}</div><div class="svc-meta">${esc(L.text(s.meta))}</div></div><div class="svc-price">${rub(price)}</div>`;
       btn.onclick = () => { if (calcSelected.has(s.id)) calcSelected.delete(s.id); else calcSelected.add(s.id); renderCalculator(); };
       svcWrap.appendChild(btn);
     });
 
-    const filmCost = Math.round(totalMeters * 4800);
-    const masterPay = Math.round(total * 0.28);
-    const margin = Math.max(0, total - filmCost - masterPay - 5000);
-    const daysLabel = Math.max(1, Math.ceil(totalDays));
-
+    const roll = suggestedRoll(totalMeters);
+    const econ = calcOrderEcon({price:total,filmMeters:totalMeters,filmCostPerM:roll?.costPerM || 4800,
+      ...(picked.length ? quoteCosts : {})});
+    const margin = econ.profit;
+    const breakdown = document.getElementById('calc-breakdown');
+    breakdown.innerHTML = isOwnerMode() && picked.length ? costLines(econ) : '';
+    document.getElementById('btn-calc-to-order').disabled = !picked.length;
+    document.getElementById('btn-calc-copy').disabled = !picked.length;
     document.getElementById('calc-total-price').textContent = rub(total);
     const marginEl = document.getElementById('calc-total-margin');
     const marginLbl = marginEl?.previousElementSibling;
     if (!isOwnerMode()) {
-      if (marginLbl) marginLbl.textContent = 'Срок работ';
-      if (marginEl) { marginEl.textContent = `${daysLabel} дн.`; marginEl.style.color = 'var(--ink)'; }
+      if (marginLbl) marginLbl.textContent = L.text('Срок работ');
+      if (marginEl) { marginEl.textContent = duration; marginEl.style.color = 'var(--ink)'; }
     } else {
-      if (marginLbl) marginLbl.textContent = 'Чистая маржа';
-      if (marginEl) { marginEl.textContent = rub(margin); marginEl.style.color = 'var(--live)'; }
+      if (marginLbl) marginLbl.textContent = L.text('Чистая маржа') + (total ? ' · '+econ.marginPct+'%' : '');
+      if (marginEl) { marginEl.textContent = rub(margin); marginEl.style.color = margin < 0 ? 'var(--fl-accent)' : 'var(--live)'; }
     }
-    document.getElementById('calc-film-info').textContent = `Расход плёнки: ${totalMeters.toFixed(1)} пог. м · Срок работ: ${daysLabel} дн.`;
+    document.getElementById('calc-film-info').textContent = L.ui`Расход плёнки: ${metres.format(totalMeters)} пог. м · Срок работ: ${duration}`;
     const stP = document.getElementById('calc-sticky-price');
     const stM = document.getElementById('calc-sticky-margin');
     if (stP) stP.textContent = rub(total);
-    if (stM) stM.textContent = !isOwnerMode() ? `${daysLabel} дн.` : `маржа +${rub(margin)}`;
+    if (stM) stM.textContent = !isOwnerMode() ? duration : L.ui`Маржа ${rub(margin)}`;
 
-    const carName = document.getElementById('calc-car-name').value.trim() || 'ваш автомобиль';
-    const clientName = document.getElementById('calc-client-name').value.trim() || 'Добрый день';
-    const lines = picked.map((p, i) => `${i + 1}. ${p.title}: ${rub(p.price)}`);
+    const carName = document.getElementById('calc-car-name').value.trim() || L.text('вашего автомобиля');
+    const clientName = document.getElementById('calc-client-name').value.trim() || L.text('Добрый день');
+    const lines = picked.map((p, i) => `${i + 1}. ${L.text(p.title)}: ${rub(p.price)}`);
     document.getElementById('calc-kp-text').textContent = [
-      `${clientName}, подготовили расчёт для ${carName} в ${cfg.brand}${cfg.city ? ' (' + cfg.city + ')' : ''}:`,
+      L.ui`${clientName}, подготовили расчёт для ${carName} в ${L.text(cfg.brand)}${cfg.city ? ' (' + L.display(cfg.city) + ')' : ''}:`,
       '',
-      ...(lines.length ? lines : ['Выберите услуги слева, чтобы сформировать смету.']),
+      ...(lines.length ? lines : [L.text('Выберите услуги для расчёта.')]),
       '',
-      `Итого: ${rub(total)}`,
-      `Ориентировочный срок: ${daysLabel} дн.`,
-      'В стоимость входит приёмка с картой осмотра ЛКП, фотоотчёт по этапам и контрольный осмотр через 14 дней.',
+      L.ui`Итого: ${rub(total)}`,
+      L.ui`Ориентировочный срок: ${duration}`,
+      L.text('В стоимость входит приёмка с картой осмотра ЛКП, фотоотчёт по этапам и контрольный осмотр через 14 дней.'),
       '',
-      'Подсказать ближайший свободный бокс?',
+      L.text('Подсказать ближайший свободный бокс?'),
     ].join('\n');
   }
 
@@ -3246,11 +3309,11 @@
     const events = [];
     const today = Studio.day();
     const fmtWhen = (iso) => {
-      if (!iso) return 'Сегодня';
+      if (!iso) return L.text('Сегодня');
       const d = Studio.day(new Date(iso));
-      if (d === today) return 'Сегодня';
-      if (d === Studio.day(new Date(), -1)) return 'Вчера';
-      return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+      if (d === today) return L.text('Сегодня');
+      if (d === Studio.day(new Date(), -1)) return L.text('Вчера');
+      return new Date(iso).toLocaleDateString(L.locale, { day: 'numeric', month: 'short' });
     };
     (state.orders || []).forEach((o) => {
       (o.payments || []).forEach((p) => {
@@ -3262,8 +3325,8 @@
           inPeriod: d >= from && d <= to,
           type: 'pay',
           orderId: o.id,
-          title: o.carModel || 'Автомобиль',
-          sub: `${o.clientName || 'Клиент'} · Оплата · ${fmtWhen(p.at)}`,
+          title: o.carModel || L.text('Автомобиль'),
+          sub: L.ui`${o.clientName || L.text('Клиент')} · Оплата · ${fmtWhen(p.at)}`,
           amountText: `+${rub(p.amount)}`,
           metaText: '',
         });
@@ -3280,9 +3343,9 @@
           inPeriod: d >= from && d <= to,
           type: 'film',
           orderId: o.id,
-          title: o.carModel || 'Автомобиль',
-          sub: `${roll ? roll.brand : 'PPF'} · ${o.stage === 'inspect' ? 'Резерв' : 'Списано'} · ${fmtWhen(at)}`,
-          amountText: `−${totalM} м`,
+          title: o.carModel || L.text('Автомобиль'),
+          sub: `${roll ? roll.brand : 'PPF'} · ${o.stage === 'inspect' ? L.text('Резерв') : L.text('Списано')} · ${fmtWhen(at)}`,
+          amountText: L.ui`−${totalM} м`,
           metaText: rub(cost),
         });
       }
@@ -3302,7 +3365,7 @@
     const due = state.orders.reduce((sum, o) => sum + Studio.due(o), 0);
     const marginPct = stat.sales ? Math.round((stat.profit / stat.sales) * 100) : 0;
     const taxPct = Math.max(0, Math.min(50, Number(cfg.taxPct) || 0));
-    const curSym = getCurObj().sym;
+    const curSym = L.sym;
     const planTarget = Number(cfg.planTarget) || 2500000;
     const planPct = Math.min(100, Math.round((monthStat.cash / Math.max(1, planTarget)) * 100));
     const deltaCash = prevStat.cash > 0 ? Math.round(((stat.cash - prevStat.cash) / prevStat.cash) * 100) : null;
@@ -3317,10 +3380,11 @@
     });
 
     const ordWord = (n) => {
-      const m10 = n % 10, m100 = n % 100;
-      if (m10 === 1 && m100 !== 11) return 'заказ';
-      if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'заказа';
-      return 'заказов';
+      if (L.english) return n===1?'day':'days';
+    const m10 = n % 10, m100 = n % 100;
+      if (m10 === 1 && m100 !== 11) return L.text('заказ');
+      if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return L.text('заказа');
+      return L.text('заказов');
     };
 
     const bentoTop = document.getElementById('fin-bento-top');
@@ -3338,23 +3402,23 @@
           return `
             <button type="button" class="bento-bay-row" data-bento-order="${esc(occ.id)}">
               <span class="bento-bay-dot is-busy"></span>
-              <span class="bento-bay-lbl">${esc(b.name)}</span>
+              <span class="bento-bay-lbl">${esc(L.display(b.name))}</span>
               <span class="bento-bay-car">${esc(occ.carModel)}</span>
               <span class="bento-bay-step mono">${pr.done}/${pr.total}</span>
             </button>
           `;
         }
-        return `
+        return L.ui`
           <div class="bento-bay-row is-free">
             <span class="bento-bay-dot is-free"></span>
-            <span class="bento-bay-lbl">${esc(b.name)}</span>
+            <span class="bento-bay-lbl">${esc(L.display(b.name))}</span>
             <span class="bento-bay-car">Свободен</span>
             <span class="bento-bay-step">Готов</span>
           </div>
         `;
       }).join('');
 
-      bentoTop.innerHTML = `
+      bentoTop.innerHTML = L.ui`
         <div class="panel bento-card bento-hero-cash">
           <div class="bento-head">
             <span class="bento-kicker">${esc(win.cashLabel)}</span>
@@ -3362,13 +3426,13 @@
           </div>
           <div class="bento-hero-row">
             <div class="bento-hero-val mono">${rub(stat.cash)}</div>
-            <div class="bento-hero-note">${stat.count ? `Завершено ${stat.count} ${ordWord(stat.count)}` : `Период: ${esc(win.dateBadge)}`}</div>
+            <div class="bento-hero-note">${stat.count ? L.ui`Завершено ${stat.count} ${ordWord(stat.count)}` : L.ui`Период: ${esc(win.dateBadge)}`}</div>
           </div>
           <div class="bento-sub-strip">
             <div class="bento-sub-cell">
               <span>Маржа периода</span>
               <strong class="mono" style="color:var(--live);">${rub(stat.profit)}</strong>
-              <em>${stat.sales ? `${marginPct}% от закрытых` : 'По закрытым авто'}</em>
+              <em>${stat.sales ? L.ui`${marginPct}% от закрытых` : L.text('По закрытым авто')}</em>
             </div>
             <div class="bento-sub-cell">
               <span>К оплате по всей воронке</span>
@@ -3378,7 +3442,7 @@
             <div class="bento-sub-cell">
               <span>Фонд мастерам</span>
               <strong class="mono">${rub(stat.masters)}</strong>
-              <em>${taxPct > 0 ? `Налог ${taxPct}%: ${rub(stat.tax)}` : 'Налог 0%'}</em>
+              <em>${taxPct > 0 ? L.ui`Налог ${taxPct}%: ${rub(stat.tax)}` : L.text('Налог 0%')}</em>
             </div>
           </div>
           <div class="bento-plan-foot">
@@ -3391,7 +3455,7 @@
               <div class="bento-plan-controls">
                 <label class="bento-mini-inp">
                   <span>Цель (${esc(curSym)})</span>
-                  <input id="inp-plan-target" class="input mono" type="number" step="100000" value="${Math.round(planTarget * getCurObj().rate)}" />
+                  <input id="inp-plan-target" class="input mono" type="number" step="0.01" value="${L.input(planTarget)}" />
                 </label>
               </div>
             </div>
@@ -3409,7 +3473,7 @@
         <div class="panel bento-card bento-hero-ops">
           <div class="bento-head">
             <span class="bento-kicker">Загрузка боксов сейчас</span>
-            <span class="bento-status-pill ${freeBays ? 'is-free' : 'is-full'}">${freeBays ? `Свободно: ${freeBays}` : 'Все боксы заняты'}</span>
+            <span class="bento-status-pill ${freeBays ? 'is-free' : 'is-full'}">${freeBays ? L.ui`Свободно: ${freeBays}` : L.text('Все боксы заняты')}</span>
           </div>
           <div class="bento-frac-row">
             <div class="bento-frac mono">${busyBays}<span class="bento-frac-dim"> / ${BAYS.length}</span></div>
@@ -3438,7 +3502,7 @@
 
       bentoTop.querySelector('#inp-plan-target').onchange = (e) => {
         const entered = Number(e.target.value) || 0;
-        cfg.planTarget = Math.max(100000, Math.round(entered / getCurObj().rate) || 2500000);
+        cfg.planTarget = Math.max(100000, L.base(entered) || 2500000);
         saveCfg(); saveStudioSettings();
         renderAnalytics();
       };
@@ -3448,11 +3512,11 @@
           cfg.taxPct = Number(btn.dataset.taxPreset) || 0;
           saveCfg(); saveStudioSettings();
           renderAll();
-          toast(cfg.taxPct > 0 ? `Налог установлен: ${cfg.taxPct}%` : 'Учёт налога отключён (0%)', () => {
+          toast(cfg.taxPct > 0 ? L.ui`Налог установлен: ${cfg.taxPct}%` : L.text('Учёт налога отключён (0%)'), () => {
             cfg.taxPct = prevTax;
             saveCfg(); saveStudioSettings();
             renderAll();
-            toast(`Налог возвращён: ${prevTax}%`);
+            toast(L.ui`Налог возвращён: ${prevTax}%`);
           });
         };
       });
@@ -3469,10 +3533,10 @@
       const activityHtml = activity.length
         ? activity.map((ev) => `
             <button type="button" class="activity-row" data-act-order="${esc(ev.orderId)}">
-              <span class="activity-ic ${ev.type === 'pay' ? 'is-pay' : 'is-film'}" aria-hidden="true">${ev.type === 'pay' ? '₽' : '−'}</span>
+              <span class="activity-ic ${ev.type === 'pay' ? 'is-pay' : 'is-film'}" aria-hidden="true">${ev.type === 'pay' ? L.sym : '−'}</span>
               <span class="activity-main">
-                <strong>${esc(ev.title)}</strong>
-                <span>${esc(ev.sub)}</span>
+                <strong>${esc(L.display(ev.title))}</strong>
+                <span>${esc(L.display(ev.sub))}</span>
               </span>
               <span class="activity-amt mono ${ev.type === 'pay' ? 'is-pay' : 'is-film'}">
                 <strong>${esc(ev.amountText)}</strong>
@@ -3480,15 +3544,15 @@
               </span>
             </button>
           `).join('')
-        : '<div class="page-sub" style="padding:12px 0;">Пока нет операций по оплатам и расходу плёнки.</div>';
+        : L.ui('<div class="page-sub" style="padding:12px 0;">Пока нет операций по оплатам и расходу плёнки.</div>');
 
-      bentoMid.innerHTML = `
+      bentoMid.innerHTML = L.ui`
         <div class="panel bento-card film-stock">${filmPanel(rolls)}</div>
 
         <div class="panel bento-card">
           <div class="bento-head">
             <span class="section-title" style="margin:0;">Последние операции</span>
-            <span class="bento-date-pill">${fallbackAll ? 'Все записи' : esc(win.dateBadge)}</span>
+            <span class="bento-date-pill">${fallbackAll ? L.text('Все записи') : esc(win.dateBadge)}</span>
           </div>
           <div class="activity-list">${activityHtml}</div>
         </div>
@@ -3518,36 +3582,36 @@
       const mondayOffset=(new Date(today).getUTCDay()+6)%7;
       const starts=Array.from({length:nW},(_,i)=>Studio.day(new Date(),-mondayOffset-(nW-1-i)*7));
       const weeks=starts.map((from,i)=>period(from,i===nW-1?today:Studio.day(new Date(),-mondayOffset-(nW-1-i)*7+6)));
-      const weekLabels=starts.map((day,i)=>i===nW-1?'Тек.':new Date(day).toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}));
+      const weekLabels=starts.map((day,i)=>i===nW-1?L.text('Тек.'):new Date(day).toLocaleDateString(L.locale,{day:'numeric',month:'short',timeZone:'UTC'}));
       const metricsMeta = {
         revenue: {
-          label:'Поступления',sub:'Получено за неделю · пунктиром показана маржа завершённых заказов',
+          label:L.text('Поступления'),sub:L.text('Получено за неделю · пунктиром показана маржа завершённых заказов'),
           color: '#f3f4f6',
           secColor: '#3dd68c',
           fmt: (v) => rub(v),
-          shortFmt: (v) => `${Math.round((v * getCurObj().rate) / 1000)}к`,
+          shortFmt: (v) => `${Math.round((v * L.rate) / 1000)}${L.english?'k':'к'}`,
           primary:weeks.map(w=>w.cash),secondary:weeks.map(w=>w.profit)
         },
         profit: {
-          label:'Маржа',sub:'По завершённым заказам · пунктиром показаны выплаты мастерам',
+          label:L.text('Маржа'),sub:L.text('По завершённым заказам · пунктиром показаны выплаты мастерам'),
           color: '#3dd68c',
           secColor: '#9da4b2',
           fmt: (v) => rub(v),
-          shortFmt: (v) => `${Math.round((v * getCurObj().rate) / 1000)}к`,
+          shortFmt: (v) => `${Math.round((v * L.rate) / 1000)}${L.english?'k':'к'}`,
           primary:weeks.map(w=>w.profit),secondary:weeks.map(w=>w.masters)
         },
         film: {
-          label: 'Расход плёнки',
-          sub:'Плёнка по завершённым заказам · пунктиром показаны обрезки',
+          label: L.text('Расход плёнки'),
+          sub:L.text('Плёнка по завершённым заказам · пунктиром показаны обрезки'),
           color: '#e63946',
           secColor: '#f0b45a',
-          fmt: (v) => `${Number(v).toFixed(1)} м`,
-          shortFmt: (v) => `${Math.round(v)}м`,
+          fmt: (v) => L.ui`${Number(v).toFixed(1)} м`,
+          shortFmt: (v) => L.ui`${Math.round(v)}м`,
           primary:weeks.map(w=>w.meters),secondary:weeks.map(w=>w.waste)
         },
         load: {
-          label: 'Загрузка боксов',
-          sub:'Доля забронированных часов по записям · предыдущая неделя показана пунктиром',
+          label: L.text('Загрузка боксов'),
+          sub:L.text('Доля забронированных часов по записям · предыдущая неделя показана пунктиром'),
           color: '#6cb4ff',
           secColor: '#3dd68c',
           fmt: (v) => `${Math.round(v)}%`,
@@ -3620,7 +3684,7 @@
         `;
       }).join('');
 
-      chartsSec.innerHTML = `
+      chartsSec.innerHTML = L.ui`
         <div class="fin-charts-toolbar">
           <div class="seg-pills fin-metric-tabs">
             ${Object.entries(metricsMeta).map(([k, m]) => `<button type="button" class="seg-btn ${finChartMetric === k ? 'is-active' : ''}" data-fin-metric="${k}">${m.label}</button>`).join('')}
@@ -3635,7 +3699,7 @@
           <div class="panel fin-chart-card">
             <div class="fc-head">
               <div>
-                <div class="section-title" style="margin:0;">${esc(curM.label)}</div>
+                <div class="section-title" style="margin:0;">${esc(L.display(curM.label))}</div>
                 <div class="page-sub" style="margin:2px 0 0;">${esc(curM.sub)}</div>
               </div>
               <div class="fc-readout">
@@ -3643,7 +3707,7 @@
                 <span class="${deltaPct >= 0 ? 'is-up' : 'is-down'}">${esc(weekLabels[selIdx])} · ${deltaPct >= 0 ? '+' : ''}${deltaPct}%</span>
               </div>
             </div>
-            <div class="fc-chart-box" role="img" aria-label="${esc(curM.label)}">
+            <div class="fc-chart-box" role="img" aria-label="${esc(L.display(curM.label))}">
               <div class="fc-yaxis">${yAxisHtml}</div>
               <div class="fc-plot-col">
                 <div class="fc-plot-area">
@@ -3703,7 +3767,7 @@
     });
     const maxG = Math.max(1, ...Object.values(groups));
     document.getElementById('fin-services-bars').innerHTML = Object.entries(groups)
-      .map(([k, v]) => `<div class="bar-row"><div class="bar-row-top"><span>${esc(k)}</span><strong class="mono">${rub(v)}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((v / maxG) * 100)}%"></div></div></div>`)
+      .map(([k, v]) => `<div class="bar-row"><div class="bar-row-top"><span>${esc(L.display(k))}</span><strong class="mono">${rub(v)}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((v / maxG) * 100)}%"></div></div></div>`)
       .join('');
 
     const byMaster = {};
@@ -3717,7 +3781,7 @@
     const maxM = Math.max(1, ...Object.values(byMaster).map((x) => x.rev));
     document.getElementById('fin-masters-bars').innerHTML = Object.entries(byMaster)
       .sort((a, b) => b[1].rev - a[1].rev)
-      .map(([m, d]) => `<div class="bar-row"><div class="bar-row-top"><span>${esc(m)} (${d.cnt} авто)</span><span class="mono"><strong>${rub(d.rev)}</strong> · выплата ${rub(d.pay)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((d.rev / maxM) * 100)}%;background:var(--live);"></div></div></div>`)
+      .map(([m, d]) => L.ui`<div class="bar-row"><div class="bar-row-top"><span>${esc(L.display(m))} (${d.cnt} авто)</span><span class="mono"><strong>${rub(d.rev)}</strong> · выплата ${rub(d.pay)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((d.rev / maxM) * 100)}%;background:var(--live);"></div></div></div>`)
       .join('');
   }
 
@@ -3725,11 +3789,11 @@
   function renderIntegrations() {
     document.getElementById('ai-key').value = cfg.aiKey;
     document.getElementById('ai-model').value = cfg.aiModel;
-    document.getElementById('cfg-brand').value = cfg.brand;
+    document.getElementById('cfg-brand').value = L.text(cfg.brand);
     document.getElementById('cfg-city').value = cfg.city;
 
     const aiB = document.getElementById('ai-badge');
-    aiB.textContent = cfg.aiConnected ? cfg.aiModel : 'Не подключён';
+    aiB.textContent = cfg.aiConnected ? cfg.aiModel : L.text('Не подключён');
     aiB.className = 'pill ' + (cfg.aiConnected ? 'pill-ok' : 'pill-vip');
   }
 
@@ -3746,12 +3810,12 @@
   }
 
   function bookingFields(booking, bayId, editing=false) {
-    return `<div class="booking-fields">
+    return L.ui`<div class="booking-fields">
       ${slotFields(booking)}
       <input type="hidden" name="bayId" ${editing ? 'id="dr-bay"' : ''} value="${esc(bayId || '')}">
       <div class="bay-options" role="group" aria-label="Выберите бокс">
         ${BAYS.map(b=>`<button type="button" class="bay-choice" data-bay-choice="${b.id}">
-          <strong>${esc(b.name)}</strong><small>${esc(b.spec)}</small><span></span></button>`).join('')}
+          <strong>${esc(L.display(b.name))}</strong><small>${esc(L.display(b.spec))}</small><span></span></button>`).join('')}
       </div>
       <div class="booking-result">
         <span role="status"></span><button type="button" class="unbook">Без бокса</button>
@@ -3778,20 +3842,23 @@
         const active = selection === bayId;
         if (active) problem = error;
         button.setAttribute('aria-pressed',String(active));
-        button.querySelector('span').textContent = error ? (error.includes('занят') ? 'Занят' : 'Проверьте время') : active ? '✓ Выбран' : 'Свободен';
+        button.querySelector('span').textContent = error ? (error.includes('занят') ? L.text('Занят') : L.text('Проверьте время')) : active ? L.text('✓ Выбран') : L.text('Свободен');
       }
       const invalid = buttons[0].disabled && !selection && Studio.bookingError({stage:'inspect',bayId:1,slot},state.orders);
       const allBusy = [...buttons].every(button=>button.disabled);
-      note.textContent = problem || (selection ? 'Бокс ' + selection + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end)
-        : invalid && !invalid.includes('занят') ? invalid : allBusy ? 'Все боксы заняты. Измените время.' : 'Бокс не выбран');
+      note.textContent = L.error(problem) || (selection ? L.text('Бокс ') + selection + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end)
+        : invalid && !invalid.includes('занят') ? L.error(invalid) : allBusy ? L.text('Все боксы заняты. Измените время.') : L.text('Бокс не выбран'));
       note.classList.toggle('booking-error', Boolean(problem || (!selection && allBusy)));
       unset.hidden = !selection;
       submit.disabled = Boolean(problem);
       if (!order) {
-        submit.textContent = selection ? 'Создать заказ и записать' : isMasterMode() ? 'Принять авто' : 'Создать заказ';
-        root.querySelector('.when-label').textContent = selection ? 'Бокс ' + selection + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end) : 'Записать в бокс';
+        submit.textContent = selection ? L.text('Создать заказ и записать') : isMasterMode() ? L.text('Принять авто') : L.text('Создать заказ');
+        const bookingSummary = root.querySelector('.intake-time');
+        bookingSummary.hidden = !selection || !!problem || !slot.day;
+        bookingSummary.textContent = bookingSummary.hidden ? '' : fmtShortRuDay(slot.day) + ' · ' + note.textContent;
+        root.querySelector('.when-label').textContent = selection ? L.text('Бокс ') + selection + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end) : L.text('Записать в бокс');
       } else {
-        submit.textContent = !selection && order.bayId ? 'Снять запись' : !order.bayId ? 'Записать в бокс' : 'Сохранить запись';
+        submit.textContent = !selection && order.bayId ? L.text('Снять запись') : !order.bayId ? L.text('Записать в бокс') : L.text('Сохранить запись');
         submit.disabled ||= !selection && !order.bayId;
       }
     };
@@ -3801,56 +3868,73 @@
     update();
   }
 
-  function openNewOrderModal(preselectBay,booking=defaultBooking(preselectBay)) {
+  function openNewOrderModal(preselectBay,booking=defaultBooking(preselectBay),estimate=null) {
     const masterMode = isMasterMode();
     newOrderPhotoData = null;
     const modal = document.querySelector('#new-order-modal .modal');
     if (!modal) return;
-    const rollOpts = '<option value="">Без плёнки (полировка / шумка)</option>' +
+    const fromCalc = Boolean(estimate);
+    const payout = fromCalc ? quoteCosts.masterPct : 30;
+    const supplies = fromCalc ? quoteCosts.consumablesCost : 6000;
+    const rollOpts = L.ui('<option value="">Без плёнки (полировка / шумка)</option>') +
       (state.rolls || []).map((r) => {
         const u = getRollUsage(r.id);
-        const lbl = !isOwnerMode() ? `${r.name} (остаток ${u.left} м)` : `${r.name}: ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
+        const lbl = !isOwnerMode() ? L.ui`${L.display(r.name)} (остаток ${u.left} м)` : L.ui`${L.display(r.name)}: ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
         return `<option value="${esc(r.id)}">${esc(lbl)}</option>`;
       }).join('');
 
-    modal.innerHTML = `
+    modal.innerHTML = L.ui`
       <div class="drawer-head">
-        <h2 class="page-title">${masterMode ? 'Принять авто' : 'Новый заказ'}</h2>
+        <h2 class="page-title">${masterMode ? L.text('Принять авто') : L.text('Новый заказ')}</h2>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-new-modal">Закрыть</button>
       </div>
       <form id="new-order-form">
+        <div class="intake-time" hidden></div>
         <div class="intake-pair">
           <label class="field">Автомобиль *<input name="carModel" class="input" required pattern=".*\\S.*" placeholder="BMW X5" /></label>
           <label class="field">Госномер<input name="carPlate" class="input" placeholder="М 777 КР 123" /></label>
         </div>
         <div class="intake-pair">
           <label class="field">Клиент${masterMode?'':' *'}<input name="clientName" class="input" ${masterMode?'':'required'} pattern=".*\\S.*" placeholder="Дмитрий" /></label>
-          ${masterMode ? '<input type="hidden" name="clientPhone" value="">' : '<label class="field">Телефон<input name="clientPhone" type="tel" class="input" placeholder="+7 999 000 00 00"></label>'}
+          ${masterMode ? '<input type="hidden" name="clientPhone" value="">' : L.ui('<label class="field">Телефон<input name="clientPhone" type="tel" class="input" placeholder="+7 999 000 00 00"></label>')}
         </div>
-        <div class="field">
-          <label for="new-order-services">Услуги</label>
-          <input name="services" id="new-order-services" class="input" placeholder="Например, полировка" />
-          <div class="tag-row" id="quick-svc-chips">
-            ${MASTER_QUICK_SERVICES.map(s => `<button type="button" class="btn btn-ghost btn-sm" data-qsvc="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('')}
+        <div class="intake-services">
+          <div class="services-head">
+            <label for="new-order-services">Услуги</label>
+            <select class="input" name="vehicleClass" aria-label="Класс автомобиля">
+              ${CALC_CLASSES.map(c=>`<option value="${c.id}">${esc(L.display(c.label))}</option>`).join('')}
+            </select>
           </div>
+          <div class="tag-row" id="quick-svc-chips">
+            ${CALC_SERVICES.map((s,i) => `<button type="button" class="btn btn-ghost btn-sm" data-qsvc="${s.id}" aria-pressed="false">${esc(L.display(serviceChips[i]))}</button>`).join('')}
+          </div>
+          <input name="services" id="new-order-services" class="input" placeholder="Другие услуги через запятую" />
         </div>
-        ${masterMode ? '<input name="price" type="hidden" value="0">' :
-          '<label class="field">Стоимость заказа, ₽<input name="price" class="input" type="number" inputmode="numeric" min="0" placeholder="0"></label>'}
+        <div class="intake-pair intake-prices">
+          ${masterMode ? '<input name="price" type="hidden" value="0">' :
+          L.ui('<label class="field">Стоимость, ₽<input name="price" class="input" type="number" step="0.01" inputmode="decimal" min="0" placeholder="0"></label>')}
+          <label class="field">Плёнка, м<input name="filmMeters" class="input" type="number" inputmode="decimal" step="0.1" value="0" min="0"></label>
+        </div>
+        <label class="field" id="intake-roll">Рулон плёнки<select name="rollId" class="input">${rollOpts}</select></label>
+        <div id="order-margin"></div>
+        <button type="button" id="auto-estimate" hidden>Вернуть расчёт по услугам</button>
         <details class="intake-more" ${preselectBay ? 'open' : ''}>
           <summary><span class="when-label">Записать в бокс</span></summary>
           ${bookingFields(booking,preselectBay)}
         </details>
         <details class="intake-more">
-          <summary>${masterMode ? 'Фото и материалы' : 'Мастер, материалы и заметки'}</summary>
-          ${masterMode ? `<input type="hidden" name="masterName" value="${esc(activeMasterName)}">
+          <summary>${masterMode ? L.text('Фото и материалы') : L.text('Мастер, материалы и заметки')}</summary>
+          ${masterMode ? L.ui`<input type="hidden" name="masterName" value="${esc(activeMasterName)}">
             <label class="field"><span id="new-photo-label">Фото до работ</span>
             <input type="file" accept="image/*" capture="environment" id="new-order-photo"></label>` :
-            `<label class="field">Мастер<select name="masterName" class="input">
+            L.ui`<label class="field">Мастер<select name="masterName" class="input">
               <option value="Не назначен">Не назначен</option>
-              ${MASTERS_LIST.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('')}
+              ${MASTERS_LIST.map(m=>`<option value="${esc(m)}">${esc(L.display(m))}</option>`).join('')}
             </select></label>`}
-          <label class="field">Рулон плёнки<select name="rollId" class="input">${rollOpts}</select></label>
-          <label class="field">Расход плёнки, м<input name="filmMeters" class="input" type="number" step="0.5" value="0" min="0"></label>
+          ${isOwnerMode() ? L.ui`<div class="intake-pair">
+            <label class="field">Мастер (%)<input type="number" name="masterPct" class="input" value="${payout}" min="0" max="100" step="0.1"></label>
+            <label class="field">Расходники, ₽<input type="number" name="supplies" class="input" value="${L.input(supplies)}" min="0" step="0.01"></label>
+          </div>` : ''}
           <label class="field">Заметка<input name="notes" class="input" placeholder="Пожелания клиента"></label>
         </details>
         <div class="intake-submit"><button type="submit" class="btn btn-primary" id="save-order">Создать заказ</button></div>
@@ -3859,18 +3943,55 @@
 
     modal.querySelector('#btn-close-new-modal').onclick = closeNewOrderModal;
 
-    const svcInput = modal.querySelector('#new-order-services');
-    const quickButtons = modal.querySelectorAll('[data-qsvc]');
-    const services = () => svcInput.value.split(',').map(s=>s.trim()).filter(Boolean);
-    svcInput.oninput = () => {
-      const items = services();
-      quickButtons.forEach(chip => chip.setAttribute('aria-pressed',String(items.includes(chip.dataset.qsvc))));
-    };
-    quickButtons.forEach(chip => chip.onclick = () => {
-      const list = services(), item = chip.dataset.qsvc;
-      svcInput.value = (list.includes(item) ? list.filter(s=>s!==item) : [...list,item]).join(', ');
-      svcInput.oninput();
+    const form = modal.querySelector('#new-order-form');
+    const fields = form.elements;
+    fields.carModel.value = estimate?.car || '';
+    fields.clientName.value = estimate?.client || '';
+    fields.vehicleClass.value = estimate?.classId || 'sedan';
+    const chips = [...form.querySelectorAll('[data-qsvc]')];
+    const chosen = new Set(estimate?.picked.map(s=>s.id) || []);
+    const reset = form.querySelector('#auto-estimate');
+    let manualPrice = false, manualFilm = false, manualRoll = false;
+    const breakdown = form.querySelector('#order-margin');
+    function previewCosts() {
+      const meters = Number(fields.filmMeters.value) || 0;
+      const roll = getRoll(fields.rollId.value);
+      form.querySelector('#intake-roll').hidden = !meters && !roll;
+      reset.hidden = !(manualPrice || manualFilm || manualRoll) || !chosen.size;
+      if (!isOwnerMode()) return;
+      const econ = calcOrderEcon({
+        price:L.base(fields.price.value), filmMeters:meters, filmCostPerM:roll?.costPerM || 4800,
+        consumablesCost:L.base(fields.supplies.value), masterPct:fields.masterPct.value
+      });
+      const open = breakdown.querySelector('details')?.open;
+      breakdown.innerHTML = econ.price ? L.ui`<details class="cost-fold" ${open?'open':''}>
+        <summary><span>Маржа</span><strong>${rub(econ.profit)} · ${econ.marginPct}%</strong></summary>
+        ${costLines(econ)}</details>` : '';
+    }
+    function chooseRoll() {
+      if (!manualRoll) fields.rollId.value = suggestedRoll(Number(fields.filmMeters.value))?.id || '';
+    }
+    function updateQuote() {
+      const cl = CALC_CLASSES.find(c=>c.id === fields.vehicleClass.value);
+      const q = Studio.quote(CALC_SERVICES.filter(s=>chosen.has(s.id)),cl.mult);
+      if (!manualPrice && !masterMode) fields.price.value = q.picked.length ? L.input(q.total) : '';
+      if (!manualFilm) fields.filmMeters.value = q.meters;
+      chips.forEach(chip=>chip.setAttribute('aria-pressed',String(chosen.has(chip.dataset.qsvc))));
+      chooseRoll();
+      previewCosts();
+    }
+    chips.forEach(chip=>chip.onclick=()=>{
+      const key = chip.dataset.qsvc;
+      if (chosen.has(key)) chosen.delete(key); else chosen.add(key);
+      updateQuote();
     });
+    fields.vehicleClass.onchange=updateQuote;
+    fields.price.oninput=()=>{manualPrice=true;previewCosts()};
+    fields.filmMeters.oninput=()=>{manualFilm=true;chooseRoll();previewCosts()};
+    fields.rollId.onchange=()=>{manualRoll=true;previewCosts()};
+    if (fields.masterPct) fields.masterPct.oninput=fields.supplies.oninput=previewCosts;
+    reset.onclick=()=>{manualPrice=false;manualFilm=false;manualRoll=false;updateQuote()};
+    updateQuote();
 
     const photoInput = modal.querySelector('#new-order-photo');
     if (photoInput) {
@@ -3888,7 +4009,7 @@
             c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
             newOrderPhotoData = c.toDataURL('image/jpeg', 0.78);
             const lbl = modal.querySelector('#new-photo-label');
-            if (lbl) lbl.textContent = '✅ Фото прикреплено';
+            if (lbl) lbl.textContent = L.text('✅ Фото прикреплено');
           };
           img.src = reader.result;
         };
@@ -3896,15 +4017,13 @@
       };
     }
 
-    const form=modal.querySelector('#new-order-form');
-    form.elements.rollId.onchange=()=>{if(!form.elements.rollId.value)form.elements.filmMeters.value='0'};
-    form.onsubmit=handleNewOrderSubmit;
+    form.onsubmit=event=>handleNewOrderSubmit(event,chosen,fromCalc);
     bindBooking(form);
     modal.scrollTop = 0;
     document.getElementById('new-order-modal').classList.add('open');
   }
 
-  function handleNewOrderSubmit(e) {
+  function handleNewOrderSubmit(e,chosen,fromCalc) {
     e.preventDefault();
     const masterMode = isMasterMode();
     const fd = new FormData(e.target);
@@ -3912,7 +4031,8 @@
     const rollId = String(fd.get('rollId') || '').trim();
     const rollObj = getRoll(rollId);
     const meters = Number(fd.get('filmMeters')) || 0;
-    const svcs = String(fd.get('services') || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const extra = String(fd.get('services') || '').split(',').map(s=>s.trim()).filter(Boolean);
+    const svcs = [...new Set([...CALC_SERVICES.filter(s=>chosen.has(s.id)).map(s=>s.title),...extra])];
     const assignedMaster = masterMode ? activeMasterName : String(fd.get('masterName') || 'Не назначен').trim();
     const newOrder = {
       id: 'RD-'+CrmSync.uid(),
@@ -3920,30 +4040,30 @@
       carPlate: String(fd.get('carPlate') || '').trim(),
       carColor: 'Уточнить при приёмке',
       carImage: newOrderPhotoData || '',
-      clientName: String(fd.get('clientName') || '').trim() || (masterMode ? 'Клиент (приёмка мастера)' : 'Клиент'),
+      clientName: String(fd.get('clientName') || '').trim() || (masterMode ? 'Клиент (приёмка мастера)' : L.text('Клиент')),
       clientPhone: masterMode ? '' : String(fd.get('clientPhone') || '').trim(),
       services: svcs.length ? svcs : ['Приёмка / уточнить услуги'],
       stage:bayId?(readSlot(e.target).day>Studio.day()||readSlot(e.target).start>Studio.nowMinutes()?'inspect':'work'):(masterMode?'inspect':'new'),
       slot:bayId?readSlot(e.target):null,
       bayId,
       masterName: assignedMaster,
-      price: masterMode ? 0 : (Number(fd.get('price')) || 0),
+      price: masterMode ? 0 : L.base(fd.get('price')),
       prepayment: 0,
       rollId,
       filmMeters: meters,
       filmWasteMeters: 0,
       filmCostPerM: rollObj ? rollObj.costPerM : 4800,
-      consumablesCost: masterMode ? 0 : 6000,
-      masterPct: 30,
+      consumablesCost: isOwnerMode() ? L.base(fd.get('supplies')) : 0,
+      masterPct: isOwnerMode() ? Number(fd.get('masterPct')) : 30,
       dueDate: 'Уточнить',
-      source: masterMode ? 'Мастер (веб)' : 'CRM',
+      source: masterMode ? 'Мастер (веб)' : fromCalc ? 'Калькулятор КП' : 'CRM',
       bitrixId: '',
       notes: String(fd.get('notes') || '').trim(),
       defects: {},
       checklist: DEFAULT_CHECKLIST.map((item, idx) => ({ ...item, done: idx === 0 && Boolean(bayId) })),
       photos: newOrderPhotoData ? [{ tag: 'До', src: newOrderPhotoData }] : [],
     };
-    if(!rollId&&meters>0){toast('Выберите рулон или укажите нулевой расход');return}
+    if(!rollId&&meters>0&&newOrder.stage!=='new'){toast(L.text('Выберите рулон или укажите нулевой расход'));return}
     if(!requireValid(newOrder))return;
     state.orders.unshift(newOrder);
     const accepted=saveState();
@@ -3951,7 +4071,7 @@
     renderAll();
     openOrderDrawer(newOrder.id);
     accepted.then(ok=>{
-      if (ok && activeOrderId === newOrder.id) toast(bayId ? 'Заказ создан · Бокс ' + bayId : 'Заказ создан');
+      if (ok && activeOrderId === newOrder.id) toast(bayId ? L.text('Заказ создан · Бокс ') + bayId : L.text('Заказ создан'));
     });
   }
 
@@ -3980,6 +4100,7 @@
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebar-scrim')?.classList.remove('open');
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (viewId === 'schedule') renderBaySchedule();
     if (viewId === 'rolls') renderRolls();
     if (viewId === 'analytics') renderAnalytics();
     if (viewId === 'calc') renderCalculator();
@@ -4021,6 +4142,7 @@
     setInterval(()=>{
       const latest=Studio.day();
       if(latest!==calendarDay){calendarDay=latest;renderKpis();renderClients();renderBaySchedule()}
+      if (activeView === 'schedule' && scheduleMode === '0' && !document.hidden) renderDailySlots();
       if (activeView === 'pipeline' && !document.hidden && !document.querySelector('#summary-dialog[open]')) {
         if (occupancyKey() !== lastOccupancy) { renderBayStrip(); renderKpis(); }
       }
@@ -4048,6 +4170,19 @@
     const scrim = document.getElementById('sidebar-scrim');
     if (scrim) scrim.onclick = () => toggleMobileSidebar(false);
 
+    document.getElementById('home-actions').onclick = event => {
+      const action = event.target.closest('[data-home]')?.dataset.home;
+      if (action === 'create') openNewOrderModal();
+      if (action === 'schedule') { scheduleMode = '0'; switchView('schedule'); }
+      if (action === 'calc') switchView('calc');
+    };
+    document.getElementById('day-toggle').onclick = event => {
+      const pick = event.target.closest('[data-day]');
+      if (!pick) return;
+      scheduleMode = pick.dataset.day;
+      if (scheduleMode !== 'plan') stopPlannerPlayback();
+      renderBaySchedule();
+    };
     document.getElementById('schedule-bays').onclick = () => showSummary('bays');
     const layouts = document.querySelectorAll('[data-layout-pick]');
     layouts.forEach(btn => btn.onclick = () => {
@@ -4089,14 +4224,14 @@
     }
 
     // Role switcher (Владелец / Менеджер / Мастер): strictly disabled when logged in as staff!
-    document.getElementById('role-owner').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'owner'; renderAll(); toast('Режим: Владелец студии'); };
+    document.getElementById('role-owner').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'owner'; renderAll(); toast(L.text('Режим: Владелец студии')); };
     const roleMgrBtn = document.getElementById('role-manager');
     if (roleMgrBtn) {
       roleMgrBtn.onclick = () => {
         if (isRoleSwitchLocked()) return;
         currentRole = 'manager';
         renderAll();
-        toast('Режим менеджера: без маржи, ключей API, удаления и выгрузки базы');
+        toast(L.text('Режим менеджера: без маржи, ключей API, удаления и выгрузки базы'));
       };
     }
     const mgrSelect = document.getElementById('active-manager-select');
@@ -4109,7 +4244,7 @@
         renderAll();
       };
     }
-    document.getElementById('role-master').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'master'; renderAll(); toast(`Режим мастера (${activeMasterName}): цены закупки и телефоны скрыты`); };
+    document.getElementById('role-master').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'master'; renderAll(); toast(L.ui`Режим мастера (${activeMasterName}): цены закупки и телефоны скрыты`); };
     document.getElementById('active-master-select').value = activeMasterName;
     document.getElementById('active-master-select').onchange = (e) => {
       if (masterNameLocked || isRoleSwitchLocked()) return;
@@ -4150,7 +4285,7 @@
           id: 'roll-'+CrmSync.uid(),
           name,
           brand: name.split(/\s+/)[0] || 'PPF',
-          costPerM: Number(fd.get('costPerM')) || 4500,
+          costPerM: L.base(fd.get('costPerM')) || 4500,
           totalM: Number(fd.get('totalM')) || 15,
           baseUsedM: 0,
         });
@@ -4158,12 +4293,15 @@
         closeRoll();
         rollForm.reset();
         renderAll();
-        accepted.then(ok=>{if(ok)toast('Рулон добавлен на склад')});
+        accepted.then(ok=>{if(ok)toast(L.text('Рулон добавлен на склад'))});
       };
     }
 
     // New order modal
-    document.getElementById('btn-new-order').onclick = () => openNewOrderModal();
+    document.getElementById('btn-new-order').onclick = () => {
+      if (activeView === 'calc' && calcSelected.size) document.getElementById('btn-calc-to-order').click();
+      else openNewOrderModal();
+    };
 
     // Bitrix24 buttons
     const b24SimBtn = document.getElementById('btn-sim-b24-lead');
@@ -4179,71 +4317,44 @@
     });
 
     ['calc-car-name', 'calc-client-name'].forEach((id) => { document.getElementById(id).oninput = renderCalculator; });
-    document.getElementById('btn-calc-copy').onclick = async () => { await copyToClipboard(document.getElementById('calc-kp-text').textContent); toast('КП скопировано'); };
+    document.getElementById('btn-calc-copy').onclick = async () => { await copyToClipboard(document.getElementById('calc-kp-text').textContent); toast(L.text('КП скопировано')); };
     document.getElementById('btn-calc-to-order').onclick = () => {
-      const cl = CALC_CLASSES.find((x) => x.id === calcClassId) || CALC_CLASSES[0];
-      const picked = CALC_SERVICES.filter((s) => calcSelected.has(s.id));
-      if(!picked.length){toast('Выберите хотя бы одну услугу');return}
-      const total = picked.reduce((sum, s) => sum + Math.round((s.base * cl.mult) / 1000) * 1000, 0);
-      const meters = picked.reduce((sum, s) => sum + s.meters * (cl.mult > 1.15 ? 1.1 : 1), 0);
-      const order = {
-        id: 'RD-'+CrmSync.uid(),
-        carModel: document.getElementById('calc-car-name').value.trim() || 'Авто из калькулятора',
-        carPlate: 'Расчёт КП',
-        carColor: cl.label,
-        carImage: '',
-        clientName: document.getElementById('calc-client-name').value.trim() || 'Клиент',
-        clientPhone: '',
-        services: picked.map((p) => p.title),
-        stage: 'new',
-        bayId: null,
-        masterName: 'Не назначен',
-        price: total,
-        rollId: '',
-        filmMeters: Number(meters.toFixed(1)),
-        filmWasteMeters: 0,
-        filmCostPerM: 4800,
-        consumablesCost: 5000,
-        masterPct: 28,
-        dueDate: 'Ждёт подтверждения',
-        source: 'Калькулятор КП',
-        bitrixId: '',
-        notes: 'Создано из быстрого калькулятора КП',
-        defects: {},
-      };
-      state.orders.unshift(order);
-      const accepted=saveState();
-      renderAll();
-      switchView('orders');
-      accepted.then(ok=>{if(ok)toast('Заявка сохранена в заказах')});
+      const quote = selectedQuote();
+      if (!quote.picked.length) return;
+      openNewOrderModal(null,defaultBooking(),{
+        ...quote, classId:calcClassId, car:document.getElementById('calc-car-name').value.trim(),
+        client:document.getElementById('calc-client-name').value.trim(),
+      });
     };
-
 
     document.getElementById('btn-ai-test').onclick = async () => {
       cfg.aiKey = document.getElementById('ai-key').value.trim();
       cfg.aiModel = document.getElementById('ai-model').value;
-      if (!cfg.aiKey) { toast('Введите Gemini API Key'); return; }
+      if (!cfg.aiKey) { toast(L.text('Введите Gemini API Key')); return; }
       const out = document.getElementById('ai-test-out');
       out.style.display = 'block';
-      out.textContent = 'Проверяем подключение...';
-      const txt = await callGemini(`Поздоровайся в 1 предложении как AI-ассистент студии "${cfg.brand}".`, '');
-      if (txt) { cfg.aiConnected = true; saveCfg(); out.textContent = txt; renderAll(); toast('Gemini AI подключён'); }
-      else out.textContent = 'Не удалось получить ответ. Проверьте ключ.';
+      out.textContent = L.text('Проверяем подключение...');
+      const txt = await callGemini(L.ui`Поздоровайся в 1 предложении как AI-ассистент студии "${L.text(cfg.brand)}".`, '');
+      if (txt) { cfg.aiConnected = true; saveCfg(); out.textContent = txt; renderAll(); toast(L.text('Gemini AI подключён')); }
+      else out.textContent = L.text('Не удалось получить ответ. Проверьте ключ.');
     };
 
     const copyBrandUrl = async () => {
       const u = new URL(window.location.href);
+      u.searchParams.set('lang',L.lang);
+      u.searchParams.set('cur',L.cur);
       u.searchParams.delete('track');
       u.searchParams.set('brand', cfg.brand);
       u.searchParams.set('city', cfg.city);
       await copyToClipboard(u.toString());
-      toast(`Ссылка для «${cfg.brand}» скопирована`);
+      toast(L.ui`Ссылка для «${L.text(cfg.brand)}» скопирована`);
     };
     document.getElementById('btn-save-brand').onclick = () => {
-      cfg.brand = studioName(document.getElementById('cfg-brand').value);
+      const name = document.getElementById('cfg-brand').value.trim();
+      if (name !== L.text(cfg.brand)) cfg.brand = studioName(name);
       cfg.city = document.getElementById('cfg-city').value.trim() || '';
       saveCfg();renderAll();
-      saveStudioSettings()?.then(ok=>{if(ok)toast('Сохранено: '+cfg.brand)});
+      saveStudioSettings()?.then(ok=>{if(ok)toast(L.text('Сохранено: ')+cfg.brand)});
     };
     document.getElementById('btn-copy-brand-url').onclick = copyBrandUrl;
     document.getElementById('btn-share-brand').onclick = copyBrandUrl;
@@ -4285,6 +4396,7 @@
       getBays: () => BAYS,
       getMasters: () => MASTERS_LIST,
       getCalcKpText: () => document.getElementById('calc-kp-text')?.textContent || '',
+      rollForQuote: meters=>suggestedRoll(meters)?.id || '',
       getCalcCatalog: () => ({ classes: CALC_CLASSES, services: CALC_SERVICES }),
       updateOrderFromChat: (orderId, patch = {}) => {
         const target = state.orders.find((x) => x.id === orderId);
@@ -4295,6 +4407,11 @@
         if (patch.masterName != null) target.masterName = String(patch.masterName);
         if (patch.price != null) target.price = Math.max(0, Number(patch.price) || 0);
         if (Array.isArray(patch.services) && patch.services.length) target.services = patch.services;
+        // A quote can estimate a new lead's film, but never replace a manual entry or actual usage.
+        if (target.stage==='new' && patch.filmMeters>0 && !target.filmMeters && !target.rollId) {
+          target.filmMeters=patch.filmMeters;
+          target.rollId=suggestedRoll(patch.filmMeters)?.id || '';
+        }
         if (patch.dueDate != null) target.dueDate = String(patch.dueDate);
         if (patch.notes != null) target.notes = String(patch.notes);
         const saved=saveState();
@@ -4308,7 +4425,7 @@
       getMaster:()=>activeMasterName,
       setTeam(staff,demo){
         document.querySelectorAll('#btn-daily-tg-fin').forEach(button=>{
-          button.textContent='Скопировать отчёт';
+          button.textContent=L.text('Скопировать отчёт');
         });
         if(demo){cfg.aiConnected=false;cfg.b24Connected=false;cfg.tgConnected=false;cfg.tgServerMode=false;cfg.tgToken='';cfg.b24Webhook='';cfg.aiKey=''}else{
           MASTERS_LIST.splice(0,MASTERS_LIST.length,...staff.filter(s=>s.role==='master'&&s.active).map(s=>s.name));
@@ -4357,13 +4474,13 @@
       createOrderFromChannel: ({ id, carModel, clientName, clientPhone, services, price, source, notes }) => {
         const order = {
           id: id || ('RD-'+CrmSync.uid()),
-          carModel: String(carModel || 'Новый автомобиль').trim(),
-          carPlate: source || 'Заявка',
+          carModel: String(carModel || L.text('Новый автомобиль')).trim(),
+          carPlate: source || L.text('Заявка'),
           carColor: 'Уточнить при приёмке',
           carImage: '',
-          clientName: String(clientName || 'Клиент').trim(),
+          clientName: String(clientName || L.text('Клиент')).trim(),
           clientPhone: String(clientPhone || '').trim(),
-          services: Array.isArray(services) && services.length ? services : ['Уточнить услуги'],
+          services: Array.isArray(services) && services.length ? services : [L.text('Уточнить услуги')],
           stage: 'new',
           bayId: null,
           masterName: 'Не назначен',

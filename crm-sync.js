@@ -9,9 +9,9 @@
   function notify(status,problem=''){
     const label=document.getElementById('cloud-status-text');
     const pill=document.getElementById('cloud-pill');
-    const text=status==='online'?mode:status==='saving'?'Сохраняем…':'Нет связи';
+    const text=status==='online'?mode:status==='saving'?L.text('Сохраняем…'):L.text('Нет связи');
     label.textContent=text;
-    pill.title=problem||'Связь с сервером';
+    pill.title=problem||L.text('Связь с сервером');
     pill.classList.toggle('is-live',status==='online');
     const warning=document.getElementById('sync-warning');
     warning.hidden=!problem;
@@ -52,7 +52,7 @@
         persist();
         if(res.ok) latest=res.data;
         else{
-          error=res.data?.error||'Изменение не сохранено.';
+          error=res.data?.error||L.text('Изменение не сохранено.');
           latest=res.data?.state?res.data:null;
         }
         item.resolve?.(!!res.ok);
@@ -62,11 +62,11 @@
       else{revision=0;await pull(true)}
       if(error)B().toast(error);
     }catch{
-      if(current===key)notify('offline',persist()?'Нет подтверждения сервера. Правки в очереди, повторим автоматически.':'Не закрывайте вкладку. Не удалось сохранить правки.');
+      if(current===key)notify('offline',persist()?L.text('Нет подтверждения сервера. Правки в очереди, повторим автоматически.'):L.text('Не закрывайте вкладку. Не удалось сохранить правки.'));
     }finally{busy=false}
   }
   function save(current){
-    if(!seen||!key){B().toast('Дождитесь загрузки заказов');return Promise.resolve(false)}
+    if(!seen||!key){B().toast(L.text('Дождитесь загрузки заказов'));return Promise.resolve(false)}
     const changes=Studio.changes(seen,current);
     if(!changes.length)return last;
     seen=structuredClone(current);
@@ -88,7 +88,7 @@
       if(!res.ok||!res.data?.ok||(!res.data.unchanged&&!res.data.state))throw Error();
       if(!res.data.unchanged)receive(res.data,force);
       else notify('online');
-    }catch{notify('offline','Нет связи с сервером. Повторяем подключение…')}
+    }catch{notify('offline',L.text('Нет связи с сервером. Повторяем подключение…'))}
     finally{pulling=false}
   }
   function reset(){
@@ -100,7 +100,7 @@
     const id='rd-outbox-'+data.instanceId+'-'+(data.sessionUser?.id||'preview')+'-'+localTab;
     if(id===key)return;
     reset();key=id;
-    mode='Онлайн';
+    mode=L.text('Онлайн');
     Studio.setZone(data.timeZone);
     document.body.dataset.demo=String(data.demo);
     queue=JSON.parse(localStorage.getItem(key)||'[]').map(body=>({body}));
@@ -115,5 +115,5 @@
     if(queue.length&&!persist()){event.preventDefault();event.returnValue=''}
   });
   window.CrmSync={save,connect,reset,pull,uid,confirmed:()=>last,pending:()=>!!queue.length,
-    offline:()=>notify('offline','Нет связи с сервером. Повторяем подключение…')};
+    offline:()=>notify('offline',L.text('Нет связи с сервером. Повторяем подключение…'))};
 })();

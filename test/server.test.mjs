@@ -198,10 +198,12 @@ test('Private demo requires owner, validates Callback, creates one lead per open
     await api.raw(hook,event(10,13));
     const [chat]=await vkChats(api);
     assert.equal(chat.orderId,'');
-    const manual=()=>api('/api/ops/chats/'+chat.id+'/deal',{price:10000,carModel:'BMW'});
+    const manual=()=>api('/api/ops/chats/'+chat.id+'/deal',{price:10000,carModel:'BMW',services:['PPF'],filmMeters:7.2});
     const pair=await Promise.all([manual(),manual()]);
     assert.equal(pair[0].orderId,pair[1].orderId);
     assert.equal((await leadList(api)).length,4);
+    const quotedOrder=(await leadList(api)).find(o=>o.id===pair[0].orderId);
+    assert.deepEqual([quotedOrder.services,quotedOrder.price,quotedOrder.filmMeters],[['PPF'],10000,7.2]);
     assert.equal((await vkChats(api))[0].orderId,pair[0].orderId);
     await connect(api,{forget:true});
     assert.equal((await api(bootstrap)).integrations.vk.hasToken,false);

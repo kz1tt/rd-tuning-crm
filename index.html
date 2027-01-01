@@ -45,6 +45,7 @@
         <button type="button" class="fl-dot" data-set-accent="sky" title="Голубой" aria-label="Голубой акцент" style="--dot:#4DA8EE;"></button>
         <button type="button" class="fl-dot" data-set-accent="red" title="Красный" aria-label="Красный акцент" style="--dot:#F24856;"></button>
       </div>
+      <button type="button" id="language-button" aria-label="Язык и валюта" aria-haspopup="dialog">RU ₽</button>
       <button type="button" class="fl-icon-btn" id="btn-theme-mode" title="Переключить тему" aria-label="Светлая или тёмная тема">
         <svg class="ic-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="ic-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -57,6 +58,15 @@
     </div>
   </header>
 
+  <dialog id="language-dialog" aria-labelledby="language-title">
+    <form method="dialog">
+      <div class="drawer-head"><h2 id="language-title">Язык и валюта</h2><button class="btn btn-ghost" value="cancel" aria-label="Закрыть">×</button></div>
+      <label class="field">Язык / Language<select name="lang" class="input"><option value="ru">Русский</option><option value="en">English</option></select></label>
+      <label class="field">Валюта<select name="cur" translate="no" class="input"><option value="RUB">₽ RUB</option><option value="USD">$ USD</option></select></label>
+      <p class="page-sub" id="rate-label"></p>
+      <button class="btn btn-primary" value="apply">Применить</button>
+    </form>
+  </dialog>
   <div class="shell">
     <aside class="sidebar" id="sidebar">
       <div class="role-switch role-switch-3" role="group" aria-label="Режим роли">
@@ -128,6 +138,7 @@
           </div>
         </div>
 
+        <div id="home-actions" role="group" aria-label="Быстрые действия"></div>
         <div class="fl-dashboard-top" id="kpi-grid"></div>
 
       </section>
@@ -154,6 +165,12 @@
         <div class="page-head jobs-head"><h1 class="page-title">Расписание</h1>
           <button type="button" class="btn btn-ghost" id="schedule-bays">Боксы сейчас</button>
         </div>
+        <div class="seg-pills" id="day-toggle" role="group" aria-label="Период расписания">
+          <button type="button" class="seg-btn" data-day="0">Сегодня</button>
+          <button type="button" class="seg-btn" data-day="1">Завтра</button>
+          <button type="button" class="seg-btn" data-day="plan">Планировщик</button>
+        </div>
+        <div id="daily-slots"></div>
       </section>
 
       <!-- 1.5 ЕДИНЫЕ ЧАТЫ (Авито · MAX · WhatsApp) И ТЕЛЕФОНИЯ МЕГАФОН ВАТС -->
@@ -198,7 +215,7 @@
       <section class="view" id="view-calc">
         <div class="page-head">
           <div>
-            <h1 class="page-title">Калькулятор и КП</h1>
+            <h1 class="page-title">Рассчитать стоимость</h1>
           </div>
         </div>
 
@@ -208,11 +225,11 @@
             <div class="field-row">
               <div class="field">
                 <label for="calc-car-name">Модель автомобиля</label>
-                <input id="calc-car-name" class="input" type="text" value="BMW X5 G05" placeholder="Например: Zeekr 001" />
+                <input id="calc-car-name" class="input" type="text" placeholder="Например: Zeekr 001" />
               </div>
               <div class="field">
                 <label for="calc-client-name">Имя клиента</label>
-                <input id="calc-client-name" class="input" type="text" value="Алексей" placeholder="Имя" />
+                <input id="calc-client-name" class="input" type="text" placeholder="Имя" />
               </div>
             </div>
             <div class="class-tabs" id="calc-class-tabs"></div>
@@ -234,11 +251,12 @@
               </div>
             </div>
             <div class="page-sub" id="calc-film-info">Расход плёнки: 0 пог. м · Срок: 1 день</div>
-            <div class="kp-preview" id="calc-kp-text"></div>
+            <div id="calc-breakdown"></div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button type="button" class="btn btn-primary" id="btn-calc-to-order">Создать заявку в воронке</button>
+              <button type="button" class="btn btn-primary" id="btn-calc-to-order">Оформить заказ</button>
               <button type="button" class="btn btn-ghost" id="btn-calc-copy">Скопировать КП</button>
             </div>
+            <div class="kp-preview" id="calc-kp-text"></div>
           </div>
         </div>
 
@@ -251,7 +269,7 @@
               <span id="calc-sticky-margin"></span>
             </div>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-calc-jump-kp">К готовому КП</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-calc-jump-kp">К расчёту</button>
         </div>
       </section>
 
@@ -493,6 +511,7 @@
 
   <div class="toast" id="toast">Готово</div>
   <div id="sync-warning" role="status" hidden></div>
+  <script src="locale.js"></script>
   <script src="crm-domain.js"></script>
   <script src="crm-sync.js"></script>
   <script src="app.js"></script>

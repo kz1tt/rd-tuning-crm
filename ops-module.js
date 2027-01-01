@@ -2,23 +2,23 @@
   'use strict';
 
   const CHANNEL_META = {
-    vk: {label:'ВКонтакте', badgeClass:'ch-vk',note:'Сообщения сообщества'},
-    avito: { label: 'Авито', badgeClass: 'ch-avito', note: 'Авито Messenger API' },
+    vk: {label:L.text('ВКонтакте'), badgeClass:'ch-vk',note:L.text('Сообщения сообщества')},
+    avito: { label: L.text('Авито'), badgeClass: 'ch-avito', note: L.text('Авито Messenger API') },
     max: { label: 'MAX', badgeClass: 'ch-max', note: 'MAX Business Bot API' },
     whatsapp: { label: 'WhatsApp', badgeClass: 'ch-wa', note: 'WhatsApp Business API' },
   };
 
   const WABA_TEMPLATES = [
-    { id: 'ready', label: 'Авто готов к выдаче', text: 'Здравствуйте! Работы по вашему автомобилю завершены, контроль качества пройден. Подскажите, в какое время вам удобно забрать машину?' },
-    { id: 'remind', label: 'Напоминание о записи', text: 'Добрый день! Напоминаем о записи в нашу детейлинг-студию. Бокс зарезервирован за вами: ждём вас!' },
-    { id: 'bonus', label: 'Бонусы начислены', text: 'Здравствуйте! На ваш бонусный счёт студии начислен кэшбэк за последний визит. Бонусами можно оплатить следующий визит или мойку.' },
+    { id: 'ready', label: L.text('Авто готов к выдаче'), text: L.text('Здравствуйте! Работы по вашему автомобилю завершены, контроль качества пройден. Подскажите, в какое время вам удобно забрать машину?') },
+    { id: 'remind', label: L.text('Напоминание о записи'), text: L.text('Добрый день! Напоминаем о записи в нашу детейлинг-студию. Бокс зарезервирован за вами: ждём вас!') },
+    { id: 'bonus', label: L.text('Бонусы начислены'), text: L.text('Здравствуйте! На ваш бонусный счёт студии начислен кэшбэк за последний визит. Бонусами можно оплатить следующий визит или мойку.') },
   ];
 
   const QUICK_REPLIES = [
-    'Есть свободное окно в боксе на завтра в 10:00.',
-    'Стоимость зон риска PPF: от 85 000 ₽, полная оклейка: от 240 000 ₽.',
-    'Записал вас! Пришлите, пожалуйста, марку, год и удобное время.',
-    'Передал мастеру, фотоотчёт отправим сразу после осмотра.',
+    L.text('Есть свободное окно в боксе на завтра в 10:00.'),
+    L.text('Стоимость зон риска PPF: от 85 000 ₽, полная оклейка: от 240 000 ₽.'),
+    L.text('Записал вас! Пришлите, пожалуйста, марку, год и удобное время.'),
+    L.text('Передал мастеру, фотоотчёт отправим сразу после осмотра.'),
   ];
 
   const ops = {
@@ -90,18 +90,18 @@
       el.className = 'incoming-call-banner';
       document.body.appendChild(el);
     }
-    el.innerHTML = `
+    el.innerHTML = L.ui`
       <div class="icb-top">
         <span class="icb-dot"></span>
         <strong>Входящий звонок МегаФон ВАТС</strong>
         <span class="mono icb-ext">доб. ${esc(ic.ext || '101')}</span>
       </div>
-      <div class="icb-client">${esc(ic.clientName || 'Клиент')} · <span class="mono">${esc(ic.phone)}</span></div>
-      <div class="icb-car">${esc(ic.carHint || 'Новый вызов')}</div>
+      <div class="icb-client">${esc(L.display(ic.clientName || L.text('Клиент')))} · <span class="mono">${esc(ic.phone)}</span></div>
+      <div class="icb-car">${esc(ic.carHint || L.text('Новый вызов'))}</div>
       <div class="icb-actions">
         ${ic.orderId
-          ? `<button type="button" class="btn btn-primary btn-xs" id="btn-icb-open-ord">Открыть заказ #${esc(ic.orderId)}</button>`
-          : `<button type="button" class="btn btn-primary btn-xs" id="btn-icb-to-ord">+ Создать заказ</button>`}
+          ? L.ui`<button type="button" class="btn btn-primary btn-xs" id="btn-icb-open-ord">Открыть заказ #${esc(ic.orderId)}</button>`
+          : L.ui`<button type="button" class="btn btn-primary btn-xs" id="btn-icb-to-ord">+ Создать заказ</button>`}
         <button type="button" class="btn btn-ghost btn-xs" id="btn-icb-close">Скрыть</button>
       </div>
     `;
@@ -119,10 +119,10 @@
       toOrd.onclick = () => {
         ops.dismissedCallId = ic.id;
         const ord = B().createOrderFromChannel?.({
-          carModel: ic.carHint && ic.carHint !== 'Новый вызов' ? ic.carHint : 'Входящий звонок',
-          clientName: ic.clientName || 'Клиент',
+          carModel: ic.carHint && ic.carHint !== 'Новый вызов' ? ic.carHint : L.text('Входящий звонок'),
+          clientName: ic.clientName || L.text('Клиент'),
           clientPhone: ic.phone,
-          services: ['Уточнить по звонку'],
+          services: [L.text('Уточнить по звонку')],
           price: 0,
           source: 'МегаФон ВАТС',
           notes: `Входящий звонок ${ic.phone}`,
@@ -149,7 +149,7 @@
       reader.onerror = () => resolve(null);
       reader.onload = () => {
         const img = new Image();
-        img.onerror = () => resolve({ dataUrl: String(reader.result || ''), name: file.name || 'Фото' });
+        img.onerror = () => resolve({ dataUrl: String(reader.result || ''), name: file.name || L.text('Фото') });
         img.onload = () => {
           const maxSide = 1400;
           const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
@@ -160,7 +160,7 @@
           c.height = h;
           const ctx = c.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
-          resolve({ dataUrl: c.toDataURL('image/jpeg', 0.82), name: file.name || 'Фото' });
+          resolve({ dataUrl: c.toDataURL('image/jpeg', 0.82), name: file.name || L.text('Фото') });
         };
         img.src = String(reader.result || '');
       };
@@ -173,7 +173,7 @@
     if (!files.length) return;
     const slots = Math.max(0, 4 - ops.pendingPhotos.length);
     if (!slots) {
-      toast('Можно прикрепить до 4 фото за одно сообщение');
+      toast(L.text('Можно прикрепить до 4 фото за одно сообщение'));
       return;
     }
     const inp = document.getElementById('chat-reply-input');
@@ -193,7 +193,7 @@
       lb = document.createElement('div');
       lb.id = 'chat-photo-lightbox';
       lb.className = 'chat-lightbox';
-      lb.innerHTML = `
+      lb.innerHTML = L.ui`
         <div class="chat-lb-inner">
           <div class="chat-lb-bar">
             <span class="chat-lb-cap" id="chat-lb-cap"></span>
@@ -215,13 +215,13 @@
     }
     lb.querySelector('#chat-lb-img').src = url;
     lb.querySelector('#chat-lb-open').href = url;
-    lb.querySelector('#chat-lb-cap').textContent = caption || 'Фото из переписки';
+    lb.querySelector('#chat-lb-cap').textContent = caption || L.text('Фото из переписки');
     lb.classList.add('open');
   }
 
   const B = () => window.CRM_BRIDGE || {};
   const esc = (s) => (B().esc ? B().esc(s) : String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-  const rub = (n) => (B().rub ? B().rub(n) : `${Math.round(Number(n) || 0).toLocaleString('ru-RU')} ₽`);
+  const rub = (n) => (B().rub ? B().rub(n) : L.ui`${Math.round(Number(n) || 0).toLocaleString(L.locale)} ₽`);
   const toast = (m, undoFn) => (B().toast ? B().toast(m, undoFn) : null);
 
   function chatOrderNumber(id) {
@@ -239,8 +239,8 @@
       const d = new Date(iso);
       const now = new Date();
       const sameDay = d.toDateString() === now.toDateString();
-      if (sameDay) return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-      return d.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      if (sameDay) return d.toLocaleTimeString(L.locale, { hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleDateString(L.locale, { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString(L.locale, { hour: '2-digit', minute: '2-digit' });
     } catch {
       return '';
     }
@@ -290,11 +290,11 @@
     if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
     let resp;
     try{resp=await fetch(url,{...options,headers,cache:'no-store'})}
-    catch{return {ok:false,status:503,data:{error:'Нет связи с сервером'}}}
+    catch{return {ok:false,status:503,data:{error:L.text('Нет связи с сервером')}}}
     let data = {};
     try { data = await resp.json(); } catch {}
     if (resp.status === 403 && data.blocked) {
-      showBlockedOverlay(data.error || 'Доступ заблокирован владельцем студии');
+      showBlockedOverlay(data.error || L.text('Доступ заблокирован владельцем студии'));
       return { ok: false, blocked: true, status: 403, data };
     }
     if (resp.status === 401 && data.authRequired) {
@@ -327,7 +327,7 @@
     ops.blockedInfo = msg;
     const ov = document.getElementById('blocked-overlay');
     const txt = document.getElementById('blocked-overlay-msg');
-    if (txt && msg) txt.textContent = msg + '. Чаты, звонки и база клиентов отключены мгновенно.';
+    if (txt && msg) txt.textContent = msg + L.text('. Чаты, звонки и база клиентов отключены мгновенно.');
     if (ov) ov.hidden = false;
   }
 
@@ -343,7 +343,7 @@
       const mgrId = B().getActiveManagerId ? B().getActiveManagerId() : '';
       const u = ops.staff.find((x) => x.id === mgrId);
       if (u && !u.active) {
-        showBlockedOverlay(`Доступ сотрудника «${u.name}» заблокирован владельцем студии`);
+        showBlockedOverlay(L.ui`Доступ сотрудника «${u.name}» заблокирован владельцем студии`);
         return true;
       }
     }
@@ -356,20 +356,20 @@
     const pKey = normPhone(phone);
     if (pKey && balances[pKey]) return { key: pKey, ...balances[pKey] };
     const lowName = String(name || '').trim().toLowerCase();
-    return { key: pKey || lowName, name: name || 'Клиент', phone: phone || '', balance: 0, totalEarned: 0, totalSpent: 0 };
+    return { key: pKey || lowName, name: name || L.text('Клиент'), phone: phone || '', balance: 0, totalEarned: 0, totalSpent: 0 };
   }
 
   function wabaTemplates(){return document.body.dataset.demo==='true'?WABA_TEMPLATES:(ops.integrations?.whatsapp?.templates||[]).map(t=>({...t,label:t.name+' · '+t.language}));}
   function getWabaState(chat) {
-    if(chat.channel==='whatsapp'&&ops.inboxMeta.demoPreview&&chat.demoSample)return {isWaba:true,open:true,label:'Без отправки'};
+    if(chat.channel==='whatsapp'&&ops.inboxMeta.demoPreview&&chat.demoSample)return {isWaba:true,open:true,label:L.text('Без отправки')};
     if (!chat || chat.channel !== 'whatsapp') return { isWaba: false, open: true, label: '' };
-    if (!(Date.parse(chat.wabaWindowUntil)>Date.now())) return {isWaba:true,open:false,label:'Окно 24ч закрыто · нужен шаблон WABA'};
+    if (!(Date.parse(chat.wabaWindowUntil)>Date.now())) return {isWaba:true,open:false,label:L.text('Окно 24ч закрыто · нужен шаблон WABA')};
     const diffMs = new Date(chat.wabaWindowUntil).getTime() - Date.now();
     if (diffMs <= 0) {
-      return { isWaba: true, open: false, label: 'Окно 24ч закрыто · нужен шаблон WABA' };
+      return { isWaba: true, open: false, label: L.text('Окно 24ч закрыто · нужен шаблон WABA') };
     }
     const hrs = Math.max(1, Math.round(diffMs / 3_600_000));
-    return { isWaba: true, open: true, label: `Окно 24ч открыто · осталось ~${hrs} ч` };
+    return { isWaba: true, open: true, label: L.ui`Окно 24ч открыто · осталось ~${hrs} ч` };
   }
 
   function syncManagerDropdown() {
@@ -379,7 +379,7 @@
     if (!managers.length) return;
     const curVal = B().getActiveManagerId ? B().getActiveManagerId() : sel.value;
     sel.innerHTML = managers.map((m) => (
-      `<option value="${esc(m.id)}">Менеджер: ${esc(m.name)}${m.active ? '' : ' (Заблокирован)'}</option>`
+      L.ui`<option value="${esc(m.id)}">Менеджер: ${esc(L.display(m.name))}${m.active ? '' : L.text(' (Заблокирован)')}</option>`
     )).join('');
     if (managers.some((m) => m.id === curVal)) sel.value = curVal;
   }
@@ -412,7 +412,7 @@
 
     const authBtn = document.getElementById('btn-open-auth-modal');
     if (authBtn) {
-      authBtn.textContent = ops.sessionUser ? `Аккаунт: ${ops.sessionUser.name.split(' ')[0]}` : 'Вход по логину';
+      authBtn.textContent = ops.sessionUser ? L.ui`Аккаунт: ${ops.sessionUser.name.split(' ')[0]}` : L.text('Вход по логину');
     }
 
     if (B().renderBrand) B().renderBrand();
@@ -430,7 +430,7 @@
     if (res.blocked || res.authRequired) return false;
     if (!res.ok || !res.data?.ok) {
       CrmSync.offline();
-      if (!silent) toast(res.data?.error || 'Не удалось загрузить серверный модуль');
+      if (!silent) toast(res.data?.error || L.text('Не удалось загрузить серверный модуль'));
       return false;
     }
     const d = res.data;
@@ -472,7 +472,7 @@
       const nextUnread = ops.inboxMeta.unreadCount ?? 0;
       if (nextUnread > prevUnread) {
         playSoftPing();
-        toast('Новое входящее сообщение в чатах');
+        toast(L.text('Новое входящее сообщение в чатах'));
       }
       if (ops.incomingCall && ops.incomingCall.id !== ops.lastNotifiedCallId) {
         ops.lastNotifiedCallId = ops.incomingCall.id;
@@ -495,7 +495,7 @@
     }
     if(poll && B().getActiveView?.()==='integrations'){
       const status=document.getElementById('vk-status');
-      if(status)status.textContent=ops.integrations.vk?.status||'Не подключено';
+      if(status)status.textContent=ops.integrations.vk?.status||L.text('Не подключено');
     }else if(!poll || !activeEl?.closest?.('#side-create-deal-form, #view-security form'))renderCurrentViewIfOps();
 
     if (wasInReply) {
@@ -551,18 +551,18 @@
   function getCalcCatalogSafe() {
     return B().getCalcCatalog?.() || {
       classes: [
-        { id: 'sedan', label: 'Седан / Купе', mult: 1.0 },
-        { id: 'suv', label: 'Кроссовер', mult: 1.18 },
-        { id: 'big', label: 'Внедорожник', mult: 1.32 },
-        { id: 'sport', label: 'Премиум / Спорт', mult: 1.25 },
+        { id: 'sedan', label: L.text('Седан / Купе'), mult: 1.0 },
+        { id: 'suv', label: L.text('Кроссовер'), mult: 1.18 },
+        { id: 'big', label: L.text('Внедорожник'), mult: 1.32 },
+        { id: 'sport', label: L.text('Премиум / Спорт'), mult: 1.25 },
       ],
       services: [
-        { id: 'ppf_risk', title: 'Зоны риска (PPF)', base: 85000, days: 1 },
-        { id: 'ppf_full', title: 'Полная оклейка PPF', base: 235000, days: 4 },
-        { id: 'polish', title: 'Восстановительная полировка', base: 34000, days: 1 },
-        { id: 'ceramic', title: 'Керамика 9H (2 слоя)', base: 38000, days: 1 },
-        { id: 'windshield', title: 'Броня лобового стекла', base: 22000, days: 0.5 },
-        { id: 'shumka', title: 'Шумоизоляция салона', base: 54000, days: 2 },
+        { id: 'ppf_risk', title: L.text('Зоны риска (PPF)'), base: 85000, days: 1 },
+        { id: 'ppf_full', title: L.text('Полная оклейка PPF'), base: 235000, days: 4 },
+        { id: 'polish', title: L.text('Восстановительная полировка'), base: 34000, days: 1 },
+        { id: 'ceramic', title: L.text('Керамика 9H (2 слоя)'), base: 38000, days: 1 },
+        { id: 'windshield', title: L.text('Броня лобового стекла'), base: 22000, days: 0.5 },
+        { id: 'shumka', title: L.text('Шумоизоляция салона'), base: 54000, days: 2 },
       ],
     };
   }
@@ -575,30 +575,31 @@
     return 'sedan';
   }
 
+  // Incoming messages are kept verbatim. Only translate the built-in sample conversations.
+  function messageText(m) {
+    return document.body.dataset.demo==='true' && /-msg-\d+$/.test(m.id) ? L.display(m.text) : m.text;
+  }
+
   function buildInlineKpForChat(chat) {
     const catalog = getCalcCatalogSafe();
     const cl = catalog.classes.find((c) => c.id === ops.kpClassId) || catalog.classes[0];
-    const picked = catalog.services
-      .filter((s) => ops.kpSelected.has(s.id))
-      .map((s) => ({ ...s, price: Math.round((s.base * cl.mult) / 1000) * 1000 }));
-    const total = picked.reduce((a, b) => a + b.price, 0);
-    const days = Math.max(1, Math.ceil(picked.reduce((a, b) => a + (b.days || 1), 0)));
-    const firstName = (chat?.clientName || 'Добрый день').split(' ')[0];
-    const carName = chat?.carHint || 'вашего автомобиля';
-    const brand = B().getBrand?.() || 'Детейлинг';
-    const lines = picked.map((p, i) => `${i + 1}. ${p.title}: ${rub(p.price)}`);
+    const {picked,total,days,meters} = Studio.quote(catalog.services.filter(s=>ops.kpSelected.has(s.id)),cl.mult);
+    const firstName = (chat?.clientName || L.text('Добрый день')).split(' ')[0];
+    const carName = chat?.carHint || L.text('вашего автомобиля');
+    const brand = L.display(B().getBrand?.() || 'Детейлинг');
+    const lines = picked.map((p, i) => `${i + 1}. ${L.text(p.title)}: ${rub(p.price)}`);
     const text = [
-      `${firstName}, подготовили расчёт для ${carName} в ${brand}:`,
+      L.ui`${firstName}, подготовили расчёт для ${carName} в ${brand}:`,
       '',
-      ...(lines.length ? lines : ['• Выберите услуги для расчёта']),
+      ...(lines.length ? lines : [L.text('• Выберите услуги для расчёта')]),
       '',
-      `Итого: ${rub(total)}`,
-      `Ориентировочный срок: ${days} дн.`,
-      'В стоимость входит приёмка с картой осмотра ЛКП, фотоотчёт по этапам и контрольный осмотр через 14 дней.',
+      L.ui`Итого: ${rub(total)}`,
+      L.english ? `Estimated time: ${days} ${days===1?'day':'days'}` : `Ориентировочный срок: ${days} дн.`,
+      L.text('В стоимость входит приёмка с картой осмотра ЛКП, фотоотчёт по этапам и контрольный осмотр через 14 дней.'),
       '',
-      'Подсказать ближайший свободный бокс?',
+      L.text('Подсказать ближайший свободный бокс?'),
     ].join('\n');
-    return { catalog, cl, picked, total, days, text };
+    return { catalog, cl, picked, total, days, meters, text };
   }
 
   function waitingSince(c){
@@ -612,26 +613,26 @@
   }
   const reminderNotified=new Set();
   function updateChatClock(){
-    for(const el of document.querySelectorAll('[data-wait-since]')){const ms=Number(el.dataset.waitSince);el.textContent='Ждёт '+waitLabel(ms);el.title='Клиент ждёт ответа';el.classList.toggle('is-late',Date.now()-ms>15*60000);}
+    for(const el of document.querySelectorAll('[data-wait-since]')){const ms=Number(el.dataset.waitSince);el.textContent=L.text('Ждёт ')+waitLabel(ms);el.title=L.text('Клиент ждёт ответа');el.classList.toggle('is-late',Date.now()-ms>15*60000);}
     for(const el of document.querySelectorAll('[data-remind-at]'))el.classList.toggle('is-due',Number(el.dataset.remindAt)<=Date.now());
     if(!document.hidden)for(const chat of [...ops.chats,...(ops.inboxMeta.dueReminders||[])]){
       const key=chat.id+'|'+chat.remindAt;
       if(chat.remindAt&&Date.parse(chat.remindAt)<=Date.now()&&!reminderNotified.has(key)){
-        reminderNotified.add(key);toast('Напоминание: '+chat.clientName);
+        reminderNotified.add(key);toast(L.text('Напоминание: ')+chat.clientName);
       }
     }
   }
-  function waitLabel(ms){const mins=Math.max(0,Math.floor((Date.now()-ms)/60000));return mins<1?'только что':mins<60?mins+' мин':mins<1440?Math.floor(mins/60)+' ч':Math.floor(mins/1440)+' дн.';}
+  function waitLabel(ms){const mins=Math.max(0,Math.floor((Date.now()-ms)/60000));return mins<1?L.text('только что'):mins<60?mins+L.text(' мин'):mins<1440?Math.floor(mins/60)+L.text(' ч'):Math.floor(mins/1440)+L.text(' дн.');}
   function phoneMarkup(value){
     const text=String(value||'');let out='',last=0;
     for(const m of text.matchAll(/(?:\+?[78][\s(.-]*\d{3}[\s).–-]*\d{3}[\s.–-]*\d{2}[\s.–-]*\d{2}|(?<!\d)9\d{9})(?!\d)/g)){
-      out+=esc(text.slice(last,m.index))+'<button type="button" class="inline-phone" data-chat-phone="'+esc(m[0])+'">'+esc(m[0])+'</button>';last=m.index+m[0].length;
+      out+=esc(L.display(text.slice(last,m.index)))+'<button type="button" class="inline-phone" data-chat-phone="'+esc(L.display(m[0]))+'">'+esc(L.display(m[0]))+'</button>';last=m.index+m[0].length;
     }
-    return out+esc(text.slice(last));
+    return out+esc(L.display(text.slice(last)));
   }
   async function chatWorkflow(chat,patch){
     const r=await apiJson('/api/ops/chats/'+encodeURIComponent(chat.id)+'/workflow',{method:'PATCH',body:JSON.stringify(patch)});
-    if(!r.ok){toast(r.data?.error||'Не удалось сохранить');return false;}
+    if(!r.ok){toast(r.data?.error||L.text('Не удалось сохранить'));return false;}
     patchChatSummary(chat.id,r.data.chat);syncBadges();renderInbox();await refreshBootstrap();return true;
   }
   let listSequence=0,threadSequence=0,listInFlight='',threadInFlight='',listSearchTimer;
@@ -654,7 +655,7 @@
     const res=await apiJson('/api/ops/chats/list?'+p,{signal:AbortSignal.timeout(10000)});
     if(seq!==listSequence)return;listInFlight='';
     if(key!==listKey()||!remoteListRequired())return;
-    if(!res.ok){ops.listPage={key,chats:[],total:0,error:res.data?.error||'Не удалось загрузить список'};}
+    if(!res.ok){ops.listPage={key,chats:[],total:0,error:res.data?.error||L.text('Не удалось загрузить список')};}
     else {
       const total=Number(res.data.total)||0;
       if(ops.archivePage>0&&ops.archivePage*50>=total){ops.archivePage=Math.max(0,Math.ceil(total/50)-1);void fetchChatList(true);return;}
@@ -671,7 +672,7 @@
     const res=await apiJson('/api/ops/chats/'+encodeURIComponent(id)+'/thread?offset='+offset+'&limit=50',{signal:AbortSignal.timeout(10000)});
     if(seq!==threadSequence)return;threadInFlight='';
     if(ops.activeChatId!==id)return;
-    if(!res.ok){ops.threadError=res.data?.error||'Не удалось загрузить переписку';renderInbox();if(previous)toast(ops.threadError);return;}
+    if(!res.ok){ops.threadError=res.data?.error||L.text('Не удалось загрузить переписку');renderInbox();if(previous)toast(ops.threadError);return;}
     const chat=res.data.chat;
     const latest=Array.isArray(chat.messages)?chat.messages:[];
     const combined=(older||refresh)&&previous?[...previous.messages,...latest]:latest;
@@ -701,17 +702,17 @@
     const ch=findChat(id);
     if(ch?.unread>0)void apiJson('/api/ops/chats/'+encodeURIComponent(id)+'/read',{method:'POST'}).then(read=>{
       if(read.ok){const old=Number(ch.unread)||0;patchChatSummary(id,{unread:0});ops.inboxMeta.unreadCount=Math.max(0,ops.inboxMeta.unreadCount-old);syncBadges();void refreshBootstrap();}
-      else toast(read.data?.error||'Не удалось отметить прочитанным');
+      else toast(read.data?.error||L.text('Не удалось отметить прочитанным'));
     });
   }
   function avatarHtml(c,small=false){
-    const name=String(c.crmClientName||c.clientName||'Клиент');
-    const initials=name.trim().split(/\s+/).filter(p=>/^\p{L}/u.test(p)).slice(0,2).map(p=>p[0]||'').join('').toUpperCase()||'К';
+    const name=String(c.crmClientName||c.clientName||L.text('Клиент'));
+    const initials=L.display(name).trim().split(/\s+/).filter(p=>/^\p{L}/u.test(p)).slice(0,2).map(p=>p[0]||'').join('').toUpperCase()||L.text('К');
     const hue=([...String(c.id||name)].reduce((n,ch)=>Math.imul(n^ch.charCodeAt(0),16777619),2166136261)>>>0)%360;
     const channel=CHANNEL_META[c.channel]||{label:c.channel||'',badgeClass:''};
     const logo={vk:'/assets/channel-vk.svg',avito:'/assets/channel-avito.svg',max:'/assets/channel-max.png',whatsapp:'/assets/channel-whatsapp.png'}[c.channel];
     const img=/^https:\/\//i.test(String(c.avatar||''))?'<img class="dialog-avatar-photo" loading="lazy" src="'+esc(c.avatar)+'" alt="" referrerpolicy="no-referrer">':'';
-    const badge=logo?'<span class="avatar-channel '+esc(channel.badgeClass)+'" title="'+esc(channel.label)+'"><img class="channel-logo" src="'+logo+'" alt="'+esc(channel.label)+'"></span>':'';
+    const badge=logo?'<span class="avatar-channel '+esc(channel.badgeClass)+'" title="'+esc(L.display(channel.label))+'"><img class="channel-logo" src="'+logo+'" alt="'+esc(L.display(channel.label))+'"></span>':'';
     return '<span class="dialog-avatar '+(small?'is-small':'')+'" style="--avatar-hue:'+hue+'"><span>'+esc(initials)+'</span>'+img+badge+'</span>';
 
   }
@@ -754,48 +755,48 @@
               ${avatarHtml(c)}
               <div class="dialog-row-content">
                 <div class="dialog-row-top">
-                  <strong class="dialog-name">${esc(c.crmClientName||c.clientName||'Клиент')}</strong>
+                  <strong class="dialog-name">${esc(L.display(c.crmClientName||c.clientName||L.text('Клиент')))}</strong>
                   <span class="chat-item-time">${esc(fmtTime(c.updatedAt))}</span>
                 </div>
                 <div class="dialog-row-middle">
-                  <span class="chat-item-preview">${lastMsg?(lastMsg.dir==='out'?'<span class="dialog-you">Вы: </span>':'')+(lastMsg.attachments?.some(a=>a.type==='audio')?'🎙 ':lastMsg.attachments?.length?'📎 ':'')+esc(lastMsg.text||(lastMsg.attachments?.some(a=>a.type==='audio')?'Голосовое сообщение':lastMsg.attachments?.length?'Фотография':'')):'Нет сообщений'}</span>
+                  <span class="chat-item-preview">${lastMsg?(lastMsg.dir==='out'?L.ui('<span class="dialog-you">Вы: </span>'):'')+(lastMsg.attachments?.some(a=>a.type==='audio')?'🎙 ':lastMsg.attachments?.length?'📎 ':'')+esc(messageText(lastMsg)||(lastMsg.attachments?.some(a=>a.type==='audio')?L.text('Голосовое сообщение'):lastMsg.attachments?.length?L.text('Фотография'):'')):L.text('Нет сообщений')}</span>
                   ${c.unread>0?'<span class="chat-unread">'+esc(String(c.unread))+'</span>':''}
                 </div>
                 <div class="dialog-row-bottom"><span class="chat-item-car">${esc(c.carHint||c.listingTitle||'')}${c.orderId?' · #'+esc(chatOrderNumber(c.orderId)):''}</span>
-                  <span class="chat-workflow-tags">${waiting!==null?'<span data-wait-since="'+waiting+'" class="chat-wait-tag '+(Date.now()-waiting>15*60000?'is-late':'')+'">Ждёт '+esc(waitLabel(waiting))+'</span>':''}${c.remindAt?'<span data-remind-at="'+Date.parse(c.remindAt)+'" class="chat-remind-tag '+(Date.parse(c.remindAt)<=Date.now()?'is-due':'')+'">⏰ '+esc(fmtTime(c.remindAt))+'</span>':''}</span>
+                  <span class="chat-workflow-tags">${waiting!==null?'<span data-wait-since="'+waiting+'" class="chat-wait-tag '+(Date.now()-waiting>15*60000?'is-late':'')+L.ui('">Ждёт ')+esc(waitLabel(waiting))+'</span>':''}${c.remindAt?'<span data-remind-at="'+Date.parse(c.remindAt)+'" class="chat-remind-tag '+(Date.parse(c.remindAt)<=Date.now()?'is-due':'')+'">⏰ '+esc(fmtTime(c.remindAt))+'</span>':''}</span>
                 </div>
               </div>
             </button>
           `;
         }).join('')
-      : '<div class="ops-empty">'+esc(remote&&!page?'Загружаем диалоги…':page?.error||'Нет диалогов по заданному фильтру')+'</div>';
+      : '<div class="ops-empty">'+esc(remote&&!page?L.text('Загружаем диалоги…'):page?.error||L.text('Нет диалогов по заданному фильтру'))+'</div>';
 
-    let threadHtml = '<div class="empty-chat-state">'+(wantsThread?'<button class="btn btn-ghost chat-back-mob" id="btn-chat-back-mob">← Чаты</button><span>'+esc(ops.threadError||'Загружаем переписку…')+'</span>'+(ops.threadError?'<button class="btn btn-ghost" id="btn-thread-retry">Повторить</button>':''):'<span class="empty-chat-icon">✉</span><strong>Выберите диалог</strong><span>Переписка откроется здесь</span>')+'</div>';
+    let threadHtml = '<div class="empty-chat-state">'+(wantsThread?L.ui('<button class="btn btn-ghost chat-back-mob" id="btn-chat-back-mob">← Чаты</button><span>')+esc(ops.threadError||L.text('Загружаем переписку…'))+'</span>'+(ops.threadError?L.ui('<button class="btn btn-ghost" id="btn-thread-retry">Повторить</button>'):''):L.ui('<span class="empty-chat-icon">✉</span><strong>Выберите диалог</strong><span>Переписка откроется здесь</span>'))+'</div>';
     if (activeChat) {
       const ch = CHANNEL_META[activeChat.channel] || { label: activeChat.channel, badgeClass: '', note: '' };
       const waba = getWabaState(activeChat);
       let priorDay='';
       const msgsHtml = (activeChat.messages || []).map((m) => {
         const date=Number.isFinite(Date.parse(m.at))?Studio.day(new Date(m.at)):'';
-        const separator=date&&date!==priorDay?'<div class="chat-date-divider"><span>'+esc(date===Studio.day()?'Сегодня':date.split('-').reverse().join('.'))+'</span></div>':'';priorDay=date;
+        const separator=date&&date!==priorDay?'<div class="chat-date-divider"><span>'+esc(date===Studio.day()?L.text('Сегодня'):date.split('-').reverse().join('.'))+'</span></div>':'';priorDay=date;
         const imgs = Array.isArray(m.attachments) ? m.attachments.filter((a) => a && a.url && a.type!=='audio') : [];
         const imgsHtml = imgs.length
           ? `<div class="msg-photos ${imgs.length === 1 ? 'is-single' : 'is-grid'}">${imgs.map((im) => (
-              `<img class="msg-photo-img" src="${esc(im.url)}" alt="${esc(im.name || 'Фото')}" data-lightbox-src="${esc(im.url)}" data-lightbox-cap="${esc((m.sender || '') + (im.name ? ' · ' + im.name : ''))}" loading="lazy" />`
+              `<img class="msg-photo-img" src="${esc(im.url)}" alt="${esc(L.display(im.name || L.text('Фото')))}" data-lightbox-src="${esc(im.url)}" data-lightbox-cap="${esc((m.sender || '') + (im.name ? ' · ' + im.name : ''))}" loading="lazy" />`
             )).join('')}</div>`
           : '';
         return `
         ${separator}<div class="msg-row ${m.dir === 'out' ? 'is-out' : 'is-in'}">
           <div class="msg-bubble">
             <div class="msg-meta">
-              <span class="msg-author">${esc(m.sender || (m.dir === 'out' ? 'Менеджер' : activeChat.clientName))}</span>
-              ${m.dir === 'out' && m.senderRole ? `<span class="msg-role-tag">${m.senderRole === 'owner' ? 'Владелец' : 'Менеджер'}</span>` : ''}
-              ${m.template ? '<span class="msg-role-tag is-tpl">Шаблон WABA</span>' : ''}
-              <span class="msg-time mono">${esc(fmtTime(m.at))}${m.dir === 'out' ? ` <span class="msg-tick ${m.status === 'read' ? 'is-read' : ''}">${m.status==='saved'?'Только в CRM':m.status==='failed'?'Не доставлено':m.status==='delivered'||m.status==='read'?'✓✓':'✓'}</span>` : ''}</span>
+              <span class="msg-author">${esc(L.display(m.sender || (m.dir === 'out' ? L.text('Менеджер') : activeChat.clientName)))}</span>
+              ${m.dir === 'out' && m.senderRole ? `<span class="msg-role-tag">${m.senderRole === 'owner' ? L.text('Владелец') : L.text('Менеджер')}</span>` : ''}
+              ${m.template ? L.ui('<span class="msg-role-tag is-tpl">Шаблон WABA</span>') : ''}
+              <span class="msg-time mono">${esc(L.display(fmtTime(m.at)))}${m.dir === 'out' ? ` <span class="msg-tick ${m.status === 'read' ? 'is-read' : ''}">${m.status==='saved'?L.text('Только в CRM'):m.status==='failed'?L.text('Не доставлено'):m.status==='delivered'||m.status==='read'?'✓✓':'✓'}</span>` : ''}</span>
             </div>
             ${imgsHtml}
             ${(m.attachments||[]).filter(a=>a.type==='audio'&&a.url).map(a=>`<audio controls preload="none" style="width:100%;max-width:100%;" src="${esc(a.url)}"></audio>`).join('')}
-            ${m.text ? `<div class="msg-text">${phoneMarkup(m.text)}</div>` : ''}
+            ${m.text ? `<div class="msg-text">${phoneMarkup(messageText(m))}</div>` : ''}
           </div>
         </div>
       `;
@@ -815,31 +816,31 @@
       }
 
       const pendingStripHtml = ops.pendingPhotos.length
-        ? `<div class="chat-attach-strip">${ops.pendingPhotos.map((p, idx) => `
+        ? `<div class="chat-attach-strip">${ops.pendingPhotos.map((p, idx) => L.ui`
             <div class="chat-attach-thumb">
-              <img src="${esc(p.dataUrl || p.url)}" alt="${esc(p.name || 'Фото')}" />
+              <img src="${esc(p.dataUrl || p.url)}" alt="${esc(L.display(p.name || L.text('Фото')))}" />
               <button type="button" class="chat-attach-rm" data-rm-photo="${idx}" title="Убрать фото">×</button>
             </div>
           `).join('')}</div>`
         : '';
 
       const composerHtml = waba.isWaba && !waba.open
-        ? `
+        ? L.ui`
           <div class="waba-lock-box">
             <div class="waba-lock-top">
-              <span class="st-badge st-tone-amber">${esc(waba.label)}</span>
+              <span class="st-badge st-tone-amber">${esc(L.display(waba.label))}</span>
             </div>
             <div class="waba-tpl-row">
               <select id="waba-tpl-select" class="input" style="flex:1;">
-                ${wabaTemplates().map((t) => `<option value="${esc(t.id)}" ${ops.selectedWabaTpl === t.id ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+                ${wabaTemplates().map((t) => `<option value="${esc(t.id)}" ${ops.selectedWabaTpl === t.id ? 'selected' : ''}>${esc(L.display(t.label))}</option>`).join('')}
               </select>
               <button type="button" class="btn btn-primary btn-sm" id="btn-send-waba-tpl" ${wabaTemplates().length?'':'disabled'}>Отправить шаблон</button>
             </div>
-            ${!wabaTemplates().length?'<p class="page-sub">Владелец должен загрузить одобренные текстовые шаблоны через проверку WhatsApp.</p>':''}
+            ${!wabaTemplates().length?L.ui('<p class="page-sub">Владелец должен загрузить одобренные текстовые шаблоны через проверку WhatsApp.</p>'):''}
           </div>
         `
-        : `
-          ${orderPhotoUrl ? `<div class="quick-reply-row"><button type="button" class="qr-chip is-photo-qr" id="btn-attach-order-photo">+ Фото из заказа #${esc(chatOrderNumber(activeChat.orderId))}</button></div>` : ''}
+        : L.ui`
+          ${orderPhotoUrl ? L.ui`<div class="quick-reply-row"><button type="button" class="qr-chip is-photo-qr" id="btn-attach-order-photo">+ Фото из заказа #${esc(chatOrderNumber(activeChat.orderId))}</button></div>` : ''}
           ${pendingStripHtml}
           ${activeChat.sendError?`<div role="alert" class="vk-send-error">${esc(activeChat.sendError)}</div>`:''}
           <form class="chat-composer"  id="chat-reply-form">
@@ -847,22 +848,22 @@
             <button type="button" class="composer-attach" id="btn-chat-attach-photo" title="Прикрепить фото" aria-label="Прикрепить фото">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.6l-9.2 9.2a5.6 5.6 0 0 1-7.9-7.9l10-10a3.7 3.7 0 0 1 5.2 5.2L9.4 18.2a1.75 1.75 0 0 1-2.5-2.5l9.1-9.2"/></svg>
             </button>
-            <textarea id="chat-reply-input" class="input chat-reply-textarea" rows="1" placeholder="Написать в ${esc(ch.label)}...">${esc(ops.draftText)}</textarea>
+            <textarea id="chat-reply-input" class="input chat-reply-textarea" rows="1" placeholder="Написать в ${esc(L.display(ch.label))}...">${esc(ops.draftText)}</textarea>
             <button type="submit" class="composer-send" title="Отправить сообщение" aria-label="Отправить сообщение" ${ops.draftText.trim()||ops.pendingPhotos.length?'':'disabled'}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.3 3.1a.9.9 0 0 1 1-.17l17.8 8.25a.9.9 0 0 1 0 1.64L4.3 21.07a.9.9 0 0 1-1.25-1.02l1.58-6.57 9.06-1.48-9.06-1.48-1.58-6.57a.9.9 0 0 1 .25-.85Z"/></svg>
             </button>
           </form>
         `;
 
-      threadHtml = `
+      threadHtml = L.ui`
         <div class="chat-thread-head">
           <div class="chat-thread-who">
             <button type="button" class="btn btn-ghost btn-sm chat-back-mob" id="btn-chat-back-mob" aria-label="Назад к списку чатов">‹</button>
             ${avatarHtml(activeChat,true)}
             <div class="chat-thread-person">
               <div class="chat-thread-title">
-                <strong>${esc(activeChat.crmClientName||activeChat.clientName)}</strong>
-                <span class="ch-pill ${ch.badgeClass}">${esc(ch.label)}</span>
+                <strong>${esc(L.display(activeChat.crmClientName||activeChat.clientName))}</strong>
+                <span class="ch-pill ${ch.badgeClass}">${esc(L.display(ch.label))}</span>
               </div>
               <div class="chat-thread-sub">
                 <span>${esc(linkedOrder?.carModel || activeChat.carHint || activeChat.listingTitle)}</span>
@@ -874,22 +875,22 @@
             <button type="button" class="btn btn-ghost btn-sm chat-actions-toggle" id="btn-chat-actions-toggle" aria-label="Действия с чатом" aria-expanded="false" aria-controls="chat-thread-actions">⋯</button>
             <div class="chat-thread-actions" id="chat-thread-actions">
             <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-assign">
-              ${activeChat.assignedTo ? `${esc(activeChat.assignedTo.split(' ')[0])}` : 'Взять'}
+              ${activeChat.assignedTo ? `${esc(activeChat.assignedTo.split(' ')[0])}` : L.text('Взять')}
             </button>
-            ${activeChat.clientPhone ? `<button type="button" class="btn btn-live btn-sm" id="btn-chat-call">Позвонить</button>` : ''}
+            ${activeChat.clientPhone ? L.ui`<button type="button" class="btn btn-live btn-sm" id="btn-chat-call">Позвонить</button>` : ''}
             <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-client-lookup">Найти клиента</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-bays">Боксы</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-chat-workflow">Заметка / напоминание</button>
             <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'calc' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-calc">Калькулятор</button>
-            <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'deal' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-deal">${linkedOrder ? `#${esc(B().displayNumber(linkedOrder))}` : '+ В воронку'}</button>
+            <button type="button" class="btn ${ops.sidePanelOpen && ops.sideTab === 'deal' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-toggle-side-deal">${linkedOrder ? `#${esc(B().displayNumber(linkedOrder))}` : L.text('+ В воронку')}</button>
             </div>
           </div>
         </div>
 
-        ${activeChat.internalNote||activeChat.remindAt?'<button type="button" class="chat-note-strip" id="btn-chat-note-strip">'+(activeChat.internalNote?'Заметка: '+esc(activeChat.internalNote):'')+(activeChat.remindAt?' · ⏰ '+esc(fmtTime(activeChat.remindAt)):'')+'</button>':''}
+        ${activeChat.internalNote||activeChat.remindAt?'<button type="button" class="chat-note-strip" id="btn-chat-note-strip">'+(activeChat.internalNote?L.text('Заметка: ')+esc(activeChat.internalNote):'')+(activeChat.remindAt?' · ⏰ '+esc(fmtTime(activeChat.remindAt)):'')+'</button>':''}
         <div class="chat-messages" id="chat-messages-scroll" data-thread-id="${esc(activeChat.id)}">
-          ${ops.threadNext!==null?'<button type="button" class="chat-load-older" id="btn-chat-older">Загрузить предыдущие сообщения</button>':''}
-          ${activeChat.channel==='avito' && document.body.dataset.demo!=='true' ? `<div style="padding:8px;display:flex;justify-content:center;gap:8px"><button type="button" class="btn btn-ghost btn-sm" id="btn-avito-history" ${activeChat.historyNext===null?'disabled':''}>${activeChat.historyNext===undefined?'Загрузить историю Авито':activeChat.historyNext===null?'История загружена':'Загрузить более ранние сообщения'}</button>${activeChat.historyLimited?'<span class="page-sub">Предел истории API</span>':''}</div>`:''}
+          ${ops.threadNext!==null?L.ui('<button type="button" class="chat-load-older" id="btn-chat-older">Загрузить предыдущие сообщения</button>'):''}
+          ${activeChat.channel==='avito' && document.body.dataset.demo!=='true' ? `<div style="padding:8px;display:flex;justify-content:center;gap:8px"><button type="button" class="btn btn-ghost btn-sm" id="btn-avito-history" ${activeChat.historyNext===null?'disabled':''}>${activeChat.historyNext===undefined?L.text('Загрузить историю Авито'):activeChat.historyNext===null?L.text('История загружена'):L.text('Загрузить более ранние сообщения')}</button>${activeChat.historyLimited?L.ui('<span class="page-sub">Предел истории API</span>'):''}</div>`:''}
           ${msgsHtml}
         </div>
 
@@ -912,20 +913,20 @@
       });
 
       const dealBodyHtml = linkedOrder
-        ? `
+        ? L.ui`
           <div class="side-deal-body">
             <div class="side-deal-head">
               <div>
                 <div class="mono" style="font-size:11.5px;color:var(--accent);font-weight:700;">#${esc(B().displayNumber(linkedOrder))}</div>
                 <div style="font-size:15px;font-weight:700;margin-top:2px;">${esc(linkedOrder.carModel)}</div>
               </div>
-              <span class="tag">${esc(linkedOrder.source || 'CRM')}</span>
+              <span class="tag">${esc(L.display(linkedOrder.source || 'CRM'))}</span>
             </div>
 
             <div class="field" style="margin:0;">
               <label>Этап воронки</label>
               <select id="side-deal-stage" class="input">
-                ${stages.map((st) => `<option value="${esc(st.id)}" ${linkedOrder.stage === st.id ? 'selected' : ''}>${esc(st.label)}</option>`).join('')}
+                ${stages.map((st) => `<option value="${esc(st.id)}" ${linkedOrder.stage === st.id ? 'selected' : ''}>${esc(L.display(st.label))}</option>`).join('')}
               </select>
             </div>
 
@@ -934,14 +935,14 @@
                 <label>Бокс</label>
                 <select id="side-deal-bay" class="input">
                   <option value="">Без бокса</option>
-                  ${bays.map((b) => `<option value="${b.id}" ${Number(linkedOrder.bayId) === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
+                  ${bays.map((b) => `<option value="${b.id}" ${Number(linkedOrder.bayId) === b.id ? 'selected' : ''}>${esc(L.display(b.name))}</option>`).join('')}
                 </select>
               </div>
               <div class="field" style="margin:0;">
                 <label>Мастер</label>
                 <select id="side-deal-master" class="input">
                   <option value="Не назначен" ${(!linkedOrder.masterName || linkedOrder.masterName === 'Не назначен') ? 'selected' : ''}>Не назначен</option>
-                  ${masters.map((m) => `<option value="${esc(m)}" ${linkedOrder.masterName === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                  ${masters.map((m) => `<option value="${esc(m)}" ${linkedOrder.masterName === m ? 'selected' : ''}>${esc(L.display(m))}</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -949,7 +950,7 @@
             <div class="field" style="margin:0;">
               <label>Сумма заказа (₽)</label>
               <div style="display:flex;gap:6px;">
-                <input type="number" id="side-deal-price" class="input mono" value="${Number(linkedOrder.price) || 0}" step="1000" />
+                <input type="number" id="side-deal-price" class="input mono" value="${L.input(linkedOrder.price)}" step="0.01" />
                 <button type="button" class="btn btn-ghost btn-sm" id="btn-side-save-price">Ок</button>
               </div>
             </div>
@@ -959,7 +960,7 @@
               <div class="tag-row">
                 ${(linkedOrder.services || []).length
                   ? (linkedOrder.services || []).map((s) => `<span class="tag">${esc(s)}</span>`).join('')
-                  : '<span class="page-sub" style="margin:0;">Не выбраны</span>'}
+                  : L.ui('<span class="page-sub" style="margin:0;">Не выбраны</span>')}
               </div>
             </div>
 
@@ -969,7 +970,7 @@
             </div>
           </div>
         `
-        : `
+        : L.ui`
           <form class="side-deal-body" id="side-create-deal-form">
             <div style="font-size:14px;font-weight:700;">Создать заявку в воронке</div>
             <div class="field" style="margin:0;">
@@ -982,7 +983,7 @@
             </div>
             <div class="field" style="margin:0;">
               <label>Сумма (₽)</label>
-              <input id="side-new-price" class="input mono" type="number" value="0" step="1000" />
+              <input id="side-new-price" class="input mono" type="number" value="0" step="0.01" />
             </div>
             <div class="side-deal-actions">
               <button type="submit" class="btn btn-primary btn-sm">Добавить в воронку</button>
@@ -991,16 +992,16 @@
           </form>
         `;
 
-      const calcBodyHtml = `
+      const calcBodyHtml = L.ui`
         <div class="side-calc-body">
           <div class="chat-kp-classes">
-            ${kpData.catalog.classes.map((c) => `<button type="button" class="pf-chip ${ops.kpClassId === c.id ? 'is-active' : ''}" data-kp-cls="${esc(c.id)}">${esc(c.label)}</button>`).join('')}
+            ${kpData.catalog.classes.map((c) => `<button type="button" class="pf-chip ${ops.kpClassId === c.id ? 'is-active' : ''}" data-kp-cls="${esc(c.id)}">${esc(L.display(c.label))}</button>`).join('')}
           </div>
           <div class="side-calc-svcs">
             ${kpData.catalog.services.map((s) => {
               const pr = Math.round((s.base * kpData.cl.mult) / 1000) * 1000;
               const on = ops.kpSelected.has(s.id);
-              return `<button type="button" class="kp-svc-chip ${on ? 'is-on' : ''}" data-kp-svc="${esc(s.id)}"><span>${esc(s.title)}</span><strong class="mono">${rub(pr)}</strong></button>`;
+              return `<button type="button" class="kp-svc-chip ${on ? 'is-on' : ''}" data-kp-svc="${esc(s.id)}"><span>${esc(L.display(s.title))}</span><strong class="mono">${rub(pr)}</strong></button>`;
             }).join('')}
           </div>
           <div class="side-calc-foot">
@@ -1011,13 +1012,13 @@
             <div class="side-calc-btns">
               <button type="button" class="btn btn-ghost btn-sm" id="btn-kp-insert-draft">В поле</button>
               <button type="button" class="btn btn-primary btn-sm" id="btn-kp-send-now">В чат</button>
-              <button type="button" class="btn btn-live btn-sm" id="btn-kp-apply-deal">${linkedOrder ? 'В сделку' : '+ В воронку'}</button>
+              <button type="button" class="btn btn-live btn-sm" id="btn-kp-apply-deal">${linkedOrder ? L.text('В сделку') : L.text('+ В воронку')}</button>
             </div>
           </div>
         </div>
       `;
 
-      sidePanelHtml = `
+      sidePanelHtml = L.ui`
         <aside class="panel inbox-side-panel">
           <div class="side-panel-top">
             <div class="seg-pills" style="flex:1;">
@@ -1031,20 +1032,20 @@
       `;
     }
 
-    container.innerHTML = `
+    container.innerHTML = L.ui`
       <div class="inbox-split ${ops.mobileThreadOpen ? 'is-thread-open' : ''} ${activeChat && ops.sidePanelOpen ? 'has-side' : ''}">
         <div class="panel inbox-list-panel">
           <div class="chat-search-wrap">
-            ${ops.inboxMeta.demoPreview?'<div class="demo-inbox-label">Ответы сохраняются в CRM без отправки клиентам</div>':''}
+            ${ops.inboxMeta.demoPreview?L.ui('<div class="demo-inbox-label">Ответы сохраняются в CRM без отправки клиентам</div>'):''}
             <input type="text" id="chat-search-input" class="input" value="${esc(ops.chatSearch)}" placeholder="Поиск по чатам..." />
           </div>
           <div class="inbox-folder-tabs" aria-label="Папки чатов">
-            ${[['active','Все',counts.all],['unread','Новые',counts.unread],['waiting','Без ответа',counts.waiting],['reminders','⏰',counts.reminders],['archive','Архив',counts.archived]].map(([scope,label,n])=>'<button type="button" class="inbox-folder '+(scope===listScope()?'is-active':'')+'" data-list-scope="'+scope+'">'+label+(n?' <span>'+esc(n)+'</span>':'')+'</button>').join('')}
+            ${[['active',L.text('Все'),counts.all],['unread',L.text('Новые'),counts.unread],['waiting',L.text('Без ответа'),counts.waiting],['reminders','⏰',counts.reminders],['archive',L.text('Архив'),counts.archived]].map(([scope,label,n])=>'<button type="button" class="inbox-folder '+(scope===listScope()?'is-active':'')+'" data-list-scope="'+scope+'">'+label+(n?' <span>'+esc(n)+'</span>':'')+'</button>').join('')}
           </div>
-          <div class="inbox-channel-row"><label for="chat-channel-filter">Канал</label><select class="input" id="chat-channel-filter">${[['all','Все каналы'],['vk','ВКонтакте'],['avito','Авито'],['max','MAX'],['whatsapp','WhatsApp']].map(([id,name])=>'<option value="'+id+'" '+(ops.chatFilter===id?'selected':'')+'>'+name+'</option>').join('')}</select><span>${remote&&page?esc(String(total))+' диалогов':''}</span></div>
-          ${ops.archivedOnly?'<div class="chat-archive-banner">Архив · '+total+' диалогов. Новое сообщение возвращает чат в основной список.</div>':''}
+          <div class="inbox-channel-row"><label for="chat-channel-filter">Канал</label><select class="input" id="chat-channel-filter">${[['all',L.text('Все каналы')],['vk',L.text('ВКонтакте')],['avito',L.text('Авито')],['max','MAX'],['whatsapp','WhatsApp']].map(([id,name])=>'<option value="'+id+'" '+(ops.chatFilter===id?'selected':'')+'>'+name+'</option>').join('')}</select><span>${remote&&page?esc(String(total))+L.text(' диалогов'):''}</span></div>
+          ${ops.archivedOnly?L.ui('<div class="chat-archive-banner">Архив · ')+total+L.ui(' диалогов. Новое сообщение возвращает чат в основной список.</div>'):''}
           <div class="chat-list">${listHtml}</div>
-          ${remote&&pageCount>1?'<div class="chat-archive-pages"><button type="button" class="btn btn-ghost btn-sm" data-archive-page="-1" '+(ops.archivePage===0?'disabled':'')+'>Назад</button><span>'+(ops.archivePage+1)+' / '+pageCount+'</span><button type="button" class="btn btn-ghost btn-sm" data-archive-page="1" '+(ops.archivePage+1>=pageCount?'disabled':'')+'>Далее</button></div>':''}
+          ${remote&&pageCount>1?'<div class="chat-archive-pages"><button type="button" class="btn btn-ghost btn-sm" data-archive-page="-1" '+(ops.archivePage===0?'disabled':'')+L.ui('>Назад</button><span>')+(ops.archivePage+1)+' / '+pageCount+'</span><button type="button" class="btn btn-ghost btn-sm" data-archive-page="1" '+(ops.archivePage+1>=pageCount?'disabled':'')+L.ui('>Далее</button></div>'):''}
         </div>
         <div class="panel inbox-thread-panel">
           ${threadHtml}
@@ -1107,7 +1108,7 @@
       const bays=container.querySelector('#btn-chat-bays');if(bays)bays.onclick=openBays;
       for(const id of ['#btn-chat-workflow','#btn-chat-note-strip']){const b=container.querySelector(id);if(b)b.onclick=()=>openWorkflow(activeChat);}
       const history=container.querySelector('#btn-avito-history');
-      if(history)history.onclick=async()=>{history.disabled=true;const res=await apiJson('/api/ops/chats/'+encodeURIComponent(activeChat.id)+'/history?offset='+(activeChat.historyNext??0));if(res.ok){await fetchThread(activeChat.id,{refresh:true});toast(res.data.limited?'Достигнут предел загрузки истории API Авито':'История сохранена');}else{history.disabled=false;toast(res.data?.error||'Не удалось загрузить историю');}};
+      if(history)history.onclick=async()=>{history.disabled=true;const res=await apiJson('/api/ops/chats/'+encodeURIComponent(activeChat.id)+'/history?offset='+(activeChat.historyNext??0));if(res.ok){await fetchThread(activeChat.id,{refresh:true});toast(res.data.limited?L.text('Достигнут предел загрузки истории API Авито'):L.text('История сохранена'));}else{history.disabled=false;toast(res.data?.error||L.text('Не удалось загрузить историю'));}};
       const callBtn = container.querySelector('#btn-chat-call');
       if (callBtn) {
         callBtn.onclick = () => makeMegafonCall({
@@ -1122,12 +1123,12 @@
         const result=await apiJson(`/api/ops/chats/${encodeURIComponent(activeChat.id)}/deal`,{
           method:'POST',body:JSON.stringify(fields)
         });
-        if(!result.ok||!result.data?.orderId) return toast(result.data?.error||'Не удалось создать заявку');
+        if(!result.ok||!result.data?.orderId) return toast(result.data?.error||L.text('Не удалось создать заявку'));
         activeChat.orderId=result.data.orderId;
         ops.sideTab='deal';
         await CrmSync.pull(true);
         await refreshBootstrap();
-        toast(result.data.created?'Заявка №'+result.data.number+' создана в воронке':'Для этого чата уже есть заявка');
+        toast(result.data.created?L.text('Заявка №')+result.data.number+L.text(' создана в воронке'):L.text('Для этого чата уже есть заявка'));
       }
 
       container.querySelectorAll('.msg-photo-img').forEach((img) => {
@@ -1161,7 +1162,7 @@
             ? ((linkedOrder.photos && linkedOrder.photos.length ? linkedOrder.photos[linkedOrder.photos.length - 1].src : '') || linkedOrder.carImage || '')
             : '';
           if (!src) return;
-          if (ops.pendingPhotos.length >= 4) { toast('Максимум 4 фото за сообщение'); return; }
+          if (ops.pendingPhotos.length >= 4) { toast(L.text('Максимум 4 фото за сообщение')); return; }
           const inp = container.querySelector('#chat-reply-input');
           if (inp) ops.draftText = inp.value;
           if (src.startsWith('data:')) {
@@ -1231,13 +1232,13 @@
             method: 'POST',
             body: JSON.stringify(alreadyMine
               ? { clear: true }
-              : { assignedTo: actor?.name || 'Менеджер', assignedId: actor?.id || '' }),
+              : { assignedTo: actor?.name || L.text('Менеджер'), assignedId: actor?.id || '' }),
           });
           if (res.ok && res.data?.ok) {
             activeChat.assignedTo = res.data.chat.assignedTo || '';
             activeChat.assignedId = res.data.chat.assignedId || '';
             renderInbox();
-            toast(activeChat.assignedTo ? `Чат закреплён за: ${activeChat.assignedTo}` : 'Назначение снято');
+            toast(activeChat.assignedTo ? L.ui`Чат закреплён за: ${activeChat.assignedTo}` : L.text('Назначение снято'));
           }
         };
       }
@@ -1285,22 +1286,22 @@
           const control=container.querySelector(selector);
           if(control)control.onchange=()=>saveDeal({[field]:convert(control.value)},message);
         };
-        bind('#side-deal-stage','stage','Этап сделки обновлён в воронке');
-        bind('#side-deal-bay','bayId','Бокс обновлён',value=>value?Number(value):null);
-        bind('#side-deal-master','masterName','Мастер назначен');
+        bind('#side-deal-stage','stage',L.text('Этап сделки обновлён в воронке'));
+        bind('#side-deal-bay','bayId',L.text('Бокс обновлён'),value=>value?Number(value):null);
+        bind('#side-deal-master','masterName',L.text('Мастер назначен'));
         const savePriceBtn=container.querySelector('#btn-side-save-price');
         const priceInp=container.querySelector('#side-deal-price');
-        if(savePriceBtn&&priceInp)savePriceBtn.onclick=()=>saveDeal({price:Number(priceInp.value)||0},'Сумма обновлена в воронке');
+        if(savePriceBtn&&priceInp)savePriceBtn.onclick=()=>saveDeal({price:L.base(priceInp.value,B().getOrders?.().find(o=>o.id===activeChat.orderId)?.price)},L.text('Сумма обновлена в воронке'));
       }
 
       const createDealForm = container.querySelector('#side-create-deal-form');
       if (createDealForm) {
         createDealForm.onsubmit = async (e) => {
           e.preventDefault();
-          const carVal = (container.querySelector('#side-new-car')?.value || '').trim() || activeChat.carHint || 'Новый авто';
+          const carVal = (container.querySelector('#side-new-car')?.value || '').trim() || activeChat.carHint || L.text('Новый авто');
           const svcsRaw = (container.querySelector('#side-new-svcs')?.value || '').trim();
-          const svcs = svcsRaw ? svcsRaw.split(',').map((s) => s.trim()).filter(Boolean) : ['Уточнить услуги'];
-          const priceVal = Number(container.querySelector('#side-new-price')?.value) || 0;
+          const svcs = svcsRaw ? svcsRaw.split(',').map((s) => s.trim()).filter(Boolean) : [L.text('Уточнить услуги')];
+          const priceVal = L.base(container.querySelector('#side-new-price')?.value);
           await createDeal({carModel:carVal,services:svcs,price:priceVal});
         };
       }
@@ -1321,13 +1322,13 @@
       if (kpInsertBtn) {
         kpInsertBtn.onclick = () => {
           const built = buildInlineKpForChat(activeChat);
-          if (!built.picked.length) { toast('Выберите хотя бы 1 услугу'); return; }
+          if (!built.picked.length) { toast(L.text('Выберите хотя бы 1 услугу')); return; }
           ops.draftText = built.text;
           if (window.innerWidth < 1120) ops.sidePanelOpen = false;
           renderInbox();
           const inp = document.getElementById('chat-reply-input');
           if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
-          toast(`КП на ${rub(built.total)} вставлено`);
+          toast(L.ui`КП на ${rub(built.total)} вставлено`);
         };
       }
 
@@ -1335,7 +1336,7 @@
       if (kpSendBtn) {
         kpSendBtn.onclick = async () => {
           const built = buildInlineKpForChat(activeChat);
-          if (!built.picked.length) { toast('Выберите хотя бы 1 услугу'); return; }
+          if (!built.picked.length) { toast(L.text('Выберите хотя бы 1 услугу')); return; }
           if (window.innerWidth < 1120) ops.sidePanelOpen = false;
           await sendChatReply(activeChat, built.text, false, [...ops.pendingPhotos]);
         };
@@ -1345,13 +1346,13 @@
       if (kpApplyDealBtn) {
         kpApplyDealBtn.onclick = async () => {
           const built = buildInlineKpForChat(activeChat);
-          if (!built.picked.length) { toast('Выберите хотя бы 1 услугу'); return; }
+          if (!built.picked.length) { toast(L.text('Выберите хотя бы 1 услугу')); return; }
           const svcs = built.picked.map((p) => p.title);
           if (activeChat.orderId && (B().getOrders?.() || []).some((x) => x.id === activeChat.orderId)) {
             ops.sideTab='deal';
-            await saveDeal({price:built.total,services:svcs},`Сделка #${chatOrderNumber(activeChat.orderId)} обновлена (${rub(built.total)})`);
+            await saveDeal({price:built.total,services:svcs,filmMeters:built.meters},L.ui`Сделка #${chatOrderNumber(activeChat.orderId)} обновлена (${rub(built.total)})`);
           } else {
-            await createDeal({services:svcs,price:built.total});
+            await createDeal({services:svcs,price:built.total,filmMeters:built.meters,rollId:B().rollForQuote(built.meters)});
           }
         };
       }
@@ -1384,7 +1385,7 @@
 
   const pendingReplies=new Map();
   async function sendChatReply(chat,text,asTemplate,images=[],templateId=''){
-    if(chat.channel==='whatsapp'&&document.body.dataset.demo!=='true'&&asTemplate&&!templateId){toast('Откройте диалог и выберите одобренный шаблон WhatsApp');return;}
+    if(chat.channel==='whatsapp'&&document.body.dataset.demo!=='true'&&asTemplate&&!templateId){toast(L.text('Откройте диалог и выберите одобренный шаблон WhatsApp'));return;}
     const signature=JSON.stringify([text,asTemplate,images,templateId]);
     const old=pendingReplies.get(chat.id);
     if(old?.busy)return;
@@ -1397,8 +1398,8 @@
     const current=findChat(chat.id);
     if(!res.ok||!res.data?.message){
       pendingReplies.set(chat.id,{signature,requestId,busy:false});
-      if(current)current.sendError=res.data?.error||'Нет подтверждения отправки. Проверьте переписку.';
-      toast(current?.sendError||'Ошибка отправки');
+      if(current)current.sendError=res.data?.error||L.text('Нет подтверждения отправки. Проверьте переписку.');
+      toast(current?.sendError||L.text('Ошибка отправки'));
       renderInbox();
       return;
     }
@@ -1416,7 +1417,7 @@
     syncBadges();
     renderInbox();
     void refreshBootstrap();
-    toast(res.data.delivery?.live?'Ответ принят каналом '+CHANNEL_META[chat.channel].label:'Ответ сохранён в CRM. Клиенту не отправлен.');
+    toast(res.data.delivery?.live?L.text('Ответ принят каналом ')+CHANNEL_META[chat.channel].label:L.text('Ответ сохранён в CRM. Клиенту не отправлен.'));
   }
 
   function renderCallsPane(container) {
@@ -1427,7 +1428,7 @@
     const pageCount=Math.max(1,Math.ceil(matching.length/40));ops.callPage=Math.min(ops.callPage,pageCount-1);
     const filtered=matching.slice(ops.callPage*40,(ops.callPage+1)*40);
 
-    container.innerHTML = `
+    container.innerHTML = L.ui`
       <div class="call-routing-bar">
         <div class="crb-steps">
           <span class="crb-title" style="margin:0 4px 0 0;">Переадресация:</span>
@@ -1457,14 +1458,14 @@
         <div class="calls-list">
           ${filtered.length ? filtered.map((c) => {
             const isMissed = c.status === 'missed';
-            const dirLabel = isMissed ? 'Пропущен' : (c.direction === 'in' ? 'Входящий' : 'Исходящий');
+            const dirLabel = isMissed ? L.text('Пропущен') : (c.direction === 'in' ? L.text('Входящий') : L.text('Исходящий'));
             const toneClass = isMissed ? 'st-tone-orange' : (c.direction === 'in' ? 'st-tone-green' : 'st-tone-blue');
-            return `
+            return L.ui`
               <article class="call-row ${isMissed ? 'is-missed' : ''}">
                 <div class="call-row-main">
                   <div class="call-row-head">
                     <span class="st-badge ${toneClass}">${dirLabel}</span>
-                    <strong>${esc(c.clientName || 'Клиент')}</strong>
+                    <strong>${esc(L.display(c.clientName || L.text('Клиент')))}</strong>
                     <button type="button" class="inline-phone mono call-phone" data-call-phone="${esc(c.phone)}">${esc(c.phone)}</button>
                     ${c.carHint ? `<span class="tag">${esc(c.carHint)}</span>` : ''}
                   </div>
@@ -1475,21 +1476,21 @@
                     <span>·</span>
                     <span class="mono">${esc(fmtTime(c.at))}</span>
                   </div>
-                  ${c.note ? `<div class="call-row-note">${esc(c.note)}</div>` : ''}
+                  ${c.note ? `<div class="call-row-note">${esc(L.display(c.note))}</div>` : ''}
                 </div>
                 <div class="call-row-controls">
-                  ${!isMissed && (c.recordingUrl||document.body.dataset.demo==='true') ? `<audio class="call-audio" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : '<span class="page-sub" style="margin:0;">Без записи</span>'}
+                  ${!isMissed && (c.recordingUrl||document.body.dataset.demo==='true') ? `<audio class="call-audio" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : L.ui('<span class="page-sub" style="margin:0;">Без записи</span>')}
                   <div class="call-row-btns">
-                    ${c.recordingUrl&&document.body.dataset.demo!=='true'?`<a class="btn btn-ghost btn-sm" href="/api/ops/calls/${encodeURIComponent(c.id)}/audio?download=1">Скачать запись</a>`:''}
+                    ${c.recordingUrl&&document.body.dataset.demo!=='true'?L.ui`<a class="btn btn-ghost btn-sm" href="/api/ops/calls/${encodeURIComponent(c.id)}/audio?download=1">Скачать запись</a>`:''}
                     <button type="button" class="btn btn-live btn-sm" data-call-back="${esc(c.id)}">Позвонить</button>
                     ${c.orderId
                       ? `<button type="button" class="btn btn-ghost btn-sm" data-call-open-ord="${esc(c.orderId)}">#${esc(chatOrderNumber(c.orderId))}</button>`
-                      : `<button type="button" class="btn btn-ghost btn-sm" data-call-to-ord="${esc(c.id)}">+ В воронку</button>`}
+                      : L.ui`<button type="button" class="btn btn-ghost btn-sm" data-call-to-ord="${esc(c.id)}">+ В воронку</button>`}
                   </div>
                 </div>
               </article>
             `;
-          }).join('') : '<div class="ops-empty">Звонков пока нет</div>'}
+          }).join('') : L.ui('<div class="ops-empty">Звонков пока нет</div>')}
         </div>
         <div class="ops-api-foot"><button type="button" class="btn btn-ghost btn-sm" id="call-prev" ${ops.callPage===0?'disabled':''}>Назад</button><span class="page-sub">${matching.length} звонков · ${ops.callPage+1} / ${pageCount}</span><button type="button" class="btn btn-ghost btn-sm" id="call-next" ${ops.callPage+1>=pageCount?'disabled':''}>Далее</button></div>
       </div>
@@ -1514,12 +1515,12 @@
       btn.onclick = () => B().openOrderDrawer?.(btn.dataset.callOpenOrd);
     });
 
-    container.querySelectorAll('[data-call-to-ord]').forEach(btn=>{btn.onclick=async()=>{btn.disabled=true;const res=await apiJson('/api/ops/calls/'+encodeURIComponent(btn.dataset.callToOrd)+'/deal',{method:'POST',body:'{}'});if(res.ok){await refreshBootstrap();B().openOrderDrawer?.(res.data.orderId);toast('Заявка связана со звонком');}else{btn.disabled=false;toast(res.data?.error||'Не удалось создать заявку');}};});
+    container.querySelectorAll('[data-call-to-ord]').forEach(btn=>{btn.onclick=async()=>{btn.disabled=true;const res=await apiJson('/api/ops/calls/'+encodeURIComponent(btn.dataset.callToOrd)+'/deal',{method:'POST',body:'{}'});if(res.ok){await refreshBootstrap();B().openOrderDrawer?.(res.data.orderId);toast(L.text('Заявка связана со звонком'));}else{btn.disabled=false;toast(res.data?.error||L.text('Не удалось создать заявку'));}};});
   }
 
   async function makeMegafonCall({ phone, clientName, carHint, orderId }) {
     if (!phone) {
-      toast('У клиента не указан номер телефона');
+      toast(L.text('У клиента не указан номер телефона'));
       return;
     }
     const actor = getActiveStaffActor();
@@ -1527,23 +1528,23 @@
       method: 'POST',
       body: JSON.stringify({
         phone,
-        clientName: clientName || 'Клиент',
+        clientName: clientName || L.text('Клиент'),
         carHint: carHint || '',
         orderId: orderId || '',
         ext: actor?.ext || '101',
-        managerName: actor?.name || 'Менеджер',
+        managerName: actor?.name || L.text('Менеджер'),
       }),
     });
     if (res.blocked) return;
     if (!res.ok || !res.data?.ok) {
-      toast(res.data?.error || 'Ошибка вызова МегаФон ВАТС');
+      toast(res.data?.error || L.text('Ошибка вызова МегаФон ВАТС'));
       return;
     }
     if(res.data.call)ops.calls.unshift(res.data.call);
     syncBadges();
     if (B().getActiveView?.() === 'inbox' && ops.activeInboxTab === 'calls') renderInbox();
-    const liveTxt = res.data.dispatch?.live ? 'звонок пошёл на ваш телефон ВАТС' : `исходящий записан в журнал (доб. ${actor?.ext || '101'})`;
-    toast(`МегаФон ВАТС → ${phone}: ${liveTxt}`);
+    const liveTxt = res.data.dispatch?.live ? L.text('звонок пошёл на ваш телефон ВАТС') : L.ui`исходящий записан в журнал (доб. ${actor?.ext || '101'})`;
+    toast(L.ui`МегаФон ВАТС → ${phone}: ${liveTxt}`);
   }
 
   // ── 2. LOYALTY PROGRAM (COMPACT SUMMARY + SETTINGS MODAL + DRAWER REDEEM) ──
@@ -1557,12 +1558,12 @@
     const totalSpent = balances.reduce((s, b) => s + (Number(b.totalSpent) || 0), 0);
     const ledger = (ops.loyalty?.ledger || []).slice(0, 4);
 
-    host.innerHTML = `
+    host.innerHTML = L.ui`
       <div class="loyalty-shell">
         <div class="kpi-grid" style="margin-bottom:14px;">
           <div class="kpi-card">
             <div class="kpi-label">Кэшбэк</div>
-            <div class="kpi-value" style="color:var(--live);">${r.enabled ? (Number(r.cashbackPct) || 0) + '%' : 'Выкл'}</div>
+            <div class="kpi-value" style="color:var(--live);">${r.enabled ? (Number(r.cashbackPct) || 0) + '%' : L.text('Выкл')}</div>
             <div class="kpi-foot">Списание до ${Number(r.maxRedeemPct) || 0}% · бонус ${rub(r.welcomeBonus || 0)}</div>
           </div>
           <div class="kpi-card"><div class="kpi-label">На счетах клиентов</div><div class="kpi-value">${rub(totalActive)}</div><div class="kpi-foot">${balances.length} участников</div></div>
@@ -1570,7 +1571,7 @@
           <div class="kpi-card"><div class="kpi-label">Списано бонусами</div><div class="kpi-value">${rub(totalSpent)}</div><div class="kpi-foot">На повторных визитах</div></div>
         </div>
 
-        ${ledger.length ? `
+        ${ledger.length ? L.ui`
           <details class="panel loyalty-ledger-details" style="margin-bottom:14px;padding:12px 16px;">
             <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:13px;list-style:none;">
               <span>История начислений и списаний (${ops.loyalty?.ledger?.length || 0})</span>
@@ -1580,8 +1581,8 @@
               ${ledger.map((tx) => `
                 <div class="ledger-row">
                   <div class="ledger-main">
-                    <div class="ledger-who"><strong>${esc(tx.clientName)}</strong>${tx.orderId ? ` · <span class="mono">#${esc(tx.orderId)}</span>` : ''}</div>
-                    <div class="ledger-note">${esc(tx.note)} · ${esc(fmtTime(tx.at))}</div>
+                    <div class="ledger-who"><strong>${esc(L.display(tx.clientName))}</strong>${tx.orderId ? ` · <span class="mono">#${esc(tx.orderId)}</span>` : ''}</div>
+                    <div class="ledger-note">${esc(L.display(tx.note))} · ${esc(fmtTime(tx.at))}</div>
                   </div>
                   <span class="mono ledger-amt ${tx.amount >= 0 ? 'is-plus' : 'is-minus'}">${tx.amount >= 0 ? '+' : ''}${rub(tx.amount)}</span>
                 </div>
@@ -1598,7 +1599,7 @@
     const body = document.getElementById('loyalty-settings-modal-body');
     if (!modal || !body) return;
     const r = ops.loyalty?.rules || {};
-    body.innerHTML = `
+    body.innerHTML = L.ui`
       <div class="drawer-head" style="margin-bottom:14px;">
         <div>
           <h2 class="page-title" style="font-size:18px;">Настройки программы лояльности</h2>
@@ -1617,7 +1618,7 @@
           </div>
           <div class="field" style="margin:0;">
             <label>Приветственный (₽)</label>
-            <input type="number" id="lr-welcome" class="input mono" min="0" step="100" value="${Number(r.welcomeBonus) || 0}" />
+            <input type="number" id="lr-welcome" class="input mono" min="0" step="0.01" value="${L.input(r.welcomeBonus)}" />
           </div>
           <div class="field" style="margin:0;">
             <label>Сгорание (дней)</label>
@@ -1625,7 +1626,7 @@
           </div>
           <div class="field" style="margin:0;">
             <label>Мин. чек (₽)</label>
-            <input type="number" id="lr-min-order" class="input mono" min="0" step="500" value="${Number(r.minOrderSum) || 0}" />
+            <input type="number" id="lr-min-order" class="input mono" min="0" step="0.01" value="${L.input(r.minOrderSum)}" />
           </div>
           <div class="field" style="margin:0;justify-content:center;gap:8px;">
             <label class="ops-check-row"><input type="checkbox" id="lr-auto-ready" ${r.autoCreditOnReady ? 'checked' : ''} /><span>Начисление после готовности и полной оплаты</span></label>
@@ -1652,9 +1653,9 @@
           enabled: form.querySelector('#lr-enabled').checked,
           cashbackPct: Number(form.querySelector('#lr-cashback').value) || 0,
           maxRedeemPct: Number(form.querySelector('#lr-max-redeem').value) || 0,
-          welcomeBonus: Number(form.querySelector('#lr-welcome').value) || 0,
+          welcomeBonus: L.base(form.querySelector('#lr-welcome').value,r.welcomeBonus),
           expireDays: Number(form.querySelector('#lr-expire').value) || 0,
-          minOrderSum: Number(form.querySelector('#lr-min-order').value) || 0,
+          minOrderSum: L.base(form.querySelector('#lr-min-order').value,r.minOrderSum),
           autoCreditOnReady: form.querySelector('#lr-auto-ready').checked,
         };
         const res = await apiJson('/api/ops/loyalty/rules', {
@@ -1665,7 +1666,7 @@
           ops.loyalty.rules = res.data.rules;
           closeModal();
           renderLoyaltyPanel();
-          toast(`Условия сохранены: кэшбэк ${next.cashbackPct}%`, async () => {
+          toast(L.ui`Условия сохранены: кэшбэк ${next.cashbackPct}%`, async () => {
             const uRes = await apiJson('/api/ops/loyalty/rules', { method: 'PATCH', body: JSON.stringify(prev) });
             if (uRes.ok && uRes.data?.ok) {
               ops.loyalty.rules = uRes.data.rules;
@@ -1673,7 +1674,7 @@
             }
           });
         } else if (!res.blocked) {
-          toast(res.data?.error || 'Не удалось сохранить условия');
+          toast(res.data?.error || L.text('Не удалось сохранить условия'));
         }
       };
     }
@@ -1693,7 +1694,7 @@
     return null;
   }
   function jumpToChat(chat){
-    if(!chat){toast('У этого клиента пока нет переписки в CRM');return;}
+    if(!chat){toast(L.text('У этого клиента пока нет переписки в CRM'));return;}
     ops.activeInboxTab='chats';ops.chatFilter='all';ops.archivedOnly=false;ops.waitingOnly=false;ops.remindersOnly=false;ops.unreadOnly=false;ops.chatSearch='';ops.archivePage=0;ops.listPage=null;listSequence++;listInFlight='';
     B().switchView?.('inbox');selectChat(chat.id);
   }
@@ -1712,16 +1713,16 @@
         allShownChats().find(c=>normPhone(phone)&&normPhone(c.clientPhone)===normPhone(phone));
       const bar = document.createElement('div');
       bar.className = 'client-loyalty-bar';
-      bar.innerHTML = `
+      bar.innerHTML = L.ui`
         <div class="clb-left">
           <span class="clb-lbl">Бонусы</span>
           <strong class="mono clb-val">${rub(acct.balance)}</strong>
-          ${clientCalls.length ? `<span class="tag" style="font-size:10.5px;">Звонков: ${clientCalls.length}</span>` : ''}
+          ${clientCalls.length ? L.ui`<span class="tag" style="font-size:10.5px;">Звонков: ${clientCalls.length}</span>` : ''}
         </div>
         <div class="clb-btns">
-          ${clientChat||phone||orders.length ? '<button type="button" class="btn btn-ghost btn-xs" data-cl-chat="1">Чат</button>' : ''}
-          ${phone ? '<button type="button" class="btn btn-ghost btn-xs" data-cl-call="1">Позвонить</button>' : ''}
-          ${isOwner ? '<button type="button" class="btn btn-live btn-xs" data-cl-adj="500">+500 ₽</button>' : ''}
+          ${clientChat||phone||orders.length ? L.ui('<button type="button" class="btn btn-ghost btn-xs" data-cl-chat="1">Чат</button>') : ''}
+          ${phone ? L.ui('<button type="button" class="btn btn-ghost btn-xs" data-cl-call="1">Позвонить</button>') : ''}
+          ${isOwner ? L.ui('<button type="button" class="btn btn-live btn-xs" data-cl-adj="500">+500 ₽</button>') : ''}
         </div>
       `;
       const chatJump = bar.querySelector('[data-cl-chat]');
@@ -1740,15 +1741,15 @@
               phone: acct.phone || phone,
               clientName: acct.name || name,
               amount: 500,
-              note: 'Ручное начисление владельцем',
+              note: L.text('Ручное начисление владельцем'),
             }),
           });
-          if(!res.ok){toast(res.data?.error||'Бонусы не начислены');return}
+          if(!res.ok){toast(res.data?.error||L.text('Бонусы не начислены'));return}
           if (res.ok && res.data?.ok) {
             ops.loyalty = res.data.loyalty;
             renderLoyaltyPanel();
             enhanceClientCards();
-            toast(`Начислено +500 бонусов (${name})`);
+            toast(L.ui`Начислено +${rub(500)} (${name})`);
           }
         };
       }
@@ -1767,8 +1768,8 @@
       const matchChat = allShownChats().find(c=>c.orderId===order.id || c.pastOrders?.includes(order.id)) ||
         allShownChats().find(c=>normPhone(order.clientPhone)&&normPhone(c.clientPhone)===normPhone(order.clientPhone));
       actSlot.innerHTML = `
-        ${order.clientPhone ? '<button type="button" class="btn btn-live btn-sm" id="btn-dr-megafon-call">Позвонить (МегаФон ВАТС)</button>' : ''}
-        ${matchChat||order.id ? '<button type="button" class="btn btn-ghost btn-sm" id="btn-dr-open-chat">Открыть чат'+(matchChat?' ('+esc(CHANNEL_META[matchChat.channel]?.label||matchChat.channel)+')':'')+'</button>' : ''}
+        ${order.clientPhone ? L.ui('<button type="button" class="btn btn-live btn-sm" id="btn-dr-megafon-call">Позвонить (МегаФон ВАТС)</button>') : ''}
+        ${matchChat||order.id ? L.ui('<button type="button" class="btn btn-ghost btn-sm" id="btn-dr-open-chat">Открыть чат')+(matchChat?' ('+esc(L.display(CHANNEL_META[matchChat.channel]?.label||matchChat.channel))+')':'')+'</button>' : ''}
       `;
       const callBtn = actSlot.querySelector('#btn-dr-megafon-call');
       if (callBtn) {
@@ -1780,7 +1781,7 @@
         });
       }
       const chatBtn = actSlot.querySelector('#btn-dr-open-chat');
-      if(chatBtn)chatBtn.onclick=async()=>{chatBtn.disabled=true;const chat=matchChat||await findRelatedChat([order.id],order.clientPhone);if(!chat){chatBtn.disabled=false;toast('У этого клиента пока нет переписки в CRM');return;}document.getElementById('btn-close-drawer')?.click();jumpToChat(chat);};
+      if(chatBtn)chatBtn.onclick=async()=>{chatBtn.disabled=true;const chat=matchChat||await findRelatedChat([order.id],order.clientPhone);if(!chat){chatBtn.disabled=false;toast(L.text('У этого клиента пока нет переписки в CRM'));return;}document.getElementById('btn-close-drawer')?.click();jumpToChat(chat);};
 
     }
 
@@ -1799,30 +1800,30 @@
       const acct = findClientBalance(order.clientPhone, order.clientName);
 
       if (matchedCalls.length || matchedChat) {
-        commsSlot.innerHTML = `
+        commsSlot.innerHTML = L.ui`
           <div class="drawer-section">
             <div class="section-title">
               <span>История звонков и чата клиента</span>
-              <span class="page-sub" style="margin:0;">Звонков: ${matchedCalls.length}${matchedChat ? ` · Чат: ${esc(CHANNEL_META[matchedChat.channel]?.label || matchedChat.channel)}` : ''}</span>
+              <span class="page-sub" style="margin:0;">Звонков: ${matchedCalls.length}${matchedChat ? L.ui` · Чат: ${esc(L.display(CHANNEL_META[matchedChat.channel]?.label || matchedChat.channel))}` : ''}</span>
             </div>
             ${matchedCalls.length ? `
               <div class="dr-calls-list">
-                ${matchedCalls.slice(0, 3).map((c) => `
+                ${matchedCalls.slice(0, 3).map((c) => L.ui`
                   <div class="dr-call-item">
                     <div class="dr-call-top">
-                      <span class="st-badge ${c.status === 'missed' ? 'st-tone-orange' : c.direction === 'in' ? 'st-tone-green' : 'st-tone-blue'}">${c.status === 'missed' ? 'Пропущен' : c.direction === 'in' ? 'Входящий' : 'Исходящий'}</span>
+                      <span class="st-badge ${c.status === 'missed' ? 'st-tone-orange' : c.direction === 'in' ? 'st-tone-green' : 'st-tone-blue'}">${c.status === 'missed' ? L.text('Пропущен') : c.direction === 'in' ? L.text('Входящий') : L.text('Исходящий')}</span>
                       <span style="font-size:12px;"><strong>${esc(c.managerName)}</strong> (доб. ${esc(c.ext || '101')})</span>
                       <span class="mono" style="margin-left:auto;font-size:11px;color:var(--muted);">${fmtDuration(c.durationSec)} · ${esc(fmtTime(c.at))}</span>
                     </div>
-                    ${c.note ? `<div class="page-sub" style="margin:4px 0;">${esc(c.note)}</div>` : ''}
+                    ${c.note ? `<div class="page-sub" style="margin:4px 0;">${esc(L.display(c.note))}</div>` : ''}
                     ${c.status !== 'missed' && (c.recordingUrl||document.body.dataset.demo==='true') ? `<audio class="call-audio" style="width:100%;height:34px;margin-top:4px;" controls preload="none" src="/api/ops/calls/${encodeURIComponent(c.id)}/audio"></audio>` : ''}
                   </div>
                 `).join('')}
               </div>
-            ` : '<div class="page-sub">По этому клиенту пока нет записей звонков МегаФон ВАТС.</div>'}
-            ${matchedChat && acct.balance > 0 ? `
+            ` : L.ui('<div class="page-sub">По этому клиенту пока нет записей звонков МегаФон ВАТС.</div>')}
+            ${matchedChat && acct.balance > 0 ? L.ui`
               <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-live btn-sm" id="btn-dr-notify-bonus">Отправить баланс бонусов (${rub(acct.balance)}) в ${esc(CHANNEL_META[matchedChat.channel]?.label || 'чат')}</button>
+                <button type="button" class="btn btn-live btn-sm" id="btn-dr-notify-bonus">Отправить баланс бонусов (${rub(acct.balance)}) в ${esc(L.display(CHANNEL_META[matchedChat.channel]?.label || L.text('чат')))}</button>
               </div>
             ` : ''}
           </div>
@@ -1830,8 +1831,8 @@
         const notifyBtn = commsSlot.querySelector('#btn-dr-notify-bonus');
         if (notifyBtn && matchedChat) {
           notifyBtn.onclick = async () => {
-            const firstName = (order.clientName || 'Добрый день').split(' ')[0];
-            const msgText = `${firstName}, на вашем бонусном счёте студии ${B().getBrand?.() || ''} сейчас ${rub(acct.balance)}! Вы можете списать их на текущем или следующем визите (${order.carModel}).`;
+            const firstName = (order.clientName || L.text('Добрый день')).split(' ')[0];
+            const msgText = L.ui`${firstName}, на вашем бонусном счёте студии ${B().getBrand?.() || ''} сейчас ${rub(acct.balance)}! Вы можете списать их на текущем или следующем визите (${order.carModel}).`;
             const waba = getWabaState(matchedChat);
             await sendChatReply(matchedChat, msgText, waba.isWaba && !waba.open);
           };
@@ -1851,19 +1852,19 @@
         : 0;
       const alreadyCredited = (ops.loyalty?.creditedOrderIds || []).includes(order.id);
 
-      loySlot.innerHTML = `
+      loySlot.innerHTML = L.ui`
         <div class="dr-loyalty-box">
           <div class="dr-loy-top">
             <div>
               <div class="dr-loy-title">Программа лояльности клиента</div>
               <div class="dr-loy-sub">
                 Баланс: <strong class="mono" style="color:var(--ink);">${rub(acct.balance)}</strong>
-                · ${!normPhone(order.clientPhone)?'Укажите телефон для бонусов':alreadyCredited
-                  ? '<span style="color:var(--live);">Кэшбэк по заказу начислен</span>'
-                  : (estCashback > 0 ? `После полной оплаты и готовности начислим <strong class="mono" style="color:var(--live);">+${rub(estCashback)}</strong> (${Number(rules.cashbackPct) || 0}%)` : 'Кэшбэк не начисляется')}
+                · ${!normPhone(order.clientPhone)?L.text('Укажите телефон для бонусов'):alreadyCredited
+                  ? L.ui('<span style="color:var(--live);">Кэшбэк по заказу начислен</span>')
+                  : (estCashback > 0 ? L.ui`После полной оплаты и готовности начислим <strong class="mono" style="color:var(--live);">+${rub(estCashback)}</strong> (${Number(rules.cashbackPct) || 0}%)` : L.text('Кэшбэк не начисляется'))}
               </div>
             </div>
-            ${maxAllowed > 0 ? `
+            ${maxAllowed > 0 ? L.ui`
               <button type="button" class="btn btn-live btn-sm" id="btn-dr-redeem-bonus">Списать ${rub(maxAllowed)}</button>
             ` : ''}
           </div>
@@ -1873,7 +1874,7 @@
       const redBtn = loySlot.querySelector('#btn-dr-redeem-bonus');
       if (redBtn) {
         redBtn.onclick = async () => {
-          if(CrmSync.pending()){toast('Дождитесь сохранения заказа');return}
+          if(CrmSync.pending()){toast(L.text('Дождитесь сохранения заказа'));return}
           redBtn.disabled=true;
           const res = await apiJson('/api/ops/loyalty/tx', {
             method: 'POST',
@@ -1883,16 +1884,16 @@
               clientName: acct.name || order.clientName,
               amount: maxAllowed,
               orderId: order.id,
-              note: `Списание бонусов по заказу ${order.carModel}`,
+              note: L.ui`Списание бонусов по заказу ${order.carModel}`,
             }),
           });
           if (res.ok && res.data?.ok) {
             ops.loyalty = res.data.loyalty;
             await CrmSync.pull(true);
-            toast(`Списано ${rub(maxAllowed)} бонусов в счёт заказа #${order.id}`);
+            toast(L.ui`Списано ${rub(maxAllowed)} бонусов в счёт заказа #${order.id}`);
           } else if (!res.blocked) {
             redBtn.disabled=false;
-            toast(res.data?.error || 'Не удалось списать бонусы');
+            toast(res.data?.error || L.text('Не удалось списать бонусы'));
           }
         };
       }
@@ -1905,9 +1906,9 @@
     const host = document.getElementById('security-workspace');
     if (!host) return;
 
-    const roleLabel = { owner: 'Владелец', manager: 'Менеджер', master: 'Мастер' };
+    const roleLabel = { owner: L.text('Владелец'), manager: L.text('Менеджер'), master: L.text('Мастер') };
 
-    host.innerHTML = `
+    host.innerHTML = L.ui`
       <div class="sec-main-grid">
         <div class="panel">
           <div class="section-title">
@@ -1915,29 +1916,29 @@
           </div>
 
           <div class="staff-list">
-            ${ops.staff.map((u) => `
+            ${ops.staff.map((u) => L.ui`
               <div class="staff-row ${u.active ? '' : 'is-blocked'}" style="flex-wrap:wrap;">
                 <div class="staff-info">
                   <div class="staff-head">
-                    <strong>${esc(u.name)}</strong>
-                    <span class="st-badge ${u.role === 'owner' ? 'st-tone-amber' : u.role === 'manager' ? 'st-tone-blue' : 'st-tone-muted'}">${esc(roleLabel[u.role] || u.role)}</span>
-                    <span class="st-badge ${u.active ? 'st-tone-green' : 'st-tone-orange'}">${u.active ? 'Активен' : 'Заблокирован'}</span>
+                    <strong>${esc(L.display(u.name))}</strong>
+                    <span class="st-badge ${u.role === 'owner' ? 'st-tone-amber' : u.role === 'manager' ? 'st-tone-blue' : 'st-tone-muted'}">${esc(L.display(roleLabel[u.role] || u.role))}</span>
+                    <span class="st-badge ${u.active ? 'st-tone-green' : 'st-tone-orange'}">${u.active ? L.text('Активен') : L.text('Заблокирован')}</span>
                   </div>
                   <div class="staff-meta">
                     <span class="mono">${esc(u.login)}</span>
-                    ${u.ext ? ` · <span class="mono">доб. ${esc(u.ext)}</span>` : ''}
-                    ${u.lastLoginAt ? ` · вход ${esc(fmtTime(u.lastLoginAt))}` : ''}
+                    ${u.ext ? L.ui` · <span class="mono">доб. ${esc(u.ext)}</span>` : ''}
+                    ${u.lastLoginAt ? L.ui` · вход ${esc(fmtTime(u.lastLoginAt))}` : ''}
                   </div>
                 </div>
                 <div class="staff-actions" style="display:flex;gap:6px;align-items:center;">
                   <button type="button" class="btn btn-ghost btn-sm" data-edit-staff="${esc(u.id)}">Изменить</button>
                   ${u.role !== 'owner' ? `
                     <button type="button" class="btn ${u.active ? 'btn-danger' : 'btn-live'} btn-sm" data-toggle-staff="${esc(u.id)}" data-next-active="${u.active ? '0' : '1'}">
-                      ${u.active ? 'Заблокировать' : 'Разблокировать'}
+                      ${u.active ? L.text('Заблокировать') : L.text('Разблокировать')}
                     </button>
                   ` : ''}
                 </div>
-                ${ops.editingStaffId === u.id ? `
+                ${ops.editingStaffId === u.id ? L.ui`
                   <form class="staff-edit-inline" data-save-staff-form="${esc(u.id)}" style="width:100%;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                     <input name="password" type="password" class="input mono" placeholder="Новый пароль (пусто: не менять)" style="flex:1;min-width:190px;" />
                     <input name="ext" type="text" class="input mono" value="${esc(u.ext || '')}" placeholder="Доб. (101)" style="width:110px;" />
@@ -1968,7 +1969,7 @@
         <div class="panel">
           <div class="section-title">
             <span>Журнал действий</span>
-            ${ops.security.latestBackup ? `<span class="page-sub" style="margin:0;">Бэкап: ${esc(fmtTime(ops.security.latestBackup.at))}</span>` : ''}
+            ${ops.security.latestBackup ? L.ui`<span class="page-sub" style="margin:0;">Бэкап: ${esc(fmtTime(ops.security.latestBackup.at))}</span>` : ''}
           </div>
           <div class="audit-list">
             ${ops.auditLogs.length ? ops.auditLogs.slice(0, 18).map((a) => `
@@ -1979,7 +1980,7 @@
                 </div>
                 <div class="audit-act">${esc(a.action)}</div>
               </div>
-            `).join('') : '<div class="ops-empty">Событий пока нет</div>'}
+            `).join('') : L.ui('<div class="ops-empty">Событий пока нет</div>')}
           </div>
         </div>
       </div>
@@ -2016,9 +2017,9 @@
           ops.editingStaffId = '';
           await refreshBootstrap();
           renderSecurityView();
-          toast(password ? 'Пароль и добавочный обновлены' : 'Добавочный номер обновлён');
+          toast(password ? L.text('Пароль и добавочный обновлены') : L.text('Добавочный номер обновлён'));
         } else if (!res.blocked) {
-          toast(res.data?.error || 'Не удалось сохранить изменения');
+          toast(res.data?.error || L.text('Не удалось сохранить изменения'));
         }
       };
     });
@@ -2037,10 +2038,10 @@
           renderSecurityView();
           const st = ops.staff.find((x) => x.id === id);
           toast(nextActive
-            ? `Доступ разблокирован: ${st?.name || ''}`
-            : `Сотрудник «${st?.name || ''}» заблокирован: все его сессии сброшены`);
+            ? L.ui`Доступ разблокирован: ${st?.name || ''}`
+            : L.ui`Сотрудник «${st?.name || ''}» заблокирован: все его сессии сброшены`);
         } else if (!res.blocked) {
-          toast(res.data?.error || 'Не удалось изменить доступ');
+          toast(res.data?.error || L.text('Не удалось изменить доступ'));
         }
       };
     });
@@ -2065,9 +2066,9 @@
           addForm.reset();
           await refreshBootstrap();
           renderSecurityView();
-          toast('Сотрудник добавлен: можно входить по его логину и паролю');
+          toast(L.text('Сотрудник добавлен: можно входить по его логину и паролю'));
         } else if (!res.blocked) {
-          toast(res.data?.error || 'Не удалось добавить сотрудника');
+          toast(res.data?.error || L.text('Не удалось добавить сотрудника'));
         }
       };
     }
@@ -2077,19 +2078,19 @@
   function renderOpsIntegrations() {
     const host = document.getElementById('ops-api-cards');
     if (!host) return;
-    const origin = window.location.origin.startsWith('http') ? window.location.origin : 'https://ваш-домен.ru';
+    const origin = window.location.origin.startsWith('http') ? window.location.origin : L.text('https://ваш-домен.ru');
     const av = ops.integrations?.avito || {};
     const mx = ops.integrations?.max || {};
     const mf = ops.integrations?.megafon || {};
     const wa = ops.integrations?.whatsapp || {};
     window.mountVk(document.getElementById('vk-panel'),ops.integrations?.vk||{},apiJson,refreshBootstrap,toast);
 
-    host.innerHTML = `
+    host.innerHTML = L.ui`
       <!-- Avito Messenger API -->
       <div class="panel">
         <div class="section-title">
           <span>Авито Messenger API</span>
-          <span class="st-badge ${av.enabled ? 'st-tone-green' : 'st-tone-muted'}">${av.enabled ? 'Подключён' : 'Не подключён'}</span>
+          <span class="st-badge ${av.enabled ? 'st-tone-green' : 'st-tone-muted'}">${av.enabled ? L.text('Подключён') : L.text('Не подключён')}</span>
         </div>
         <p class="page-sub" style="margin-bottom:10px;">Приём и отправка сообщений Авито через OAuth2 API.</p>
         <div class="webhook-copy-row">
@@ -2101,8 +2102,8 @@
           <div class="field"><label>Account User ID</label><input id="api-av-uid" class="input mono" value="${esc(av.userId || '')}" placeholder="123456789" /></div>
         </div>
         <div class="field">
-          <label>Client Secret ${av.hasSecret ? `(сохранён: ${esc(av.clientSecretMasked)})` : ''}</label>
-          <input id="api-av-sec" class="input mono" type="password" placeholder="${av.hasSecret ? 'Оставьте пустым, чтобы не менять' : 'Client Secret'}" />
+          <label>Client Secret ${av.hasSecret ? L.ui`(сохранён: ${esc(av.clientSecretMasked)})` : ''}</label>
+          <input id="api-av-sec" class="input mono" type="password" placeholder="${av.hasSecret ? L.text('Оставьте пустым, чтобы не менять') : 'Client Secret'}" />
         </div>
         <div class="ops-api-foot">
           <label class="ops-check-row"><input type="checkbox" id="api-av-on" ${av.enabled ? 'checked' : ''} /><span>Активен</span></label>
@@ -2117,7 +2118,7 @@
       <div class="panel">
         <div class="section-title">
           <span>MAX Бизнес-бот API</span>
-          <span class="st-badge ${mx.enabled ? 'st-tone-green' : 'st-tone-muted'}">${mx.enabled ? 'Подключён' : 'Не подключён'}</span>
+          <span class="st-badge ${mx.enabled ? 'st-tone-green' : 'st-tone-muted'}">${mx.enabled ? L.text('Подключён') : L.text('Не подключён')}</span>
         </div>
         <p class="page-sub" style="margin-bottom:10px;">Подключение бизнес-бота MAX (<code>platform-api2.max.ru</code>).</p>
         <div class="webhook-copy-row">
@@ -2125,8 +2126,8 @@
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/max">Копировать</button>
         </div>
         <div class="field">
-          <label>Bot Access Token ${mx.hasToken ? `(сохранён: ${esc(mx.botTokenMasked)})` : ''}</label>
-          <input id="api-mx-tok" class="input mono" type="password" placeholder="${mx.hasToken ? 'Оставьте пустым, чтобы не менять' : 'Access Token'}" />
+          <label>Bot Access Token ${mx.hasToken ? L.ui`(сохранён: ${esc(mx.botTokenMasked)})` : ''}</label>
+          <input id="api-mx-tok" class="input mono" type="password" placeholder="${mx.hasToken ? L.text('Оставьте пустым, чтобы не менять') : 'Access Token'}" />
         </div>
         <div class="field">
           <label>Секрет вебхука</label>
@@ -2145,7 +2146,7 @@
       <div class="panel">
         <div class="section-title">
           <span>МегаФон ВАТС</span>
-          <span class="st-badge ${mf.enabled ? 'st-tone-green' : 'st-tone-muted'}">${mf.enabled ? 'Подключён' : 'Не подключён'}</span>
+          <span class="st-badge ${mf.enabled ? 'st-tone-green' : 'st-tone-muted'}">${mf.enabled ? L.text('Подключён') : L.text('Не подключён')}</span>
         </div>
         <p class="page-sub" style="margin-bottom:10px;">Исходящие звонки из CRM, карточка входящего вызова и записи разговоров.</p>
         <div class="webhook-copy-row">
@@ -2157,10 +2158,10 @@
           <input id="api-mf-dom" class="input mono" value="${esc(mf.vatsDomain || '')}" placeholder="https://studio.megapbx.ru/sys/crm_api.wcgp" />
         </div>
         <div class="field">
-          <label>Ключ CRM API ${mf.hasToken ? `(сохранён: ${esc(mf.crmTokenMasked)})` : ''}</label>
-          <input id="api-mf-tok" class="input mono" type="password" placeholder="${mf.hasToken ? 'Оставьте пустым, чтобы не менять' : 'Ключ авторизации'}" />
+          <label>Ключ CRM API ${mf.hasToken ? L.ui`(сохранён: ${esc(mf.crmTokenMasked)})` : ''}</label>
+          <input id="api-mf-tok" class="input mono" type="password" placeholder="${mf.hasToken ? L.text('Оставьте пустым, чтобы не менять') : L.text('Ключ авторизации')}" />
         </div>
-        <div class="field"><label>Ключ для авторизации в вашей CRM ${mf.hasCallbackToken?'· сохранён':''}</label><input id="api-mf-callback" class="input mono" type="password" placeholder="Отдельный секрет от 12 символов, тот же в ВАТС" /></div>
+        <div class="field"><label>Ключ для авторизации в вашей CRM ${mf.hasCallbackToken?L.text('· сохранён'):''}</label><input id="api-mf-callback" class="input mono" type="password" placeholder="Отдельный секрет от 12 символов, тот же в ВАТС" /></div>
         <div class="ops-api-foot">
           <label class="ops-check-row"><input type="checkbox" id="api-mf-on" ${mf.enabled ? 'checked' : ''} /><span>Активен</span></label>
           <button type="button" class="btn btn-primary btn-sm" data-save-api="megafon">Сохранить</button><button type="button" id="btn-mega-check" class="btn btn-ghost btn-sm">Проверить АТС</button>
@@ -2171,9 +2172,9 @@
       <div class="panel">
         <div class="section-title">
           <span>WhatsApp Business · Cloud API</span>
-          <span class="st-badge ${wa.enabled && wa.wabaStatus==='verified' ? 'st-tone-green' : 'st-tone-muted'}">${wa.enabled ? (wa.wabaStatus==='verified'?'Ключ проверен':'Требуется проверка') : 'Не подключён'}</span>
+          <span class="st-badge ${wa.enabled && wa.wabaStatus==='verified' ? 'st-tone-green' : 'st-tone-muted'}">${wa.enabled ? (wa.wabaStatus==='verified'?L.text('Ключ проверен'):L.text('Требуется проверка')) : L.text('Не подключён')}</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Прямое подключение через Meta, без посредников. ${document.body.dataset.demo==='true'?'Подключение ключей отключено.':''} Клиент настраивает свой бизнес-аккаунт и подписку на события messages.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Прямое подключение через Meta, без посредников. ${document.body.dataset.demo==='true'?L.text('Подключение ключей отключено.'):''} Клиент настраивает свой бизнес-аккаунт и подписку на события messages.</p>
         <div class="webhook-copy-row">
           <code class="mono">${esc(origin)}/api/webhooks/whatsapp</code>
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/whatsapp">Копировать</button>
@@ -2182,9 +2183,9 @@
           <div class="field"><label>Phone Number ID (не номер телефона)</label><input id="api-wa-phone" class="input mono" inputmode="numeric" value="${esc(wa.phoneId||'')}" /></div>
           <div class="field"><label>WhatsApp Business Account ID (WABA ID)</label><input id="api-wa-waba" class="input mono" inputmode="numeric" value="${esc(wa.wabaId||'')}" /></div>
         </div>
-        <div class="field"><label>Access Token ${wa.hasKey?'· сохранён':''}</label><input id="api-wa-key" class="input mono" type="password" autocomplete="off" placeholder="${wa.hasKey?'Оставьте пустым, чтобы не менять':'Токен Meta'}" /></div>
-        <div class="field"><label>App Secret ${wa.hasAppSecret?'· сохранён':''}</label><input id="api-wa-app-secret" class="input mono" type="password" autocomplete="off" placeholder="Секрет приложения Meta" /></div>
-        <div class="field"><label>Verify Token ${wa.hasVerifyToken?'· сохранён':''}</label><input id="api-wa-verify" class="input mono" type="password" autocomplete="off" placeholder="Придумайте случайную строку от 12 символов и укажите в Meta" /></div>
+        <div class="field"><label>Access Token ${wa.hasKey?L.text('· сохранён'):''}</label><input id="api-wa-key" class="input mono" type="password" autocomplete="off" placeholder="${wa.hasKey?L.text('Оставьте пустым, чтобы не менять'):L.text('Токен Meta')}" /></div>
+        <div class="field"><label>App Secret ${wa.hasAppSecret?L.text('· сохранён'):''}</label><input id="api-wa-app-secret" class="input mono" type="password" autocomplete="off" placeholder="Секрет приложения Meta" /></div>
+        <div class="field"><label>Verify Token ${wa.hasVerifyToken?L.text('· сохранён'):''}</label><input id="api-wa-verify" class="input mono" type="password" autocomplete="off" placeholder="Придумайте случайную строку от 12 символов и укажите в Meta" /></div>
         <div class="field"><label>Версия Graph API</label><input id="api-wa-version" class="input mono" value="${esc(wa.apiVersion||'v27.0')}" /></div>
         <p class="page-sub">${wa.phoneDisplay?esc(wa.phoneDisplay)+' · ':''}Загружено одобренных текстовых шаблонов: ${wa.templates?.length||0}. Без переменных и кнопок.</p>
         <div class="ops-api-foot">
@@ -2199,7 +2200,7 @@
     host.querySelectorAll('[data-copy-wh]').forEach((btn) => {
       btn.onclick = async () => {
         await B().copyToClipboard?.(btn.dataset.copyWh);
-        toast('Webhook URL скопирован');
+        toast(L.text('Webhook URL скопирован'));
       };
     });
 
@@ -2211,9 +2212,9 @@
         avSyncBtn.disabled = false;
         if (res.ok && res.data?.ok) {
           await refreshBootstrap();
-          toast(`Авито: добавлено ${res.data.imported}, всего ${res.data.total}${res.data.webhookSubscribed ? ', вебхук активен' : ', вебхук не подтверждён'}${res.data.warning ? ' · '+res.data.warning : ''}`);
+          toast(L.ui`Авито: добавлено ${res.data.imported}, всего ${res.data.total}${res.data.webhookSubscribed ? L.text(', вебхук активен') : L.text(', вебхук не подтверждён')}${res.data.warning ? ' · '+res.data.warning : ''}`);
         } else if (!res.blocked && !res.authRequired) {
-          toast(res.data?.error || 'Сохраните ключи Авито перед синхронизацией');
+          toast(res.data?.error || L.text('Сохраните ключи Авито перед синхронизацией'));
         }
       };
     }
@@ -2226,17 +2227,17 @@
         maxSubBtn.disabled = false;
         if (res.ok && res.data?.ok) {
           await refreshBootstrap();
-          toast('Боевой вебхук MAX успешно зарегистрирован');
+          toast(L.text('Боевой вебхук MAX успешно зарегистрирован'));
         } else if (!res.blocked && !res.authRequired) {
-          toast(res.data?.error || 'Сохраните Bot Token MAX перед подпиской');
+          toast(res.data?.error || L.text('Сохраните Bot Token MAX перед подпиской'));
         }
       };
     }
 
-    const megaCheck=host.querySelector('#btn-mega-check');megaCheck.onclick=async()=>{megaCheck.disabled=true;const res=await apiJson('/api/ops/integrations/megafon/check',{method:'POST',body:'{}'});megaCheck.disabled=false;toast(res.ok?'АТС ответила, внутренних номеров: '+res.data.accounts.length:res.data?.error||'Ошибка АТС');};
+    const megaCheck=host.querySelector('#btn-mega-check');megaCheck.onclick=async()=>{megaCheck.disabled=true;const res=await apiJson('/api/ops/integrations/megafon/check',{method:'POST',body:'{}'});megaCheck.disabled=false;toast(res.ok?L.text('АТС ответила, внутренних номеров: ')+res.data.accounts.length:res.data?.error||L.text('Ошибка АТС'));};
     const waCheck=host.querySelector('#btn-wa-check');
-    waCheck.onclick=async()=>{waCheck.disabled=true;const res=await apiJson('/api/ops/integrations/whatsapp/check',{method:'POST',body:'{}'});waCheck.disabled=false;if(res.ok){ops.integrations=res.data.integrations;renderOpsIntegrations();toast(res.data.message)}else toast(res.data?.error||'Не удалось проверить WhatsApp');};
-    host.querySelector('#btn-wa-forget').onclick=async()=>{if(!confirm('Отключить WhatsApp и удалить сохранённые ключи? История останется.'))return;const res=await apiJson('/api/ops/integrations',{method:'PATCH',body:JSON.stringify({channel:'whatsapp',config:{forget:true}})});if(res.ok){ops.integrations=res.data.integrations;renderOpsIntegrations();toast('Ключи удалены')}else toast(res.data?.error||'Не удалось удалить ключи');};
+    waCheck.onclick=async()=>{waCheck.disabled=true;const res=await apiJson('/api/ops/integrations/whatsapp/check',{method:'POST',body:'{}'});waCheck.disabled=false;if(res.ok){ops.integrations=res.data.integrations;renderOpsIntegrations();toast(res.data.message)}else toast(res.data?.error||L.text('Не удалось проверить WhatsApp'));};
+    host.querySelector('#btn-wa-forget').onclick=async()=>{if(!confirm(L.text('Отключить WhatsApp и удалить сохранённые ключи? История останется.')))return;const res=await apiJson('/api/ops/integrations',{method:'PATCH',body:JSON.stringify({channel:'whatsapp',config:{forget:true}})});if(res.ok){ops.integrations=res.data.integrations;renderOpsIntegrations();toast(L.text('Ключи удалены'))}else toast(res.data?.error||L.text('Не удалось удалить ключи'));};
     host.querySelectorAll('[data-save-api]').forEach((btn) => {
       btn.onclick = async () => {
         const ch = btn.dataset.saveApi;
@@ -2279,9 +2280,9 @@
           ops.integrations = res.data.integrations;
           syncBadges();
           renderOpsIntegrations();
-          toast(`Настройки ${ch.toUpperCase()} сохранены на сервере`);
+          toast(L.ui`Настройки ${ch.toUpperCase()} сохранены на сервере`);
         } else if (!res.blocked) {
-          toast(res.data?.error || 'Не удалось сохранить настройки');
+          toast(res.data?.error || L.text('Не удалось сохранить настройки'));
         }
       };
     });
@@ -2327,7 +2328,7 @@
       for(const slot of booked){if(cursor<slot.start)free.push([cursor,slot.start]);cursor=Math.max(cursor,slot.end);}
       if(cursor<1260)free.push([cursor,1260]);
       const blocks=booked.map(slot=>'<span class="bay-busy" style="left:'+((slot.start-540)/7.2)+'%;width:'+((slot.end-slot.start)/7.2)+'%"></span>').join('');
-      return '<div class="bay-availability-card"><strong>'+esc(b.name)+'</strong><span class="page-sub">'+esc(b.spec)+'</span><div class="bay-track">'+blocks+'</div><div class="bay-ticks"><span>09:00</span><span>15:00</span><span>21:00</span></div><div class="bay-free-times">'+(free.length?free.map(([a,z])=>'<span>'+Studio.clock(a)+'–'+Studio.clock(z)+'</span>').join(''):'<span class="bay-no-free">Нет свободных окон</span>')+'</div></div>';
+      return '<div class="bay-availability-card"><strong>'+esc(L.display(b.name))+'</strong><span class="page-sub">'+esc(L.display(b.spec))+'</span><div class="bay-track">'+blocks+'</div><div class="bay-ticks"><span>09:00</span><span>15:00</span><span>21:00</span></div><div class="bay-free-times">'+(free.length?free.map(([a,z])=>'<span>'+Studio.clock(a)+'–'+Studio.clock(z)+'</span>').join(''):L.ui('<span class="bay-no-free">Нет свободных окон</span>'))+'</div></div>';
     }).join('');
   }
   async function openBays(){
@@ -2339,19 +2340,19 @@
   async function renderManagerStats(){
     const root=document.getElementById('manager-stats-panel');if(!root||B().getRole?.()!=='owner')return;
     if(!root.querySelector('#manager-stat-period')){
-      root.innerHTML='<div class="manager-stat-head"><div><h2>Качество работы менеджеров</h2><p class="page-sub">Ответы и обращения · рабочие часы 09:00–21:00</p></div><div class="manager-stat-filters"><select class="input" id="manager-stat-period"><option value="1">Сегодня</option><option value="7" selected>7 дней</option><option value="30">30 дней</option></select><select class="input" id="manager-stat-channel"><option value="all">Все каналы</option><option value="vk">ВК</option><option value="avito">Авито</option><option value="max">MAX</option><option value="whatsapp">WhatsApp</option><option value="calls">Звонки</option></select><select class="input" id="manager-stat-person"><option value="all">Все сотрудники</option></select></div></div><div id="manager-stat-rows" class="manager-stat-rows"></div><p class="page-sub">Ответы считаются с первого входящего сообщения до ответа сотрудника. Запись — связанная заявка с бронью или принятая в работу. Ответы без известного сотрудника выделяются отдельно.</p>';
+      root.innerHTML=L.ui('<div class="manager-stat-head"><div><h2>Качество работы менеджеров</h2><p class="page-sub">Ответы и обращения · рабочие часы 09:00–21:00</p></div><div class="manager-stat-filters"><select class="input" id="manager-stat-period"><option value="1">Сегодня</option><option value="7" selected>7 дней</option><option value="30">30 дней</option></select><select class="input" id="manager-stat-channel"><option value="all">Все каналы</option><option value="vk">ВК</option><option value="avito">Авито</option><option value="max">MAX</option><option value="whatsapp">WhatsApp</option><option value="calls">Звонки</option></select><select class="input" id="manager-stat-person"><option value="all">Все сотрудники</option></select></div></div><div id="manager-stat-rows" class="manager-stat-rows"></div><p class="page-sub">Ответы считаются с первого входящего сообщения до ответа сотрудника. Запись — связанная заявка с бронью или принятая в работу. Ответы без известного сотрудника выделяются отдельно.</p>');
       for(const [id,key] of [['period','days'],['channel','channel'],['person','manager']]){const e=root.querySelector('#manager-stat-'+id);e.onchange=()=>{statsFilter[key]=key==='days'?+e.value:e.value;renderManagerStats();};}
     }
     const seq=++statsSeq,params=new URLSearchParams({from:Studio.day(new Date(),1-statsFilter.days),to:Studio.day(),channel:statsFilter.channel});
     const result=await apiJson('/api/ops/manager-stats?'+params);if(seq!==statsSeq||B().getRole?.()!=='owner')return;
     const out=root.querySelector('#manager-stat-rows');if(!out)return;
-    if(!result.ok){out.textContent=result.data?.error||'Не удалось загрузить статистику';return;}
+    if(!result.ok){out.textContent=result.data?.error||L.text('Не удалось загрузить статистику');return;}
     const rows=result.data.rows,person=root.querySelector('#manager-stat-person');
-    person.innerHTML='<option value="all">Все сотрудники</option>'+rows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('');person.value=statsFilter.manager;if(!person.value){statsFilter.manager='all';person.value='all';}
+    person.innerHTML=L.ui('<option value="all">Все сотрудники</option>')+rows.map(r=>'<option value="'+esc(r.id)+'">'+esc(L.display(r.name))+'</option>').join('');person.value=statsFilter.manager;if(!person.value){statsFilter.manager='all';person.value='all';}
     const selected=rows.filter(r=>statsFilter.manager==='all'||r.id===statsFilter.manager).sort((a,b)=>(b.role==='manager')-(a.role==='manager')||b.handled-a.handled);
-    const duration=n=>n===null?'—':n<60?n+' мин':Math.floor(n/60)+' ч '+n%60+' мин';
+    const duration=n=>n===null?'—':n<60?n+L.text(' мин'):Math.floor(n/60)+L.text(' ч ')+n%60+L.text(' мин');
     const metric=([label,v])=>'<div><span>'+label+'</span><b>'+esc(String(v))+'</b></div>';
-    out.innerHTML=selected.map(r=>'<article class="manager-stat-card"><strong>'+esc(r.name)+'</strong><div class="manager-stat-metrics">'+(statsFilter.channel==='calls'?'':[['Первый ответ',duration(r.avgMinutes)],['Обработано',r.handled],['Без ответа',r.unanswered],['Записались',r.booked],['Конверсия',r.conversion===null?'—':r.conversion+'%']].map(metric).join(''))+(['all','calls'].includes(statsFilter.channel)?[['Принято звонков',r.accepted],['Пропущено',r.missed]].map(metric).join(''):'')+'</div></article>').join('')||'<p class="page-sub">Нет данных за период</p>';
+    out.innerHTML=selected.map(r=>'<article class="manager-stat-card"><strong>'+esc(L.display(r.name))+'</strong><div class="manager-stat-metrics">'+(statsFilter.channel==='calls'?'':[[L.text('Первый ответ'),duration(r.avgMinutes)],[L.text('Обработано'),r.handled],[L.text('Без ответа'),r.unanswered],[L.text('Записались'),r.booked],[L.text('Конверсия'),r.conversion===null?'—':r.conversion+'%']].map(metric).join(''))+(['all','calls'].includes(statsFilter.channel)?[[L.text('Принято звонков'),r.accepted],[L.text('Пропущено'),r.missed]].map(metric).join(''):'')+'</div></article>').join('')||L.ui('<p class="page-sub">Нет данных за период</p>');
   }
   function wireStaticEvents() {
     const wf=document.getElementById('chat-workflow-modal'),wfClose=()=>{workflowId='';wf?.classList.remove('open');};
@@ -2380,20 +2381,20 @@
       const chat=findChat(lookupChatId);
       const phone=phoneKey(c.phone),verified=Boolean(phone&&chat?.clientPhone&&phoneKey(chat.clientPhone)===phone);
       const canLink=Boolean(phone&&chat&&!chat.clientPhone);
-      const back=lookupPage?.total>1?'<button type="button" class="btn btn-ghost btn-sm" id="btn-lookup-back">‹ К результатам</button>':'';
-      const history=(c.history||[]).map(v=>'<div><span class="page-sub">'+esc(v.date||'')+(v.number?' · '+esc(v.number):'')+'</span><br>'+esc(v.car||'Автомобиль')+' · '+esc((v.services||[]).join(', '))+'</div>').join('');
-      out.innerHTML=back+'<div class="lookup-client-card"><div class="lookup-client-name">'+esc(c.name)+'</div><div class="page-sub mono">'+esc(c.phone||'Телефон не указан')+'</div><div class="lookup-bonus"><span>Доступно бонусов</span><strong>'+rub(c.balance)+'</strong></div>'+(c.cars?.length?'<div class="lookup-cars">'+c.cars.map(car=>'<div>🚘 '+esc(car)+'</div>').join('')+'</div>':'')+(c.lastVisit?'<div class="page-sub">Последний визит: '+esc(c.lastVisit)+(c.lastService?' · '+esc(c.lastService):'')+'</div>':'')+(c.services?.length?'<div class="lookup-services"><strong>Услуги</strong><div>'+c.services.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div></div>':'')+(history?'<div class="lookup-history"><strong>Последние визиты</strong>'+history+'</div>':'')+(canLink?'<button type="button" class="btn btn-primary" id="btn-link-chat-client">Связать с диалогом</button>':'')+(verified?'<button type="button" class="btn btn-ghost" id="btn-draft-bonus">Баланс в сообщение</button>':'')+(chat&&phone&&!canLink&&!verified?'<p class="page-sub">Номер не совпадает с текущим диалогом. Отправка баланса недоступна.</p>':'')+'</div>';
+      const back=lookupPage?.total>1?L.ui('<button type="button" class="btn btn-ghost btn-sm" id="btn-lookup-back">‹ К результатам</button>'):'';
+      const history=(c.history||[]).map(v=>'<div><span class="page-sub">'+esc(v.date||'')+(v.number?' · '+esc(v.number):'')+'</span><br>'+esc(v.car||L.text('Автомобиль'))+' · '+esc(L.display((v.services||[]).join(', ')))+'</div>').join('');
+      out.innerHTML=back+'<div class="lookup-client-card"><div class="lookup-client-name">'+esc(L.display(c.name))+'</div><div class="page-sub mono">'+esc(c.phone||L.text('Телефон не указан'))+L.ui('</div><div class="lookup-bonus"><span>Доступно бонусов</span><strong>')+rub(c.balance)+'</strong></div>'+(c.cars?.length?'<div class="lookup-cars">'+c.cars.map(car=>'<div>🚘 '+esc(car)+'</div>').join('')+'</div>':'')+(c.lastVisit?L.ui('<div class="page-sub">Последний визит: ')+esc(c.lastVisit)+(c.lastService?' · '+esc(c.lastService):'')+'</div>':'')+(c.services?.length?L.ui('<div class="lookup-services"><strong>Услуги</strong><div>')+c.services.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div></div>':'')+(history?L.ui('<div class="lookup-history"><strong>Последние визиты</strong>')+history+'</div>':'')+(canLink?L.ui('<button type="button" class="btn btn-primary" id="btn-link-chat-client">Связать с диалогом</button>'):'')+(verified?L.ui('<button type="button" class="btn btn-ghost" id="btn-draft-bonus">Баланс в сообщение</button>'):'')+(chat&&phone&&!canLink&&!verified?L.ui('<p class="page-sub">Номер не совпадает с текущим диалогом. Отправка баланса недоступна.</p>'):'')+'</div>';
       const backBtn=document.getElementById('btn-lookup-back');if(backBtn)backBtn.onclick=()=>renderLookupResults(seq);
       const link=document.getElementById('btn-link-chat-client'),chatId=lookupChatId;
-      const bonus=document.getElementById('btn-draft-bonus');if(bonus)bonus.onclick=()=>{if(ops.activeChatId===chatId){ops.draftText=[ops.draftText,'Ваш баланс бонусов: '+rub(c.balance)+'.'].filter(Boolean).join('\n');closeLookup();renderInbox();document.getElementById('chat-reply-input')?.focus();}};
-      if(link)link.onclick=async()=>{link.disabled=true;const r=await apiJson('/api/ops/chats/'+encodeURIComponent(chatId)+'/link-client',{method:'POST',body:JSON.stringify({phone:c.phone})});if(seq!==lookupSequence)return;if(r.ok){closeLookup();await CrmSync.pull(true);await refreshBootstrap();toast('Клиент связан с диалогом');}else{link.disabled=false;toast(r.data?.error||'Не удалось связать клиента');}};
+      const bonus=document.getElementById('btn-draft-bonus');if(bonus)bonus.onclick=()=>{if(ops.activeChatId===chatId){ops.draftText=[ops.draftText,L.text('Ваш баланс бонусов: ')+rub(c.balance)+'.'].filter(Boolean).join('\n');closeLookup();renderInbox();document.getElementById('chat-reply-input')?.focus();}};
+      if(link)link.onclick=async()=>{link.disabled=true;const r=await apiJson('/api/ops/chats/'+encodeURIComponent(chatId)+'/link-client',{method:'POST',body:JSON.stringify({phone:c.phone})});if(seq!==lookupSequence)return;if(r.ok){closeLookup();await CrmSync.pull(true);await refreshBootstrap();toast(L.text('Клиент связан с диалогом'));}else{link.disabled=false;toast(r.data?.error||L.text('Не удалось связать клиента'));}};
     }
     function renderLookupResults(seq){
       const out=lookupOut();if(!lookupPage||!out||seq!==lookupSequence)return;
       const {clients,total,offset,limit}=lookupPage;
-      if(!total){out.textContent='По этому запросу клиентов не найдено.';return;}
+      if(!total){out.textContent=L.text('По этому запросу клиентов не найдено.');return;}
       if(total===1&&clients.length===1){renderLookupCard(clients[0],seq);return;}
-      out.innerHTML='<div class="lookup-result-count">Найдено: '+esc(String(total))+'</div><div class="lookup-results">'+clients.map((c,i)=>'<button type="button" class="lookup-result-row" data-lookup-index="'+i+'"><span class="lookup-result-avatar">'+esc(String(c.name||'К').split(/\s+/).slice(0,2).map(p=>p[0]||'').join('').toUpperCase())+'</span><span class="lookup-result-text"><strong>'+esc(c.name)+'</strong><span>'+esc(c.phone||'Телефон не указан')+'</span><small>'+esc((c.cars||[]).join(', ')||c.lastService||'')+'</small></span><span class="lookup-result-arrow">›</span></button>').join('')+'</div>'+(total>limit?'<div class="chat-archive-pages"><button type="button" class="btn btn-ghost btn-sm" id="btn-lookup-prev" '+(offset===0?'disabled':'')+'>Назад</button><span>'+String(Math.floor(offset/limit)+1)+' / '+String(Math.ceil(total/limit))+'</span><button type="button" class="btn btn-ghost btn-sm" id="btn-lookup-next" '+(offset+limit>=total?'disabled':'')+'>Далее</button></div>':'');
+      out.innerHTML=L.ui('<div class="lookup-result-count">Найдено: ')+esc(String(total))+'</div><div class="lookup-results">'+clients.map((c,i)=>'<button type="button" class="lookup-result-row" data-lookup-index="'+i+'"><span class="lookup-result-avatar">'+esc(String(c.name||L.text('К')).split(/\s+/).slice(0,2).map(p=>p[0]||'').join('').toUpperCase())+'</span><span class="lookup-result-text"><strong>'+esc(L.display(c.name))+'</strong><span>'+esc(c.phone||L.text('Телефон не указан'))+'</span><small>'+esc((c.cars||[]).join(', ')||c.lastService||'')+'</small></span><span class="lookup-result-arrow">›</span></button>').join('')+'</div>'+(total>limit?'<div class="chat-archive-pages"><button type="button" class="btn btn-ghost btn-sm" id="btn-lookup-prev" '+(offset===0?'disabled':'')+L.ui('>Назад</button><span>')+String(Math.floor(offset/limit)+1)+' / '+String(Math.ceil(total/limit))+'</span><button type="button" class="btn btn-ghost btn-sm" id="btn-lookup-next" '+(offset+limit>=total?'disabled':'')+L.ui('>Далее</button></div>'):'');
       out.querySelectorAll('[data-lookup-index]').forEach(btn=>btn.onclick=()=>renderLookupCard(clients[Number(btn.dataset.lookupIndex)],seq));
       const prev=document.getElementById('btn-lookup-prev'),next=document.getElementById('btn-lookup-next');
       if(prev)prev.onclick=()=>searchClients(lookupQuery,Math.max(0,offset-limit));
@@ -2401,10 +2402,10 @@
     }
     async function searchClients(query,offset=0){
       const seq=++lookupSequence,out=lookupOut(),btn=lookupForm.querySelector('button[type=submit]');
-      lookupQuery=query;btn.disabled=true;out.textContent='Ищем клиента…';
+      lookupQuery=query;btn.disabled=true;out.textContent=L.text('Ищем клиента…');
       const res=await apiJson('/api/ops/clients/search',{method:'POST',body:JSON.stringify({query,offset,limit:20})});
       if(seq!==lookupSequence)return;btn.disabled=false;
-      if(!res.ok){out.textContent=res.data?.error||'Не удалось найти клиента';return;}
+      if(!res.ok){out.textContent=res.data?.error||L.text('Не удалось найти клиента');return;}
       lookupPage=res.data;renderLookupResults(seq);
     }
     if(lookupForm)lookupForm.onsubmit=e=>{e.preventDefault();void searchClients(document.getElementById('chat-client-phone').value.trim());};
@@ -2436,9 +2437,9 @@
         if (res.ok && res.data?.ok) {
           await refreshBootstrap();
           renderSecurityView();
-          toast(`Резервная копия создана: ${res.data.file}`);
+          toast(L.ui`Резервная копия создана: ${res.data.file}`);
         } else if (!res.blocked && !res.authRequired) {
-          toast(res.data?.error || 'Не удалось создать бэкап');
+          toast(res.data?.error || L.text('Не удалось создать бэкап'));
         }
       };
     }
@@ -2472,7 +2473,7 @@
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data.ok) {
           if (errEl) {
-            errEl.textContent = data.error || 'Ошибка входа';
+            errEl.textContent = data.error || L.text('Ошибка входа');
             errEl.style.display = 'block';
           }
           if (data.blocked) {
@@ -2497,7 +2498,7 @@
         }
         ops.rev = 0;
         await refreshBootstrap();
-        toast(`Выполнен вход: ${data.user.name}`);
+        toast(L.ui`Выполнен вход: ${data.user.name}`);
       };
     }
 
@@ -2507,7 +2508,7 @@
       logoutBtn.onclick = async () => {
         const result=await apiJson('/api/ops/auth/logout',{method:'POST'});
         if(result.ok)location.reload();
-        else toast('Выход не подтверждён. Повторите после восстановления связи.');
+        else toast(L.text('Выход не подтверждён. Повторите после восстановления связи.'));
       };
     }
 
@@ -2522,7 +2523,7 @@
         B().setRole?.('owner');
         ops.rev = 0;
         await refreshBootstrap();
-        toast('Возврат в режим Владельца студии');
+        toast(L.text('Возврат в режим Владельца студии'));
       };
     }
     const relogBtn = document.getElementById('btn-blocked-relogin');
@@ -2555,7 +2556,7 @@
       if (role === 'manager') {
         const u = ops.staff.find((x) => x.id === managerId);
         if (u && !u.active) {
-          showBlockedOverlay(`Доступ сотрудника «${u.name}» заблокирован владельцем студии`);
+          showBlockedOverlay(L.ui`Доступ сотрудника «${u.name}» заблокирован владельцем студии`);
           return;
         }
       }
