@@ -343,7 +343,7 @@
       const mgrId = B().getActiveManagerId ? B().getActiveManagerId() : '';
       const u = ops.staff.find((x) => x.id === mgrId);
       if (u && !u.active) {
-        showBlockedOverlay(L.ui`Доступ сотрудника «${u.name}» заблокирован владельцем студии`);
+        showBlockedOverlay(L.ui`Доступ сотрудника «${L.staffName(u.name)}» заблокирован владельцем студии`);
         return true;
       }
     }
@@ -412,7 +412,7 @@
 
     const authBtn = document.getElementById('btn-open-auth-modal');
     if (authBtn) {
-      authBtn.textContent = ops.sessionUser ? L.ui`Аккаунт: ${ops.sessionUser.name.split(' ')[0]}` : L.text('Вход по логину');
+      authBtn.textContent = ops.sessionUser ? L.ui`Аккаунт: ${L.staffName(ops.sessionUser.name).split(' ')[0]}` : L.text('Вход по логину');
     }
 
     if (B().renderBrand) B().renderBrand();
@@ -942,7 +942,7 @@
                 <label>Мастер</label>
                 <select id="side-deal-master" class="input">
                   <option value="Не назначен" ${(!linkedOrder.masterName || linkedOrder.masterName === 'Не назначен') ? 'selected' : ''}>Не назначен</option>
-                  ${masters.map((m) => `<option value="${esc(m)}" ${linkedOrder.masterName === m ? 'selected' : ''}>${esc(L.display(m))}</option>`).join('')}
+                  ${masters.map((m) => `<option value="${esc(m)}" ${linkedOrder.masterName === m ? 'selected' : ''}>${esc(L.staffName(m))}</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -1920,7 +1920,7 @@
               <div class="staff-row ${u.active ? '' : 'is-blocked'}" style="flex-wrap:wrap;">
                 <div class="staff-info">
                   <div class="staff-head">
-                    <strong>${esc(L.display(u.name))}</strong>
+                    <strong>${esc(L.staffName(u.name))}</strong>
                     <span class="st-badge ${u.role === 'owner' ? 'st-tone-amber' : u.role === 'manager' ? 'st-tone-blue' : 'st-tone-muted'}">${esc(L.display(roleLabel[u.role] || u.role))}</span>
                     <span class="st-badge ${u.active ? 'st-tone-green' : 'st-tone-orange'}">${u.active ? L.text('Активен') : L.text('Заблокирован')}</span>
                   </div>
@@ -2323,12 +2323,11 @@
     const day=document.getElementById('chat-bay-date').value,out=document.getElementById('chat-bay-availability');
     const start=day===Studio.day()?Math.max(540,Studio.nowMinutes()):540;
     out.innerHTML=(B().getBays?.()||[]).map(b=>{
-      const booked=(B().getOrders?.()||[]).filter(o=>+o.bayId===b.id&&Studio.occupied(o,day)).map(Studio.slot).sort((a,b)=>a.start-b.start);
-      const free=[];let cursor=start;
-      for(const slot of booked){if(cursor<slot.start)free.push([cursor,slot.start]);cursor=Math.max(cursor,slot.end);}
-      if(cursor<1260)free.push([cursor,1260]);
+      const orders=B().getOrders?.()||[];
+      const booked=Studio.busySlots(orders,b.id,day);
+      const free=Studio.freeSlots(orders,b.id,day,start);
       const blocks=booked.map(slot=>'<span class="bay-busy" style="left:'+((slot.start-540)/7.2)+'%;width:'+((slot.end-slot.start)/7.2)+'%"></span>').join('');
-      return '<div class="bay-availability-card"><strong>'+esc(L.display(b.name))+'</strong><span class="page-sub">'+esc(L.display(b.spec))+'</span><div class="bay-track">'+blocks+'</div><div class="bay-ticks"><span>09:00</span><span>15:00</span><span>21:00</span></div><div class="bay-free-times">'+(free.length?free.map(([a,z])=>'<span>'+Studio.clock(a)+'–'+Studio.clock(z)+'</span>').join(''):L.ui('<span class="bay-no-free">Нет свободных окон</span>'))+'</div></div>';
+      return '<div class="bay-availability-card"><strong>'+esc(L.display(b.name))+'</strong><span class="page-sub">'+esc(L.display(b.spec))+'</span><div class="bay-track">'+blocks+'</div><div class="bay-ticks"><span>09:00</span><span>15:00</span><span>21:00</span></div><div class="bay-free-times">'+(free.length?free.map(s=>'<span>'+Studio.clock(s.start)+'–'+Studio.clock(s.end)+'</span>').join(''):L.ui('<span class="bay-no-free">Нет свободных окон</span>'))+'</div></div>';
     }).join('');
   }
   async function openBays(){
@@ -2498,7 +2497,7 @@
         }
         ops.rev = 0;
         await refreshBootstrap();
-        toast(L.ui`Выполнен вход: ${data.user.name}`);
+        toast(L.ui`Выполнен вход: ${L.staffName(data.user.name)}`);
       };
     }
 
@@ -2556,7 +2555,7 @@
       if (role === 'manager') {
         const u = ops.staff.find((x) => x.id === managerId);
         if (u && !u.active) {
-          showBlockedOverlay(L.ui`Доступ сотрудника «${u.name}» заблокирован владельцем студии`);
+          showBlockedOverlay(L.ui`Доступ сотрудника «${L.staffName(u.name)}» заблокирован владельцем студии`);
           return;
         }
       }

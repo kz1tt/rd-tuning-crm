@@ -591,7 +591,7 @@ function sanitizeCrmStateForRole(crmState, user) {
     return {
       settings: crmState.settings,
       orders: rawOrders.map(o=>o.masterName!==mName ? {
-          id:o.id, stage:o.stage, slot:o.slot, bayId:o.bayId, masterName:'Другой мастер',
+          id:o.id, stage:o.stage, slot:o.slot, spanDays:o.spanDays, bayId:o.bayId, masterName:'Другой мастер',
           carModel:'Занят', clientName:'', rollId:o.rollId, filmMeters:o.filmMeters, filmWasteMeters:o.filmWasteMeters,
         } : ({
           ...o,

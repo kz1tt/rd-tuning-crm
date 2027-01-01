@@ -43,3 +43,20 @@ test('Language and currency are independent and URLs can override saved settings
   assert.equal(locale().cur,'RUB');
   assert.equal(l.ui`<option value="Заказ">${'Заказ'}</option><span>Новый заказ</span>`,'<option value="Заказ">Заказ</option><span>New order</span>');
 });
+
+test('English detailer labels leave checklist data and staff identifiers intact',async()=>{
+  const {demoState}=await import('../demo-seed.mjs');
+  const car=demoState().orders.find(o=>o.id==='RD-2419');
+  const en=locale('?lang=en'),ru=locale('?lang=ru');
+  const before=structuredClone(car);
+  assert.deepEqual(car.checklist.map(item=>en.display(item.text)),[
+    'Wash the car','Inspect the vehicle and mark any damage','Record materials used','Quality check','Take after photos'
+  ]);
+  assert.equal(en.staffName(car.masterName),'Denis Kravtsov');
+  assert.equal(ru.staffName(car.masterName),'Денис Кравцов');
+  assert.equal(en.staffName('Иван Петров'),'Ivan Petrov');
+  assert.equal(en.staffName('Ben Smith'),'Ben Smith');
+  assert.equal(en.text('Чистая маржа'),'Estimated job margin');
+  assert.equal(ru.text('Чистая маржа'),'Чистая маржа');
+  assert.deepEqual(car,before);
+});

@@ -78,7 +78,7 @@ const L = (() => {
     "Итог и готовое КП": "Quote summary",
     "Клиенту": "Customer total",
     "0 ₽": "0 ₽",
-    "Чистая маржа": "Net margin",
+    "Чистая маржа": "Estimated job margin",
     "Расход плёнки: 0 пог. м · Срок: 1 день": "Film: 0 m · Time: 1 day",
     "Создать заявку в воронке": "Create order",
     "Скопировать КП": "Copy quote",
@@ -151,6 +151,8 @@ const L = (() => {
     "Приёмка и осмотр": "Check-in & inspection",
     "В боксе (работа)": "In progress",
     "Контроль качества": "Quality check",
+    "Другой мастер": "Another detailer",
+    "Укажите длительность заказа в целых днях": "Enter a whole number of days for the booking",
     "Готово к выдаче": "Ready for pickup",
     "Передний бампер": "Front bumper",
     "Капот": "Hood",
@@ -1156,8 +1158,8 @@ const L = (() => {
     "188 дн. назад": "188 days ago",
     "Обновление керамики и антидождя": "Refresh ceramic and glass repellent",
     "Мойка автомобиля": "Wash the car",
-    "Осмотр и карта кузова": "Inspect and mark body condition",
-    "Учёт материалов": "Record materials",
+    "Осмотр и карта кузова": "Inspect the vehicle and mark any damage",
+    "Учёт материалов": "Record materials used",
     "Фото после работ": "Take after photos",
     "Алексей Соколов": "Alexey Sokolov",
     "Мария Орлова": "Maria Orlova",
@@ -1348,7 +1350,9 @@ const L = (() => {
   }
   function error(str) {
     if (!english || !str) return str;
-    return text(str).replace(/^Бокс (\d+) занят с (.+) до (.+)\. Выберите другое время\.$/,'Bay $1 is busy from $2 to $3. Choose another time.')
+    return text(str)
+      .replace(/^Бокс (\d+) занят (\d{4}-\d\d-\d\d) с (\d\d:\d\d) до (\d\d:\d\d)\. Выберите другое время\.$/,'Bay $1 is busy on $2 from $3 to $4. Choose another time.')
+      .replace(/^Бокс (\d+) занят с (.+) до (.+)\. Выберите другое время\.$/,'Bay $1 is busy from $2 to $3. Choose another time.')
       .replace(/: не хватает (.+) м\. Выберите другой рулон или уменьшите расход\./,': short by $1 m. Select another roll or reduce usage.');
   }
   function display(str) {
@@ -1358,6 +1362,20 @@ const L = (() => {
       .replace(/^Клиент (?:№|· демо )(\d+)$/,'Customer #$1')
       .replace(/^Диалог · /,'Chat · ').replace(/^(?:Бокс )(\d+)/,'Bay $1')
       .replace(/(\d+) дн\. назад/g,'$1 days ago');
+  }
+  // The original staff name is the assignment key. Only render its Latin spelling.
+  const latin = {
+    а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',
+    н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',
+    ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',і:'i',ў:'u',ї:'yi',є:'ye',ґ:'g'
+  };
+  function staffName(name) {
+    if (!english || typeof name!=='string') return name;
+    if (Object.hasOwn(en,name)) return en[name];
+    return name.replace(/[а-яёіўїєґ]/gi,ch=>{
+      const part=latin[ch.toLowerCase()];
+      return ch===ch.toLowerCase() ? part : part.charAt(0).toUpperCase()+part.slice(1);
+    });
   }
   function boot() {
     document.documentElement.lang=lang;
@@ -1393,6 +1411,6 @@ const L = (() => {
       location.assign(url.href);
     };
   }
-  return {english,lang,cur,locale,sym,rate,input,base,money,text,ui,display,error,boot};
+  return {english,lang,cur,locale,sym,rate,input,base,money,text,ui,display,staffName,error,boot};
 })();
 if (typeof document !== 'undefined' && document.createTreeWalker) L.boot();

@@ -461,7 +461,7 @@
       const balance = Studio.due(o);
       return [
         o.id, o.carModel, o.carPlate, o.clientName, o.clientPhone, (o.services || []).map(L.display).join(', '),
-        stObj ? stObj.label : o.stage, bayObj ? L.display(bayObj.name) : '', o.masterName,
+        stObj ? stObj.label : o.stage, bayObj ? L.display(bayObj.name) : '', L.staffName(o.masterName),
         L.input(o.price), L.input(prepay), L.input(balance),
         L.display(econ.rollName), econ.totalMeters, L.input(econ.filmCost), L.input(econ.masterPay), L.input(econ.profit),
         L.display(o.dueDate), L.display(o.source), o.notes,
@@ -616,7 +616,7 @@
   function period(from,to){
     const done=state.orders.filter(o=>o.completedAt&&Studio.finished(o)&&Studio.day(new Date(o.completedAt))>=from&&Studio.day(new Date(o.completedAt))<=to);
     const sum=k=>done.reduce((s,o)=>s+calcOrderEcon(o)[k],0);
-    const booked=state.orders.reduce((s,o)=>s+(o.bayId&&o.slot?.day>=from&&o.slot.day<=to?o.slot.end-o.slot.start:0),0);
+    const booked=state.orders.reduce((s,o)=>s+Studio.bookedMinutes(o,from,to),0);
     const days=(Date.parse(to)-Date.parse(from))/86400000+1;
     return {cash:cashFor(from,to),count:done.length,sales:sum('price'),film:sum('filmCost'),meters:sum('totalMeters'),tax:sum('taxAmount'),
       profit:sum('profit'),masters:sum('masterPay'),load:Math.round(booked/(BAYS.length*12*60*days)*100),
@@ -836,7 +836,7 @@
       return L.ui`
         <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div>
-            <div style="font-weight:700;font-size:13.5px;">${esc(L.display(m))}</div>
+            <div style="font-weight:700;font-size:13.5px;">${esc(L.staffName(m))}</div>
             <div class="page-sub" style="margin:2px 0 0;">Сразу открывается под него · чужие боксы, цены и телефоны заблокированы</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -904,7 +904,7 @@
       if (![...masterSel.options].some((opt) => opt.value === activeMasterName)) {
         const opt = document.createElement('option');
         opt.value = activeMasterName;
-        opt.textContent = L.text('Мастер: ') + activeMasterName;
+        opt.textContent = L.text('Мастер: ') + L.staffName(activeMasterName);
         masterSel.appendChild(opt);
       }
       masterSel.value = activeMasterName;
@@ -922,7 +922,7 @@
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="pill pill-ok">Панель мастера</span>
-                <strong style="font-size:15px;">${esc(L.display(activeMasterName))}</strong>
+                <strong style="font-size:15px;">${esc(L.staffName(activeMasterName))}</strong>
                 ${roleLocked ? L.ui('<span class="pill pill-vip">Личная ссылка</span>') : ''}
               </div>
               <div class="page-sub" style="margin:4px 0 0;">Приёмка авто в бокс, учёт плёнки и фото «До / После».</div>
@@ -1082,7 +1082,7 @@
       btn.onclick = () => {
         if (order) {
           if (isForeign) {
-            toast(L.ui`В ${bay.name} машина другого мастера (${order.masterName}): доступ ограничен`);
+            toast(L.ui`В ${L.display(bay.name)} машина другого мастера (${L.staffName(order.masterName)}): доступ ограничен`);
             return;
           }
           openOrderDrawer(order.id);
@@ -1150,7 +1150,7 @@
     const service = order.services?.[0] || L.text('Услуга не указана');
     const when = bay && order.slot ? (order.slot.day === Studio.day() ? '' : fmtShortRuDay(order.slot.day) + ' · ') + Studio.clock(order.slot.start) + '–' + Studio.clock(order.slot.end) : '';
     const due = order.dueDate && order.dueDate !== 'Уточнить' && !Studio.finished(order) ? order.dueDate : when;
-    const caption = [bay, due || order.masterName].filter(Boolean).join(' · ');
+    const caption = [bay, due || L.staffName(order.masterName)].filter(Boolean).join(' · ');
     return `<button type="button" class="job-row" data-car="${esc(order.id)}">
       <img loading="${index < 4 ? 'eager' : 'lazy'}" alt="" src="${esc(resolveCarImage(order))}" />
       <span class="job-label"><strong>${esc(shortCarName(order.carModel))}</strong>
@@ -1247,7 +1247,7 @@
       </div>`;
     const main = master ? pay : due;
     const heroLabel = master ? L.text('Мои начисления') : L.text('Осталось получить');
-    const workLabel = master ? activeMasterName : L.text('В работе на ') + rub(revenue);
+    const workLabel = master ? L.staffName(activeMasterName) : L.text('В работе на ') + rub(revenue);
     const busyMeter = `<span class="ov-meter" aria-hidden="true" style="--fill:${percent}%">${percent}%</span>`;
     const grid = document.getElementById('kpi-grid');
     grid.innerHTML = L.ui`
@@ -1265,7 +1265,7 @@
         ${master
           ? overviewMetric('ready','check',L.text('К выдаче'),ready.length,L.text('Готовые автомобили'))
           : overviewMetric('margin','chart',L.text('Плановая маржа'),rub(margin),revenue ? Math.round(margin/revenue*100) + L.text('% по авто в работе') : L.text('Нет активных заказов'))}
-        ${master ? overviewMetric('schedule','calendar',L.text('Мои записи'),active.filter(o=>o.slot?.day===today).length,L.text('На сегодня'))
+        ${master ? overviewMetric('schedule','calendar',L.text('Мои записи'),active.filter(o=>Studio.occupied(o,today)).length,L.text('На сегодня'))
           : overviewMetric('new','clients',L.text('Новые заявки'),getVisibleOrders().filter(o=>o.stage==='new').length,L.text('Открыть заявки'))}
         ${master ? overviewMetric('pay','car',L.text('В работе'),active.length,L.text('Мои автомобили'))
           : overviewMetric('ready','check',L.text('К выдаче'),ready.length,L.text('Готовые автомобили'))}
@@ -1375,7 +1375,7 @@
     const sel = document.getElementById('master-filter');
     const cur = sel.value || 'all';
     const masters = [...new Set(Studio.boardOrders(getVisibleOrders(),boardMode).map(o=>o.masterName).filter(Boolean))];
-    sel.innerHTML = L.ui('<option value="all">Все мастера</option>') + masters.map((m) => `<option value="${esc(m)}">${esc(L.display(m))}</option>`).join('');
+    sel.innerHTML = L.ui('<option value="all">Все мастера</option>') + masters.map((m) => `<option value="${esc(m)}">${esc(L.staffName(m))}</option>`).join('');
     if (masters.includes(cur)) sel.value = cur;
   }
 
@@ -1450,7 +1450,7 @@
         if (o.stage !== st.id) return false;
         if (master !== 'all' && o.masterName !== master) return false;
         if (q) {
-          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, o.clientName, isMasterMode() ? '' : o.clientPhone, o.masterName, o.source, ...(o.services || []), ...(o.services || []).map(L.display), L.display(o.masterName)].join(' ').toLowerCase();
+          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, o.clientName, isMasterMode() ? '' : o.clientPhone, o.masterName, o.source, ...(o.services || []), ...(o.services || []).map(L.display), L.staffName(o.masterName)].join(' ').toLowerCase();
           if (!hay.includes(q) && !hay.replace(/[\s()+-]/g,'').includes(q.replace(/[\s()+-]/g,''))) return false;
         }
         return true;
@@ -1539,8 +1539,8 @@
             <div class="order-car">${esc(o.carModel)}</div>
             <div class="order-service">${esc(L.display(o.services?.[0] || L.text('Услуги не указаны')))}</div>
             <div class="order-client order-client-fl">
-              <span class="fl-mini-av" style="background:${MASTER_PASTELS[Math.max(0, MASTERS_LIST.indexOf(o.masterName)) % MASTER_PASTELS.length]};">${esc(L.display(getInitials2(o.masterName || L.text('Н'))))}</span>
-              <span>${esc(L.display(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName))} · ${esc(L.display(o.masterName || L.text('Без мастера')))}</span>
+              <span class="fl-mini-av" style="background:${MASTER_PASTELS[Math.max(0, MASTERS_LIST.indexOf(o.masterName)) % MASTER_PASTELS.length]};">${esc(getInitials2(L.staffName(o.masterName || L.text('Н'))))}</span>
+              <span>${esc(L.display(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName))} · ${esc(L.staffName(o.masterName || L.text('Без мастера')))}</span>
             </div>
             <div class="tag-row">
               ${o.slot && o.bayId && !Studio.finished(o)?'<span class="tag">'+esc(o.slot.day.slice(5).split('-').reverse().join('.'))+' · '+Studio.clock(o.slot.start)+'</span>':''}
@@ -1626,15 +1626,6 @@
     return new Date(dayStr + 'T00:00:00Z')
       .toLocaleDateString(L.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
       .replace(/\.$/, '');
-  }
-  function getOrderSpanDays(o) {
-    const n = Number(o.spanDays);
-    if (Number.isFinite(n) && n >= 1) return Math.min(21, Math.round(n));
-    if (o.slot) return 1;
-    const txt = (o.services || []).join(' ').toLowerCase();
-    if (txt.includes('полн') || txt.includes('матов')) return 4;
-    if (txt.includes('шумоиз')) return 3;
-    return 2;
   }
   function dayWord(n) {
     if (L.english) return n===1?'day':'days';
@@ -1751,7 +1742,7 @@
     const mastersList = MASTERS_LIST.length ? MASTERS_LIST : ['Артём Громов', 'Денис Кравцов', 'Максим Лебедев'];
     const masterPillsHtml = mastersList.map((m, idx) => {
       const act = plannerMasterFilter === m;
-      return L.ui`<button type="button" class="fl-tl-av${act ? ' is-active' : ''}" data-pl-master="${esc(m)}" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};" title="Фильтр: ${esc(L.display(m))}">${esc(L.display(getInitials2(m)))}</button>`;
+      return L.ui`<button type="button" class="fl-tl-av${act ? ' is-active' : ''}" data-pl-master="${esc(m)}" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};" title="Фильтр: ${esc(L.staffName(m))}">${esc(getInitials2(L.staffName(m)))}</button>`;
     }).join('');
 
     const rowsHtml = filteredBays.map((bay) => {
@@ -1762,7 +1753,7 @@
         .filter((o) => plannerMasterFilter === 'all' || o.masterName === plannerMasterFilter)
         .map((o) => {
           const startDay = o.slot?.day || todayStr;
-          const span = getOrderSpanDays(o);
+          const span = Studio.spanDays(o);
           const startCol = dayDiff(winStartStr, startDay);
           const endCol = startCol + span;
           return { order: o, startDay, span, startCol, endCol };
@@ -1795,7 +1786,7 @@
         const rangeLbl = blk.span===1 && appointment
           ? `${fmtShortRuDay(blk.startDay)} · ${Studio.clock(appointment.start)}–${Studio.clock(appointment.end)}`
           : `${fmtShortRuDay(blk.startDay)} - ${fmtShortRuDay(endDateStr)} · ${blk.span} ${dayWord(blk.span)}`;
-        const title = isForeign ? L.ui`Занят (${blk.order.masterName.split(' ')[0]})` : blk.order.carModel;
+        const title = isForeign ? L.ui`Занят (${L.staffName(blk.order.masterName || '').split(' ')[0]})` : blk.order.carModel;
 
         // Dependency connector line to next booking in same bay
         const nextBlk = bookings[bIdx + 1];
@@ -1819,7 +1810,7 @@
                style="top:${32+44*blk.track}px;left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;--bar-c:${bayColor};"
                title="${esc(L.display(title))} · ${rangeLbl}">
             ${!isForeign ? '<span class="fl-gantt-handle is-left" data-drag-mode="resize-l" aria-hidden="true"></span>' : ''}
-            <span class="fl-gantt-av" style="background:${avBg};">${esc(L.display(getInitials2(blk.order.masterName || L.text('М'))))}</span>
+            <span class="fl-gantt-av" style="background:${avBg};">${esc(getInitials2(L.staffName(blk.order.masterName || L.text('М'))))}</span>
             <span class="fl-gantt-title">${esc(L.display(title))}</span>
             <span class="fl-gantt-end">${isDone ? '✓' : (isFuture ? '◔' : `${prog.done}/${prog.total}`)}</span>
             ${!isForeign ? '<span class="fl-gantt-handle is-right" data-drag-mode="resize-r" aria-hidden="true"></span>' : ''}
@@ -1882,7 +1873,7 @@
 
       <div class="planner-filters" style="margin-bottom:10px;">
         ${filterMap.map((f) => `<button type="button" class="pf-chip ${plannerSpecFilter === f.id ? 'is-active' : ''}" data-pl-spec="${f.id}">${f.label}</button>`).join('')}
-        ${plannerMasterFilter !== 'all' ? L.ui`<button type="button" class="pf-chip is-active" id="btn-pl-clear-master">Мастер: ${esc(plannerMasterFilter)} ×</button>` : ''}
+        ${plannerMasterFilter !== 'all' ? L.ui`<button type="button" class="pf-chip is-active" id="btn-pl-clear-master">Мастер: ${esc(L.staffName(plannerMasterFilter))} ×</button>` : ''}
       </div>
 
       <div class="fl-tl-scroll">
@@ -2118,19 +2109,24 @@
       };
     });
 
+    function bookOnDay(bayId, day) {
+      const [opening] = Studio.freeSlots(state.orders,bayId,day);
+      if (!opening) return toast(L.text('Нет свободных окон'));
+      openNewOrderModal(bayId,opening);
+    }
     // Click empty day cell or "+ Записать" button to book on that exact date!
     wrap.querySelectorAll('[data-click-day]').forEach((cell) => {
       cell.onclick = () => {
         const bayId = Number(cell.dataset.clickBay);
         const day = cell.dataset.clickDay || todayStr;
-        openNewOrderModal(bayId, { day, start: 540, end: 1260 });
+        bookOnDay(bayId,day);
       };
     });
     wrap.querySelectorAll('[data-tl-book-bay]').forEach((el) => {
       el.onclick = () => {
         const bayId = Number(el.dataset.tlBookBay);
         const day = el.dataset.day || todayStr;
-        openNewOrderModal(bayId, { day, start: 540, end: 1260 });
+        bookOnDay(bayId,day);
       };
     });
   }
@@ -2235,13 +2231,15 @@
 
   function orderOverview(o, econ, owner, master) {
     const slot = o.bayId ? Studio.slot(o) : null;
-    const when = slot ? new Date(slot.day).toLocaleDateString(L.locale,{day:'numeric',month:'short',timeZone:'UTC'})
-      + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end) : '';
+    const when = !slot ? '' : Studio.spanDays(o)>1
+      ? fmtShortRuDay(slot.day)+' '+Studio.clock(slot.start)+' – '+fmtShortRuDay(Studio.lastDay(o))+' '+Studio.clock(slot.end)
+      : new Date(slot.day).toLocaleDateString(L.locale,{day:'numeric',month:'short',timeZone:'UTC'})
+        + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end);
     const canBook = !Studio.finished(o);
     return L.ui`<section class="drawer-section order-brief" data-panel="summary">
       <div class="order-services">${esc(L.display((o.services || []).join(' · ') || L.text('Услуга не указана')))}</div>
       <div class="brief-line"><span>Клиент</span><strong>${esc(L.display(master ? o.clientName.split(' ')[0] : o.clientName))}</strong></div>
-      <div class="brief-line"><span>Мастер</span><strong>${esc(L.display(o.masterName || 'Не назначен'))}</strong></div>
+      <div class="brief-line"><span>Мастер</span><strong>${esc(L.staffName(o.masterName || 'Не назначен'))}</strong></div>
       <div class="brief-line"><span>Выдача</span><strong>${esc(L.display(o.dueDate || 'Уточнить'))}</strong></div>
       ${canBook ? `<button type="button" class="book-link btn ${slot ? 'btn-ghost' : 'btn-primary'}" data-section-link="booking">
         ${overviewIcon('calendar')} ${slot ? L.ui`<span>Бокс ${o.bayId}<small>${esc(when)}</small></span>Изменить` : L.text('Записать в бокс')}
@@ -2271,7 +2269,7 @@
     const o = state.orders.find((x) => x.id === orderId);
     if (!o) return;
     if (isMasterMode() && o.masterName !== activeMasterName) {
-      toast(L.ui`Доступ ограничен: наряд закреплён за мастером ${o.masterName || L.text('не назначен')}`);
+      toast(L.ui`Доступ ограничен: наряд закреплён за мастером ${L.staffName(o.masterName) || L.text('не назначен')}`);
       return;
     }
     activeOrderId = orderId;
@@ -2365,7 +2363,7 @@
             <select id="dr-master" class="input" ${masterMode ? 'disabled' : ''}>
               <option value="Не назначен" ${(!o.masterName || o.masterName === 'Не назначен') ? 'selected' : ''}>Не назначен</option>
               ${[...new Set([...MASTERS_LIST, o.masterName].filter((m) => m && m !== 'Не назначен'))]
-                .map((m) => `<option value="${esc(m)}" ${o.masterName === m ? 'selected' : ''}>${esc(L.display(m))}</option>`).join('')}
+                .map((m) => `<option value="${esc(m)}" ${o.masterName === m ? 'selected' : ''}>${esc(L.staffName(m))}</option>`).join('')}
             </select>
           </div>
           <div class="field">
@@ -2576,7 +2574,7 @@
           ${checklist.map((item, idx) => `
             <label class="check-row ${item.done ? 'done' : ''}">
               <input type="checkbox" data-check-idx="${idx}" ${item.done ? 'checked' : ''} />
-              <span>${esc(item.text)}</span>
+              <span>${esc(L.display(item.text))}</span>
             </label>
           `).join('')}
         </div>
@@ -3140,7 +3138,7 @@
           ${o.clientSignature ? L.ui`<div style="margin-bottom:4px;"><img src="${esc(o.clientSignature)}" alt="Подпись клиента" style="height:56px;filter:invert(1);" /></div>` : ''}
           <div>Сдал (Клиент): _______________________</div>
         </div>
-        <div>Принял (Мастер ${esc(L.display(o.masterName))}): _______________________</div>
+        <div>Принял (Мастер ${esc(L.staffName(o.masterName))}): _______________________</div>
       </div>
     `;
     window.print();
@@ -3781,7 +3779,7 @@
     const maxM = Math.max(1, ...Object.values(byMaster).map((x) => x.rev));
     document.getElementById('fin-masters-bars').innerHTML = Object.entries(byMaster)
       .sort((a, b) => b[1].rev - a[1].rev)
-      .map(([m, d]) => L.ui`<div class="bar-row"><div class="bar-row-top"><span>${esc(L.display(m))} (${d.cnt} авто)</span><span class="mono"><strong>${rub(d.rev)}</strong> · выплата ${rub(d.pay)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((d.rev / maxM) * 100)}%;background:var(--live);"></div></div></div>`)
+      .map(([m, d]) => L.ui`<div class="bar-row"><div class="bar-row-top"><span>${esc(L.staffName(m))} (${d.cnt} авто)</span><span class="mono"><strong>${rub(d.rev)}</strong> · выплата ${rub(d.pay)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((d.rev / maxM) * 100)}%;background:var(--live);"></div></div></div>`)
       .join('');
   }
 
@@ -3837,14 +3835,14 @@
       let problem = '';
       for (const button of buttons) {
         const bayId = Number(button.dataset.bayChoice);
-        const error = Studio.bookingError({id:order?.id, stage:'inspect', bayId, slot},state.orders);
+        const error = Studio.bookingError({id:order?.id, stage:'inspect', bayId, slot, spanDays:order?.spanDays},state.orders);
         button.disabled = Boolean(error);
         const active = selection === bayId;
         if (active) problem = error;
         button.setAttribute('aria-pressed',String(active));
         button.querySelector('span').textContent = error ? (error.includes('занят') ? L.text('Занят') : L.text('Проверьте время')) : active ? L.text('✓ Выбран') : L.text('Свободен');
       }
-      const invalid = buttons[0].disabled && !selection && Studio.bookingError({stage:'inspect',bayId:1,slot},state.orders);
+      const invalid = buttons[0].disabled && !selection && Studio.bookingError({id:order?.id,stage:'inspect',bayId:1,slot,spanDays:order?.spanDays},state.orders);
       const allBusy = [...buttons].every(button=>button.disabled);
       note.textContent = L.error(problem) || (selection ? L.text('Бокс ') + selection + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end)
         : invalid && !invalid.includes('занят') ? L.error(invalid) : allBusy ? L.text('Все боксы заняты. Измените время.') : L.text('Бокс не выбран'));
@@ -3929,7 +3927,7 @@
             <input type="file" accept="image/*" capture="environment" id="new-order-photo"></label>` :
             L.ui`<label class="field">Мастер<select name="masterName" class="input">
               <option value="Не назначен">Не назначен</option>
-              ${MASTERS_LIST.map(m=>`<option value="${esc(m)}">${esc(L.display(m))}</option>`).join('')}
+              ${MASTERS_LIST.map(m=>`<option value="${esc(m)}">${esc(L.staffName(m))}</option>`).join('')}
             </select></label>`}
           ${isOwnerMode() ? L.ui`<div class="intake-pair">
             <label class="field">Мастер (%)<input type="number" name="masterPct" class="input" value="${payout}" min="0" max="100" step="0.1"></label>
@@ -4244,7 +4242,7 @@
         renderAll();
       };
     }
-    document.getElementById('role-master').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'master'; renderAll(); toast(L.ui`Режим мастера (${activeMasterName}): цены закупки и телефоны скрыты`); };
+    document.getElementById('role-master').onclick = () => { if (isRoleSwitchLocked()) return; currentRole = 'master'; renderAll(); toast(L.ui`Режим мастера (${L.staffName(activeMasterName)}): цены закупки и телефоны скрыты`); };
     document.getElementById('active-master-select').value = activeMasterName;
     document.getElementById('active-master-select').onchange = (e) => {
       if (masterNameLocked || isRoleSwitchLocked()) return;

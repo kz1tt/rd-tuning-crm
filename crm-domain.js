@@ -18,15 +18,56 @@
   function boardOrders(orders,scope='home'){
     return scope==='all'?orders:orders.filter(accepted);
   }
-  const occupied = (o, date=day()) => !!o.bayId && !finished(o) && (!o.slot || o.slot.day===date);
-  const active = o => occupied(o) && (!o.slot || (nowMinutes()>=o.slot.start && nowMinutes()<o.slot.end));
-  const slot = o => o.slot || {day:day(),start:540,end:1260};
-  // Opening hours are expressed in studio-local minutes. Touching bookings do not overlap.
-  function freeSlots(orders, bayId, date, after=540) {
+  const OPEN = 540, CLOSE = 1260;
+  const DAY_MS = 86400000, LAST_DATE = Date.parse('9999-12-31');
+  const slot = o => o.slot || {day:day(),start:OPEN,end:CLOSE};
+  const spanDays = o => Number(o.spanDays ?? 1);
+  // Calendar days in the studio's timezone. A vehicle stays in its bay from
+  // check-in on the first day until pickup on the last day, inclusive.
+  function lastDay(o) {
+    const first = slot(o).day;
+    const duration = spanDays(o);
+    if (duration===1) return first;
+    const utc = Date.parse(first)+(duration-1)*DAY_MS;
+    if (!Number.isSafeInteger(duration) || duration<1 || !Number.isFinite(utc) || utc>LAST_DATE) return '';
+    return new Date(utc).toISOString().slice(0,10);
+  }
+  // The utilization report also includes completed appointments.
+  function bookedMinutes(o,from,to) {
+    if (!o.bayId || !o.slot || o.slot.day>to) return 0;
+    const final = lastDay(o);
+    if (final<from) return 0;
+    const first = o.slot.day<from ? from : o.slot.day;
+    const last = final>to ? to : final;
+    const days = (Date.parse(last)-Date.parse(first))/DAY_MS;
+    const start = first===o.slot.day ? o.slot.start : OPEN;
+    const end = last===final ? o.slot.end : CLOSE;
+    return days*(CLOSE-OPEN)+end-start;
+  }
+  function slotOn(o,date) {
+    if (!o.bayId || finished(o)) return null;
+    // Legacy undated cars remain unavailable until dated or released.
+    if (!o.slot) return {day:date,start:OPEN,end:CLOSE};
+    const s = o.slot;
+    if (date<s.day) return null;
+    const last = lastDay(o);
+    if (date>last) return null;
+    return {day:date,start:date===s.day?s.start:OPEN,end:date===last?s.end:CLOSE};
+  }
+  const occupied = (o,date=day()) => !!slotOn(o,date);
+  function active(o,date=day(),at=nowMinutes()) {
+    const interval = slotOn(o,date);
+    return !!interval && at>=interval.start && at<interval.end;
+  }
+  function busySlots(orders,bayId,date) {
+    return orders.filter(o=>+o.bayId===+bayId).map(o=>slotOn(o,date)).filter(Boolean).sort((a,b)=>a.start-b.start);
+  }
+  // Touching bookings do not overlap.
+  function freeSlots(orders, bayId, date, after=OPEN) {
     const slots = [];
-    let start = Math.max(540,after);
-    const busy = orders.filter(o=>+o.bayId===bayId && occupied(o,date)).map(slot).sort((a,b)=>a.start-b.start);
-    for (const interval of [...busy,{start:1260,end:1260}]) {
+    let start = Math.max(OPEN,after);
+    const busy = busySlots(orders,bayId,date);
+    for (const interval of [...busy,{start:CLOSE,end:CLOSE}]) {
       if (start < interval.start) slots.push({day:date,start,end:interval.start});
       start = Math.max(start,interval.end);
     }
@@ -51,10 +92,22 @@
     const s=slot(o);
     if (!/^\d{4}-\d\d-\d\d$/.test(s.day) || !Number.isFinite(Date.parse(s.day)) ||
       new Date(s.day).toISOString().slice(0,10)!==s.day || !Number.isInteger(s.start) || !Number.isInteger(s.end) ||
-      s.start<540 || s.end>1260 || s.start>=s.end) return 'Укажите дату и время работы бокса с 09:00 до 21:00';
+      s.start<OPEN || s.start>=CLOSE || s.end<=OPEN || s.end>CLOSE || (spanDays(o)===1 && s.start>=s.end))
+      return 'Укажите дату и время работы бокса с 09:00 до 21:00';
+    if (!lastDay(o)) return 'Укажите длительность заказа в целых днях';
     if (s.day>day() && ['work','qc'].includes(o.stage)) return 'Для будущей записи выберите этап заявки или приёмки';
-    const clash=orders.find(x=>x.id!==o.id && +x.bayId===+o.bayId && occupied(x,s.day) && slot(x).start<s.end && slot(x).end>s.start);
-    return clash ? 'Бокс '+o.bayId+' занят с '+clock(slot(clash).start)+' до '+clock(slot(clash).end)+'. Выберите другое время.' : '';
+    for (const other of orders) {
+      if (other===o || (o.id && other.id===o.id) || +other.bayId!==+o.bayId || finished(other)) continue;
+      // Continuous stays can intersect only if they overlap on their first common date.
+      const date = other.slot?.day>s.day ? other.slot.day : s.day;
+      const proposed = slotOn(o,date);
+      const busy = slotOn(other,date);
+      if (proposed && busy && busy.start<proposed.end && busy.end>proposed.start) {
+        const onDay = spanDays(o)>1 || spanDays(other)>1 ? ' '+date : '';
+        return 'Бокс '+o.bayId+' занят'+onDay+' с '+clock(busy.start)+' до '+clock(busy.end)+'. Выберите другое время.';
+      }
+    }
+    return '';
   }
   const meters = n => Math.round(n*100)/100;
   const mode = o => !o.rollId || o.stage==='new' ? 'estimate' : o.stage==='inspect' ? 'reserve' : 'used';
@@ -147,6 +200,6 @@
     const sorted=[...chats].sort((a,b)=>(Date.parse(b.updatedAt)||0)-(Date.parse(a.updatedAt)||0)||String(a.id).localeCompare(String(b.id)));
     return {active:sorted.slice(0,limit),archive:sorted.slice(limit)};
   }
-  globalThis.Studio={chatArchive,accepted,boardOrders,customers,keys,day,setZone(z){zone=z||zone},clock,minutes,nowMinutes,eq,due,finished,slot,occupied,active,
+  globalThis.Studio={chatArchive,accepted,boardOrders,customers,keys,day,setZone(z){zone=z||zone},clock,minutes,nowMinutes,eq,due,finished,slot,spanDays,lastDay,slotOn,occupied,active,busySlots,bookedMinutes,
     freeSlots,firstSlot,quote,bookingError,inventory,mode,stockError,changes,payments,serverFields,meters};
 })();

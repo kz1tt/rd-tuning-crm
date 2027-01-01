@@ -141,3 +141,47 @@ test('Intake offers free time and respects existing reservations, opening hours 
   assert.equal(Studio.firstSlot([booking(1,540,1260)],[1],day,540),null);
   assert.equal(Studio.bookingError({id:'new',bayId:1,stage:'inspect',slot:Studio.firstSlot(cars,[1],day,600)},cars),'');
 });
+
+test('Multi-day bookings block interior days and both edges, including when a shorter visit already exists',()=>{
+  const d=n=>Studio.day(new Date(),n);
+  const stay=(id,offset,start,end,spanDays=1,bayId=1)=>make(id,{bayId,stage:'inspect',spanDays,slot:{day:d(offset),start,end}});
+  const long=stay('long',1,720,660,4);
+  const booked=commit(empty(),long);
+  const car=booked.orders[0];
+  assert.equal(Studio.bookedMinutes(car,d(1),d(4)),(9+12+12+2)*60);
+  assert.equal(Studio.bookedMinutes(car,d(2),d(3)),24*60);
+  assert.deepEqual(Studio.freeSlots([car],1,d(1)),[{day:d(1),start:540,end:720}]);
+  for(const n of [2,3]){
+    assert.deepEqual(Studio.freeSlots([car],1,d(n)),[]);
+    assert.equal(Studio.firstSlot([car],[1],d(n),540),null);
+    assert.equal(Studio.active(car,d(n),1000),true);
+  }
+  assert.deepEqual(Studio.freeSlots([car],1,d(4)),[{day:d(4),start:660,end:1260}]);
+  assert.equal(Studio.active(car,d(4),660),false);
+  assert.equal(Studio.occupied(car,d(5)),false);
+  for(const inside of [stay('short',2,640,695),stay('last',4,659,760,2),stay('first',0,600,721,2)]){
+    assert.throws(()=>commit(booked,inside),{status:409});
+    assert.throws(()=>commit(commit(empty(),inside),long),{status:409});
+  }
+  assert.equal(commit(booked,stay('after',4,660,730)).orders.length,2);
+  assert.equal(commit(booked,stay('before',1,600,720)).orders.length,2);
+  assert.equal(commit(booked,stay('other',2,650,790,2,2)).orders.length,2);
+  const done=commit(booked,edit(car,{stage:'ready'}));
+  assert.equal(commit(done,stay('released',2,540,1260)).orders.length,2);
+});
+
+test('Changing only duration is validated against the final state of an atomic planner move',()=>{
+  const d=n=>Studio.day(new Date(),n);
+  const visit=(id,n)=>make(id,{stage:'inspect',bayId:1,spanDays:2,slot:{day:d(n),start:540,end:1260}});
+  const original=applyChanges(empty(),[visit('a',1),visit('b',3)],user);
+  const a=original.orders.find(o=>o.id==='a'),b=original.orders.find(o=>o.id==='b');
+  const extend=edit(a,{spanDays:3}), move=edit(b,{slot:{...b.slot,day:d(4)}});
+  assert.throws(()=>commit(original,extend),{status:409});
+  for(const changes of [[extend,move],[move,extend]]){
+    const changed=applyChanges(original,changes,user);
+    assert.equal(Studio.lastDay(changed.orders.find(o=>o.id==='a')),d(3));
+    assert.equal(Studio.lastDay(changed.orders.find(o=>o.id==='b')),d(5));
+  }
+  for(const duration of [-1,0,1.5,'NaN'])assert.throws(()=>commit(original,edit(a,{spanDays:duration})));
+  assert.equal(a.spanDays,2);
+});

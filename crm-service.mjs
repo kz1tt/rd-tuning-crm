@@ -11,16 +11,14 @@ const numeric=(row,key,max=1e9)=>{
 };
 const staffCosts=['masterPct','filmCostPerM','consumablesCost'];
 const masterLocked=['price','prepayment','bonusRedeemed','clientPhone','masterName'];
-function normalizeOrder(row,old,at,state,patch){
+function normalizeOrder(row,old,at,state){
   if(!String(row.carModel||'').trim()||!String(row.clientName||'').trim())reject('Заполните автомобиль и имя клиента.');
   if(!['new','inspect','work','qc','ready'].includes(row.stage))reject('Неизвестный этап заказа.');
   if(row.bayId!=null&&![1,2,3,4].includes(row.bayId))reject('Укажите существующий бокс.');
   if(!row.bayId)row.slot=null;
   if(row.bayId&&!row.slot)row.slot=D.slot(row);
-  if(!old||['slot','stage','bayId'].some(k=>k in patch)){
-    const error=D.bookingError(row,state.orders);
-    if(error)reject(error,409);
-  }
+  if(row.spanDays!=null && (!Number.isSafeInteger(Number(row.spanDays)) || Number(row.spanDays)<1))
+    reject('Укажите длительность заказа в целых днях');
   for(const key of ['price','prepayment','bonusRedeemed','filmMeters','filmWasteMeters','filmCostPerM','consumablesCost','masterPct'])numeric(row,key,key==='masterPct'?100:1e9);
   if(row.prepayment+row.bonusRedeemed>row.price)reject('Оплата и списанные бонусы превышают сумму заказа.');
   if(!row.rollId){
@@ -42,6 +40,7 @@ export function applyChanges(state,commands,user,at=new Date().toISOString()){
   if(!Array.isArray(commands)||!commands.length)reject('Ожидался список изменений.',400);
   const next=Object.fromEntries(D.keys.map(k=>[k,[...(state[k]||[])]]));
   const owner=user.role==='owner',master=user.role==='master';
+  const rescheduled=new Set();
   for(const cmd of commands){
     const {kind,id,op,values={},was={}}=cmd;
     if(!D.keys.includes(kind)||!['add','patch','remove'].includes(op)||typeof id!=='string'||!id||id.length>120)reject('Неверное изменение.');
@@ -66,7 +65,8 @@ export function applyChanges(state,commands,user,at=new Date().toISOString()){
     if(kind==='orders'){
       if(!owner&&!old)Object.assign(row,{masterPct:30,consumablesCost:0,filmCostPerM:0});
       if(master&&!old)Object.assign(row,{masterName:user.name,price:0,clientPhone:'',prepayment:0});
-      normalizeOrder(row,old,at,next,values);
+      normalizeOrder(row,old,at,next);
+      if(!old || ['slot','stage','bayId','spanDays'].some(k=>k in values))rescheduled.add(id);
     }
     if(kind==='rolls'){
       for(const field of ['costPerM','totalM','baseUsedM'])numeric(row,field);
@@ -81,6 +81,13 @@ export function applyChanges(state,commands,user,at=new Date().toISOString()){
     if(old)rows[index]=row;
     else if(kind==='orders')rows.unshift(row);
     else rows.push(row);
+  }
+  // The planner can move a chain of orders in a single transaction.
+  // Validate their final positions, not temporary overlaps during the move.
+  for(const order of next.orders){
+    if(!rescheduled.has(order.id))continue;
+    const error=D.bookingError(order,next.orders);
+    if(error)reject(error,409);
   }
   const error=D.stockError(next,state);
   if(error)reject(error,409);

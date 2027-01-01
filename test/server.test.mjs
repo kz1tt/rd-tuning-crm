@@ -607,3 +607,27 @@ test('SQLite migrates legacy chat JSON, returns only 100 previews, pages archive
   execFileSync(process.execPath,['transfer.mjs','restore',filename],{cwd:root,env:target});
   await withServer(target,check);
 });
+
+test('CRM API rejects a second-day Porsche booking and a conflicting duration-only change',async()=>{
+  using temp=mkdtempDisposableSync(join(tmpdir(),'studio-multiday-'));
+  await withServer(environment(temp.path),async api=>{
+    const orders=(await api(state)).state.orders;
+    const porsche=orders.find(o=>o.id==='RD-2419');
+    assert.equal(porsche.spanDays,4);
+    const day=new Date(Date.parse(porsche.slot.day)+86400000).toISOString().slice(0,10);
+    const visit={kind:'orders',op:'add',id:'second-day',values:{
+      stage:'inspect',bayId:1,slot:{day,start:600,end:720},clientName:'Test',carModel:'Audi'
+    }};
+    const send=cmd=>api.raw(state,{requestId:randomUUID(),changes:[cmd]},'PATCH');
+    const response=await send(visit);
+    assert.equal(response.status,409);
+    assert.ok((await response.json()).error.includes(day));
+    const extend=await send({kind:'orders',op:'patch',id:porsche.id,was:{spanDays:4},values:{spanDays:5}});
+    assert.equal(extend.status,409);
+    const after=(await api(state)).state.orders;
+    assert.equal(after.find(o=>o.id===porsche.id).spanDays,4);
+    assert.equal(after.some(o=>o.id===visit.id),false);
+    visit.values.bayId=4;
+    assert.ok((await change(api,[visit])).state.orders.some(o=>o.id===visit.id));
+  });
+});
