@@ -823,8 +823,8 @@
     }
     document.getElementById('brand-city').textContent = cfg.city ? `${cfg.city} · Операционная CRM` : 'Операционная CRM студии';
     const parts = brandVal.split(/[\s_.]+/).filter(Boolean);
-    const initials = /^lsk$/i.test(parts[0] || '')
-      ? 'LSK'
+    const initials = /^(?:lsk|[A-ZА-ЯЁ]{3})$/.test(parts[0] || '')
+      ? parts[0].toUpperCase()
       : parts.slice(0, 2).map((w) => w[0].toUpperCase()).join('');
     const markEl = document.getElementById('brand-initials');
     markEl.innerHTML = `<span class="brand-mark-txt">${esc(initials || 'LSK')}</span><span class="brand-mark-bar"></span>`;
@@ -1157,6 +1157,31 @@
     return 'Прочее';
   }
 
+  function shortCarName(name) {
+    return String(name || 'Авто').replace(/\s+(Competition|Coupe|Max)$/i, '').replace(/^Mercedes-AMG /i, 'AMG ').replace(/^Porsche Cayenne$/i, 'Cayenne');
+  }
+
+  // The phone overview links straight to the jobs of the current role.
+  function mobileJobs(active) {
+    if (!active.length) return '';
+    const stages = {work:'В боксе', inspect:'Приёмка', qc:'Контроль'};
+    const cards = active.slice(0, 6).map(order => {
+      const service = order.services?.[0]?.replace(/\s+\([^()]+\)$/, '') || order.carPlate || displayNumber(order);
+      const stage = order.stage === 'work' && order.bayId ? 'Бокс ' + order.bayId : stages[order.stage] || '';
+      return `<button type="button" class="ov-job" data-car="${esc(order.id)}"
+        aria-label="${esc([order.carModel, order.carPlate, stage, service].filter(Boolean).join(' · '))}">
+        <img loading="lazy" decoding="async" alt="" src="${esc(resolveCarImage(order))}" />
+        <span>${esc(stage)}</span><strong>${esc(shortCarName(order.carModel))}</strong>
+        <small>${esc(service)}</small>
+      </button>`;
+    });
+    return `<section class="ov-jobs" aria-label="Активные заказы">
+      <header><h2>В работе <span>${active.length}</span></h2>
+      <button type="button" data-summary="board">Все заказы ${overviewIcon('arrow')}</button></header>
+      <div class="ov-strip">${cards.join('')}</div>
+    </section>`;
+  }
+
   let chartGroup = 'cars';
   function paymentChart(active, master) {
     const grouped = !master && chartGroup === 'services';
@@ -1179,7 +1204,7 @@
     const format = master ? String : rub;
     const series = master ? ['Всего', 'Готово'] : ['Стоимость', 'Оплачено'];
     const columns = bars.map(({name, id, total, done}) => {
-      const shortName = grouped ? name : String(name || 'Авто').replace(/\s+(Competition|Coupe|Max)$/i, '').replace(/^Mercedes-AMG /i, 'AMG ').replace(/^Porsche Cayenne$/i, 'Cayenne');
+      const shortName = grouped ? name : shortCarName(name);
       const text = `${name} · ${series[0]} ${format(total)} · ${series[1]} ${format(done)}`;
       return `<button type="button" class="ov-column" ${grouped ? 'data-group="'+esc(name)+'"' : 'data-car="'+esc(id)+'"'}
         title="${esc(text)}" aria-label="${esc(text)}">
@@ -1243,6 +1268,7 @@
           <span>${esc(workLabel)}</span>
           <button type="button" data-summary="${master ? 'pay' : due > 0 ? 'due' : 'orders'}">К заказам ${overviewIcon('arrow')}</button>
         </section>
+        ${mobileJobs(active)}
         ${paymentChart(active, master)}
       </div>
       <div class="ov-numbers">
@@ -1267,7 +1293,15 @@
   function showSummary(type, group='') {
     const dialog = document.getElementById('summary-dialog');
     const master = isMasterMode();
-    if (isManagerMode() || (master && !['pay','ready','bays','schedule'].includes(type))) return;
+    if (isManagerMode() || (master && !['pay','ready','bays','schedule','board'].includes(type))) return;
+    if (type === 'board') {
+      selectBoard('all');
+      const heading = document.querySelector('.kanban-tools h2');
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      document.querySelector('.kanban-tools').scrollIntoView({block:'start'});
+      return;
+    }
     if (type === 'schedule') {
       dialog.close();
       document.getElementById('bay-schedule-panel')?.scrollIntoView({block:'start'});
@@ -2148,8 +2182,10 @@
       return;
     }
     activeOrderId = orderId;
+    delete document.getElementById('order-drawer').dataset.order;
     renderOrderDrawer(o);
     document.getElementById('order-drawer-backdrop').classList.add('open');
+    document.getElementById('order-drawer').scrollTop = 0;
   }
 
   function closeOrderDrawer() {
@@ -2181,6 +2217,8 @@
         return `<option value="${esc(r.id)}" ${o.rollId === r.id ? 'selected' : ''}>${esc(label)}</option>`;
       }).join('');
 
+    const previousSection = drawer.dataset.order === o.id && drawer.querySelector('.dj-pill.active')?.dataset.dj;
+    drawer.dataset.order = o.id;
     drawer.innerHTML = `
       <div class="drawer-head">
         <div>
@@ -2205,6 +2243,7 @@
       <div class="drawer-jumps" aria-label="Разделы карточки">
         <button type="button" class="dj-pill active" data-dj="status">Статус</button>
         <button type="button" class="dj-pill" data-dj="map">Карта кузова</button>
+        ${masterMode ? '' : '<button type="button" class="dj-pill" data-dj="payment">Оплата</button>'}
         <button type="button" class="dj-pill" data-dj="econ">${masterMode ? 'Плёнка' : managerMode ? 'Оплата и бонусы' : 'Экономика'}</button>
         <button type="button" class="dj-pill" data-dj="photos">Фото</button>
       </div>
@@ -2533,6 +2572,9 @@
       `}
     `;
 
+    if (previousSection && drawer.querySelector(`[data-dj="${previousSection}"]`)) {
+      drawer.querySelectorAll('.dj-pill').forEach(p => p.classList.toggle('active', p.dataset.dj === previousSection));
+    }
     drawer.querySelector('#btn-close-drawer').onclick = closeOrderDrawer;
 
     const persistChange = (ev) => {
@@ -3968,10 +4010,14 @@
       const key = pill.dataset.dj;
       let target = null;
       if (key === 'status') target = drawer.querySelector('[data-dr-sec="status"]');
+      else if (key === 'payment') target = drawer.querySelector('.payments-row');
       else if (key === 'map') target = drawer.querySelector('.drawer-section:has(.car-svg)');
       else if (key === 'econ') target = drawer.querySelector('.drawer-section:has(#ec-price), .drawer-section:has(#ec-meters)');
       else if (key === 'photos') target = drawer.querySelector('.drawer-section:has(#inp-photo-before)');
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (target) {
+        const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+        target.scrollIntoView({behavior, block:'start'});
+      }
     });
 
     // motionin.design subtle cursor-reactive titanium spotlight (desktop pointer devices)

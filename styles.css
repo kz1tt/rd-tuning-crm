@@ -7501,8 +7501,40 @@ html[data-theme] .mobile-tabbar {background:var(--feature) !important;box-shadow
   .ov-actions button {font-size:12px;gap:6px;padding:0 12px}
   .ov-title time {font-size:12px}
 }
+.ov-jobs {display:none}
 @media(max-width:720px) {
-  .ov-pairing {grid-template-columns: minmax(0,1fr)}
+  .ov-pairing {display:contents}
+  .ov-plot {order:1}
+  .ov-numbers [data-summary=bays] {grid-row:1;grid-column:2}
+  .ov-jobs {display:block;min-width:0;margin:0 0 3px}
+  .ov-jobs header, .ov-jobs header button {display:flex;align-items:center}
+  .ov-jobs header {justify-content:space-between}
+  .ov-jobs h2 {margin:0;color:var(--ink);font-size:19px;letter-spacing:-.04em}
+  .ov-jobs h2 span {font-size:15px;color:var(--muted);margin-left:3px}
+  .ov-jobs header button {min-height:42px;gap:6px;color:var(--accent);font-weight:600;font-size:13px;border:0;background:none;padding:0 2px 0 10px}
+  .ov-jobs .ov-icon {width:15px}
+  .ov-strip {display:flex;overflow-x:auto;gap:10px;scroll-snap-type:x proximity;scrollbar-width:none}
+  .ov-job {
+    position:relative;isolation:isolate;overflow:hidden;flex:0 0 clamp(126px,42%,190px);min-width:0;height:126px;
+    background:#272324;color:#fff;padding:9px 10px 11px;text-align:left;border-radius:16px;border:0;
+    display:flex;flex-direction:column;align-items:flex-start;scroll-snap-align:start;outline-offset:-3px;
+  }
+  .ov-job img, .ov-job::before {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+  .ov-job::before {content:"";z-index:-1;background:linear-gradient(180deg,#12101230,transparent 30%,#100c0dbd 72%,#100c0d)}
+  .ov-job span {color:#fff;font-size:10px;font-weight:600;padding:4px 8px;border-radius:12px;background:#1a1415d9}
+  .ov-job strong,.ov-job small {max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .ov-job strong {margin-top:auto;font-size:16px;letter-spacing:-.03em}
+  .ov-job small {font-size:11.5px;color:#f1e7de;margin-top:3px}
+  #order-drawer .drawer-section .field-row:has(#dr-stage) {grid-template-columns: minmax(0,1fr) !important;gap:0 !important}
+  #order-drawer .drawer-jumps {
+    position:sticky;top:0;z-index:8;background:var(--bg);padding:8px var(--inset);
+    margin:-10px calc(-1 * var(--inset)) -4px;box-shadow:0 3px 6px #1609080a;gap:5px;
+  }
+  #order-drawer .drawer-jumps .dj-pill {border-radius:20px;height:38px;padding:0 11px;box-shadow:none !important}
+  #order-drawer {scrollbar-width:none;scroll-padding-top:62px}
+  #order-drawer::-webkit-scrollbar {display:none}
+  #order-drawer input.input,#order-drawer textarea.input,#order-drawer select.input {font-size:16px;min-height:44px}
+  #order-drawer .section-title {line-height:1.35}
   .ov-hero {min-height:178px;padding:18px}
   .ov-hero::before {inset:0 0 0 28%}
   .ov-hero > strong {font-size:clamp(32px,8.7vw,46px)}
@@ -7533,8 +7565,10 @@ html[data-theme] .mobile-tabbar {background:var(--feature) !important;box-shadow
   .studio-bar .brand-mark {height:30px;width:30px}
   .studio-bar .brand-sub {font-size:10px}
 }
-@media(max-width:410px) {
+@media(max-width:455px) {
   .ov-label .ov-icon:last-child {display:none}
+}
+@media(max-width:410px) {
   .ov-actions button[data-summary=schedule] {font-size:0;gap:0}
   .ov-actions button {min-height:40px;min-width:40px;justify-content:center}
   .ov-label {font-size:12px}
