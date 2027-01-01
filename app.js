@@ -461,7 +461,7 @@
       const balance = Studio.due(o);
       return [
         o.id, o.carModel, o.carPlate, o.clientName, o.clientPhone, (o.services || []).map(L.display).join(', '),
-        stObj ? stObj.label : o.stage, bayObj ? L.display(bayObj.name) : '', L.staffName(o.masterName),
+        stObj ? L.display(stObj.label) : o.stage, bayObj ? L.display(bayObj.name) : '', L.staffName(o.masterName),
         L.input(o.price), L.input(prepay), L.input(balance),
         L.display(econ.rollName), econ.totalMeters, L.input(econ.filmCost), L.input(econ.masterPay), L.input(econ.profit),
         L.display(o.dueDate), L.display(o.source), o.notes,
@@ -473,7 +473,7 @@
     const a = document.createElement('a');
     const dt = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `${cfg.brand.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, '-')}-crm-${dt}.csv`;
+    a.download = `${L.text(cfg.brand).toLowerCase().replace(/[^a-zа-яё0-9]+/gi, '-')}-crm-${dt}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1154,9 +1154,9 @@
     return `<button type="button" class="job-row" data-car="${esc(order.id)}">
       <img loading="${index < 4 ? 'eager' : 'lazy'}" alt="" src="${esc(resolveCarImage(order))}" />
       <span class="job-label"><strong>${esc(shortCarName(order.carModel))}</strong>
-      <span>${esc(L.display(service))}</span><small>${esc(L.display(caption) || order.carPlate || displayNumber(order))}</small></span>
+      <span>${esc(L.display(service))}</span><small>${esc(L.display(caption) || L.display(order.carPlate) || displayNumber(order))}</small></span>
       <span class="job-side"><span class="job-state" data-step="${esc(order.stage)}">${esc(L.display(status))}</span>
-        <small>${esc(order.carPlate || displayNumber(order))}</small></span>
+        <small>${esc(L.display(order.carPlate) || displayNumber(order))}</small></span>
     </button>`;
   }
 
@@ -1213,7 +1213,8 @@
   function overviewMetric(action, icon, title, value, caption, extra='') {
     return `<button type="button" class="ov-metric" data-summary="${action}">
       <span class="ov-label">${overviewIcon(icon)}${title}${overviewIcon('arrow')}</span>
-      <strong>${esc(String(value))}</strong><small>${esc(L.display(caption))}</small>${extra}
+      <strong>${typeof value === 'number' ? StudioMotion.figure(value,
+        action==='margin'||action==='today' ? 'money' : 'count','overview-'+action) : esc(value)}</strong><small>${esc(L.display(caption))}</small>${extra}
     </button>`;
   }
 
@@ -1248,13 +1249,14 @@
     const main = master ? pay : due;
     const heroLabel = master ? L.text('Мои начисления') : L.text('Осталось получить');
     const workLabel = master ? L.staffName(activeMasterName) : L.text('В работе на ') + rub(revenue);
-    const busyMeter = `<span class="ov-meter" aria-hidden="true" style="--fill:${percent}%">${percent}%</span>`;
+    const track = pct => `<span class="overview-track" aria-hidden="true"><i style="width:${Math.min(100,Math.max(0,pct))}%"></i></span>`;
+    const busyMeter = track(percent) + `<span class="ov-meter" aria-hidden="true" style="--fill:${percent}%">${percent}%</span>`;
     const grid = document.getElementById('kpi-grid');
     grid.innerHTML = L.ui`
       <div class="ov-pairing">
         <section class="ov-hero">
           <h2>${overviewIcon('wallet')}${heroLabel}</h2>
-          <strong class="${rub(main).length > 11 ? 'ov-long' : ''}">${esc(rub(main))}</strong>
+          <strong class="${rub(main).length > 11 ? 'ov-long' : ''}">${StudioMotion.figure(main,'money',master?'pay':'balance')}</strong>
           <span>${esc(workLabel)}</span>
           <button type="button" data-summary="${master ? 'pay' : due > 0 ? 'due' : 'orders'}">По заказам ${overviewIcon('arrow')}</button>
         </section>
@@ -1264,7 +1266,7 @@
         ${overviewMetric('bays', 'bay', L.text('Свободные боксы'), free.length + L.text(' из ') + bays.length, L.text('Свободно сейчас'), busyMeter)}
         ${master
           ? overviewMetric('ready','check',L.text('К выдаче'),ready.length,L.text('Готовые автомобили'))
-          : overviewMetric('margin','chart',L.text('Плановая маржа'),rub(margin),revenue ? Math.round(margin/revenue*100) + L.text('% по авто в работе') : L.text('Нет активных заказов'))}
+          : overviewMetric('margin','chart',L.text('Плановая маржа'),margin,revenue ? Math.round(margin/revenue*100) + L.text('% по авто в работе') : L.text('Нет активных заказов'), track(revenue ? margin/revenue*100 : 0))}
         ${master ? overviewMetric('schedule','calendar',L.text('Мои записи'),active.filter(o=>Studio.occupied(o,today)).length,L.text('На сегодня'))
           : overviewMetric('new','clients',L.text('Новые заявки'),getVisibleOrders().filter(o=>o.stage==='new').length,L.text('Открыть заявки'))}
         ${master ? overviewMetric('pay','car',L.text('В работе'),active.length,L.text('Мои автомобили'))
@@ -1272,9 +1274,10 @@
       </div>
       ${currentJobs(active)}
       ${master ? '' : `<div class="ov-numbers other-metrics">
-        ${overviewMetric('today', 'wallet', L.text('Поступило сегодня'), rub(cashFor(today,today)), L.text('Все платежи за день'))}
+        ${overviewMetric('today', 'wallet', L.text('Поступило сегодня'), cashFor(today,today), L.text('Все платежи за день'))}
         ${overviewMetric('contacts', 'clients', L.text('Пора связаться'), contacts.length, L.text('Контрольный визит'))}
       </div>`}`;
+    StudioMotion.play(grid);
     const dialog = document.getElementById('summary-dialog');
     if (dialog.open) {
       if (dialog.dataset.role !== currentRole) dialog.close();
@@ -1299,6 +1302,7 @@
     }
     if (type === 'today') {
       finReportPeriod = 'day';
+      selectReport('finance');
       switchView('analytics');
       return;
     }
@@ -1450,7 +1454,7 @@
         if (o.stage !== st.id) return false;
         if (master !== 'all' && o.masterName !== master) return false;
         if (q) {
-          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, o.clientName, isMasterMode() ? '' : o.clientPhone, o.masterName, o.source, ...(o.services || []), ...(o.services || []).map(L.display), L.staffName(o.masterName)].join(' ').toLowerCase();
+          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, L.display(o.carPlate), o.clientName, L.display(o.clientName), isMasterMode() ? '' : o.clientPhone, o.masterName, o.source, ...(o.services || []), ...(o.services || []).map(L.display), L.staffName(o.masterName)].join(' ').toLowerCase();
           if (!hay.includes(q) && !hay.replace(/[\s()+-]/g,'').includes(q.replace(/[\s()+-]/g,''))) return false;
         }
         return true;
@@ -1480,11 +1484,13 @@
         const id = e.dataTransfer.getData('text/plain') || draggedOrderId;
         const target = state.orders.find((x) => x.id === id);
         if (!target || target.stage === st.id) return;
+        const before = board.querySelector('.dragging')?.getBoundingClientRect();
         const prevStage = target.stage;
         target.stage = st.id;
         if(!requireValid(target)){target.stage=prevStage;return}
         saveState().then(ok=>{if(ok)syncStageToBitrix(target,st.label)});
         renderAll();
+        StudioMotion.moveCard([...board.querySelectorAll('.order-card')].find(card=>card.dataset.job===id),before);
         toast(`${target.carModel} → ${st.label}`, () => {
           target.stage = prevStage;
           saveState();
@@ -1513,6 +1519,7 @@
                   : '';
         const card = document.createElement('article');
         card.className = 'order-card';
+        card.dataset.job = o.id;
         card.draggable = true;
         card.tabIndex = 0;
         card.setAttribute('role','button');
@@ -1532,7 +1539,7 @@
           <div class="order-thumb">
             <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" loading="lazy" />
             <div class="order-thumb-grad"></div>
-            <span class="order-plate">${esc(o.carPlate || displayNumber(o))}</span>
+            <span class="order-plate">${esc(L.display(o.carPlate) || displayNumber(o))}</span>
             ${o.bitrixId || (o.source && o.source !== 'CRM') ? `<span class="order-source ${srcClass}">${esc(L.display(o.bitrixId ? 'Bitrix24 #' + o.bitrixId : o.source))}</span>` : ''}
           </div>
           <div class="order-body">
@@ -2226,7 +2233,10 @@
     for (const section of drawer.querySelectorAll(':scope > [data-panel]')) {
       section.hidden = section.dataset.panel !== key;
     }
-    if (reset) drawer.scrollTop = 0;
+    if (reset) {
+      drawer.scrollTop = 0;
+      StudioMotion.enter(drawer,':scope > [data-panel]:not([hidden])');
+    }
   }
 
   function orderOverview(o, econ, owner, master) {
@@ -2259,9 +2269,10 @@
     ];
     return L.ui`<section class="drawer-section margin-view" data-panel="econ">
       <span>Маржа заказа</span>
-      <h3>${econ.price ? rub(econ.profit) + ' · ' + econ.marginPct + '%' : L.text('Стоимость не указана')}</h3>
-      ${costs.filter(([,v],i)=>i<4||v).map(([label,v],i) =>
-        `<div class="brief-line"><span>${esc(L.display(label))}</span><strong>${i && v ? '−' : ''}${rub(v)}</strong></div>`).join('')}
+      <h3 data-cost="margin">${econ.price ? StudioMotion.figure(econ.profit,'money') + ' · ' + econ.marginPct + '%' : L.text('Стоимость не указана')}</h3>
+      ${ReportUI.costBar(econ,Number(o.bonusRedeemed)||0)}
+      ${costs.map(([label,v],i) => i>=4 && !v ? '' :
+        `<div class="brief-line"><span data-cost="${['','pay','film','supplies','tax','bonus'][i]}">${esc(L.display(label))}</span><strong>${i && v ? '−' : ''}${rub(v)}</strong></div>`).join('')}
     </section>`;
   }
 
@@ -2326,7 +2337,7 @@
             ${managerMode ? L.ui('<span class="pill pill-vip">Режим менеджера</span>') : ''}
           </div>
           <h2 class="page-title" style="font-size:20px;margin-top:4px;">${esc(o.carModel)}</h2>
-          <p class="page-sub">${o.carColor && o.carColor !== 'Уточнить при приёмке' ? esc(L.display(o.carColor)) + ' · ' : ''}<span class="mono">${esc(o.carPlate || '')}</span>${o.carVin ? ` · VIN <span class="mono">${esc(o.carVin)}</span>` : ''}</p>
+          <p class="page-sub">${o.carColor && o.carColor !== 'Уточнить при приёмке' ? esc(L.display(o.carColor)) + ' · ' : ''}<span class="mono">${esc(L.display(o.carPlate || ''))}</span>${o.carVin ? ` · VIN <span class="mono">${esc(o.carVin)}</span>` : ''}</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-drawer">Закрыть</button>
       </div>
@@ -2368,13 +2379,13 @@
           </div>
           <div class="field">
             <label>Срок выдачи</label>
-            <input id="dr-due" class="input" value="${esc(o.dueDate || '')}" placeholder="Например: Завтра, 18:00" />
+            <input id="dr-due" class="input" value="${esc(L.display(o.dueDate || ''))}" placeholder="Например: Завтра, 18:00" />
           </div>
         </div>
         <div class="field-row">
           <div class="field">
             <label>Клиент</label>
-            <input id="dr-client" class="input" value="${esc(masterMode ? o.clientName.split(' ')[0] : o.clientName)}" ${masterMode ? 'disabled' : ''} />
+            <input id="dr-client" class="input" value="${esc(L.display(masterMode ? o.clientName.split(' ')[0] : o.clientName))}" ${masterMode ? 'disabled' : ''} />
           </div>
           <div class="field">
             <label>Телефон</label>
@@ -2387,7 +2398,7 @@
           <div class="tag-row" style="margin-bottom:6px;">
             ${(o.services || []).map((s, i) => `
               <span class="tag" style="display:inline-flex;align-items:center;gap:5px;">
-                ${esc(s)}
+                ${esc(L.display(s))}
                 ${masterMode ? '' : L.ui`<button type="button" data-del-svc="${i}" style="border:none;background:none;color:var(--danger);padding:0;font-weight:700;line-height:1;" title="Убрать услугу">×</button>`}
               </span>
             `).join('') || L.ui('<span class="page-sub">Услуги не выбраны</span>')}
@@ -2403,7 +2414,7 @@
         </div>
         <div class="field">
           <label>Заметка по машине (пожелания клиента, нюансы оклейки)</label>
-          <textarea id="dr-notes" class="input" rows="2" placeholder="Например: аккуратно с кромками капота, клиент забирает после 19:00" style="resize:vertical;">${esc(o.notes || '')}</textarea>
+          <textarea id="dr-notes" class="input" rows="2" placeholder="Например: аккуратно с кромками капота, клиент забирает после 19:00" style="resize:vertical;">${esc(L.display(o.notes || ''))}</textarea>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -2711,9 +2722,9 @@
         if (rObj) o.filmCostPerM = rObj.costPerM;
       }
       const notesEl = drawer.querySelector('#dr-notes');
-      if (notesEl) o.notes = notesEl.value;
+      if (notesEl && notesEl.value !== L.display(o.notes || '')) o.notes = notesEl.value;
       const dueEl = drawer.querySelector('#dr-due');
-      if (dueEl) o.dueDate = dueEl.value.trim();
+      if (dueEl && dueEl.value !== L.display(o.dueDate || '')) o.dueDate = dueEl.value.trim();
       const masterEl = drawer.querySelector('#dr-master');
       if (masterEl && !masterMode) o.masterName = masterEl.value;
       const mEl = drawer.querySelector('#ec-meters');
@@ -2728,7 +2739,7 @@
         const consEl = drawer.querySelector('#ec-cons');
         const prepayEl = drawer.querySelector('#ec-prepay');
         const pctEl = drawer.querySelector('#ec-pct');
-        if (clEl) o.clientName = clEl.value.trim() || o.clientName;
+        if (clEl && clEl.value !== L.display(o.clientName)) o.clientName = clEl.value.trim() || o.clientName;
         if (phEl) o.clientPhone = phEl.value.trim();
         if (prEl) o.price = L.base(prEl.value,o.price);
         if (consEl) o.consumablesCost = L.base(consEl.value,o.consumablesCost);
@@ -2763,7 +2774,7 @@
         });
       } else if (prevStage !== o.stage) {
         const stObj = STAGES.find((s) => s.id === o.stage);
-        toast(`${o.carModel} → ${stObj ? stObj.label : o.stage}`, undoEdit);
+        toast(`${o.carModel} → ${stObj ? L.display(stObj.label) : o.stage}`, undoEdit);
       } else if (masterMode && (mEl || wEl)) {
         toast(L.ui`Списано ${calcOrderEcon(o).totalMeters} м плёнки`, undoEdit);
       } else if (snap.filmMeters !== o.filmMeters || snap.price !== o.price || snap.masterName !== o.masterName) {
@@ -2815,7 +2826,7 @@
 
         renderAll();
         renderOrderDrawer(o);
-        toast(`+ ${title} (+${rub(addPrice)})`, () => {
+        toast(`+ ${L.display(title)} (+${rub(addPrice)})`, () => {
           o.services = prevServices;
           o.price = prevPrice;
           saveState();
@@ -2908,7 +2919,7 @@
 
         renderAll();
         renderOrderDrawer(o);
-        toast(L.ui`Добавлено в заказ: ${u.title} (+${rub(u.price)})`);
+        toast(L.ui`Добавлено в заказ: ${L.display(u.title)} (+${rub(u.price)})`);
       };
     });
 
@@ -2942,8 +2953,14 @@
       aiBtn.onclick = async () => {
         const box = drawer.querySelector('#dr-ai-output');
         box.textContent = L.text('Генерируем живой отчёт по автомобилю...');
-        const fallback = `${o.clientName.split(' ')[0]}, добрый день! На связи ${L.text(cfg.brand)}.\n\nПо вашему ${o.carModel} (${o.carColor || L.text('кузов')}) работы идут по графику: сейчас этап «${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}» (${(o.services || []).join(', ')}). Сделали фото под студийным светом: кромки и глянец выглядят идеально.\n\nОриентир по выдаче: ${o.dueDate || L.text('завтра вечером')}. Как закончим финальный контроль, сразу напишем!`;
-        const prompt = `Напиши короткое, вежливое, живое сообщение от управляющего студии "${L.text(cfg.brand)}"${cfg.city ? ' (' + L.display(cfg.city) + ')' : ''} клиенту ${o.clientName} о ходе работ с ${o.carModel}. Услуги: ${(o.services || []).join(', ')}. Этап: ${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}. Срок: ${o.dueDate}. 3 предложения.`;
+        const stage = stageNames[o.stage] || STAGES[0].label;
+        const services = (o.services || []).map(L.display).join(', ');
+        const fallback = L.english
+          ? `Hi ${L.display(o.clientName).split(' ')[0]}, here’s an update from ${L.text(cfg.brand)}.\n\n${o.carModel} · ${stage}${services ? '\n'+services : ''}\nEstimated pickup · ${L.display(o.dueDate || 'Уточнить')}\n\nWe’ll let you know when the final check is complete.`
+          : `${o.clientName.split(' ')[0]}, добрый день! На связи ${L.text(cfg.brand)}.\n\nПо вашему ${o.carModel} (${o.carColor || L.text('кузов')}) работы идут по графику: сейчас этап «${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}» (${(o.services || []).join(', ')}). Сделали фото под студийным светом: кромки и глянец выглядят идеально.\n\nОриентир по выдаче: ${o.dueDate || L.text('завтра вечером')}. Как закончим финальный контроль, сразу напишем!`;
+        const prompt = L.english
+          ? `Write a friendly three-sentence update in English from ${L.text(cfg.brand)} to ${L.display(o.clientName)} about the work on their ${o.carModel}. Services: ${services}. Stage: ${stage}. Expected pickup: ${L.display(o.dueDate)}.`
+          : `Напиши короткое, вежливое, живое сообщение от управляющего студии "${L.text(cfg.brand)}"${cfg.city ? ' (' + L.display(cfg.city) + ')' : ''} клиенту ${o.clientName} о ходе работ с ${o.carModel}. Услуги: ${(o.services || []).join(', ')}. Этап: ${(STAGES.find((s) => s.id === o.stage) || STAGES[0]).label}. Срок: ${o.dueDate}. 3 предложения.`;
         const text = await callGemini(prompt, fallback);
         o.lastAiReport = text;
         saveState();
@@ -2958,8 +2975,10 @@
         const box = drawer.querySelector('#dr-ai-output');
         const targetUp = upsells[0] || UPSELL_CATALOG[0];
         box.textContent = L.text('Подбираем деликатную допродажу...');
-        const fallback = `${o.clientName.split(' ')[0]}, добрый день! Пока ваш ${o.carModel} стоит у нас в боксе ${L.text(cfg.brand)}, можем заодно сделать «${targetUp.title}» (${rub(targetUp.price)}). ${targetUp.desc}, и вам не придётся отдельно загонять машину второй раз. Добавить к текущему наряду?`;
-        const text = await callGemini(L.ui`Напиши короткое предложение допродажи "${targetUp.title}" (${rub(targetUp.price)}) для ${o.carModel} в студии "${L.text(cfg.brand)}". 2-3 предложения.`, fallback);
+        const fallback = L.english
+          ? `Hi ${L.display(o.clientName).split(' ')[0]}, while your ${o.carModel} is here at ${L.text(cfg.brand)}, we can also add ${L.display(targetUp.title).toLowerCase()} for ${rub(targetUp.price)}. Would you like us to include it in this visit?`
+          : `${o.clientName.split(' ')[0]}, добрый день! Пока ваш ${o.carModel} стоит у нас в боксе ${L.text(cfg.brand)}, можем заодно сделать «${targetUp.title}» (${rub(targetUp.price)}). ${targetUp.desc}, и вам не придётся отдельно загонять машину второй раз. Добавить к текущему наряду?`;
+        const text = await callGemini(L.ui`Напиши короткое предложение допродажи "${L.display(targetUp.title)}" (${rub(targetUp.price)}) для ${o.carModel} в студии "${L.text(cfg.brand)}". 2-3 предложения.`, fallback);
         o.lastAiReport = text;
         saveState();
         box.textContent = text;
@@ -3073,6 +3092,7 @@
     const idx = STAGES.findIndex((s) => s.id === o.stage);
     const body = document.getElementById('tracker-modal-body');
     const url = new URL(window.location.href);
+    url.hash='';
     url.searchParams.set('lang',L.lang);
     url.searchParams.set('cur',L.cur);
     url.searchParams.set('brand', cfg.brand);
@@ -3092,7 +3112,7 @@
         <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" style="width:100%;height:170px;object-fit:cover;" />
         <div style="padding:14px;">
           <div style="font-size:16px;font-weight:700;">${esc(o.carModel)}</div>
-          <div class="page-sub">${esc(o.carPlate || '')} · ${(o.services || []).map(L.display).map(esc).join(', ')}</div>
+          <div class="page-sub">${esc(L.display(o.carPlate || ''))} · ${(o.services || []).map(L.display).map(esc).join(', ')}</div>
           <div class="tracker-steps">
             ${STAGES.map((s, i) => `
               <div class="tracker-step ${i < idx ? 'done' : i === idx ? 'current' : ''}">
@@ -3125,7 +3145,7 @@
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Автомобиль</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carModel)} (${esc(L.display(o.carColor))})</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Госномер / VIN</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(o.carPlate)} / ${esc(o.carVin || '-')}</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Клиент</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(L.display(o.clientName))}, ${esc(o.clientPhone)}</td></tr>
-        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Согласованные работы</strong></td><td style="border:1px solid #bbb;padding:6px;">${esc(L.display((o.services || []).join(', ')))}</td></tr>
+        <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Согласованные работы</strong></td><td style="border:1px solid #bbb;padding:6px;">${(o.services || []).map(L.display).map(esc).join(', ')}</td></tr>
         <tr><td style="border:1px solid #bbb;padding:6px;"><strong>Стоимость</strong></td><td style="border:1px solid #bbb;padding:6px;"><strong>${rub(o.price)}</strong></td></tr>
       </table>
       <h3 style="margin:12px 0 6px;">Осмотр кузова при приёмке</h3>
@@ -3189,14 +3209,14 @@
         const balance=window.OPS_MODULE?.balanceFor?.(c.phone,c.name)?.balance||0;
         const bonus=balance?L.text(' У вас на счёте ')+rub(balance)+L.text(' бонусами.'):'';
         const purpose=c.nextTouchDays==null?L.text('Уточним детали записи?'):L.text('Приглашаем на обслуживание. ')+L.display(c.touchReason)+L.text('. Подобрать удобное время?');
-        const msg=c.name.split(' ')[0]+L.text(', добрый день! Это ')+cfg.brand+'. '+c.car+'. '+purpose+bonus;
+        const msg=L.display(c.name).split(' ')[0]+L.text(', добрый день! Это ')+L.text(cfg.brand)+'. '+c.car+'. '+purpose+bonus;
         c.lastMsg = msg;
         box.textContent = msg;
         toast(L.text('Сообщение возврата готово'));
       };
       card.querySelector('[data-wa]').onclick = () => {
         const digits = (c.phone || '').replace(/\D/g, '');
-        const txt = c.lastMsg || L.ui`Добрый день, ${c.name.split(' ')[0]}! На связи ${L.text(cfg.brand)}.`;
+        const txt = c.lastMsg || L.ui`Добрый день, ${L.display(c.name).split(' ')[0]}! На связи ${L.text(cfg.brand)}.`;
         window.open(`https://wa.me/${digits}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
       };
       grid.appendChild(card);
@@ -3219,10 +3239,11 @@
 
   function costLines(econ) {
     return L.ui`<div class="quote-costs">
-      <div><span>Плёнка · ${metres.format(econ.totalMeters)} м × ${rub(econ.costPerM)}</span><b>${rub(econ.filmCost)}</b></div>
-      <div><span>Работа мастера (${econ.masterPct}%)</span><b>${rub(econ.masterPay)}</b></div>
-      <div><span>Расходники</span><b>${rub(econ.cons)}</b></div>
-      <div><span>Налог (${econ.taxPct}%)</span><b>${rub(econ.taxAmount)}</b></div>
+      ${ReportUI.costBar(econ)}
+      <div><span data-cost="film">Плёнка · ${metres.format(econ.totalMeters)} м × ${rub(econ.costPerM)}</span><b>${rub(econ.filmCost)}</b></div>
+      <div><span data-cost="pay">Работа мастера (${econ.masterPct}%)</span><b>${rub(econ.masterPay)}</b></div>
+      <div><span data-cost="supplies">Расходники</span><b>${rub(econ.cons)}</b></div>
+      <div><span data-cost="tax">Налог (${econ.taxPct}%)</span><b>${rub(econ.taxAmount)}</b></div>
       <div><span>Все расходы</span><b>${rub(econ.price-econ.profit)}</b></div>
     </div>`;
   }
@@ -3265,21 +3286,25 @@
     breakdown.innerHTML = isOwnerMode() && picked.length ? costLines(econ) : '';
     document.getElementById('btn-calc-to-order').disabled = !picked.length;
     document.getElementById('btn-calc-copy').disabled = !picked.length;
-    document.getElementById('calc-total-price').textContent = rub(total);
+    document.getElementById('calc-total-price').innerHTML = StudioMotion.figure(total,'money','quote');
     const marginEl = document.getElementById('calc-total-margin');
     const marginLbl = marginEl?.previousElementSibling;
     if (!isOwnerMode()) {
-      if (marginLbl) marginLbl.textContent = L.text('Срок работ');
+      if (marginLbl) { delete marginLbl.dataset.cost; marginLbl.textContent = L.text('Срок работ'); }
       if (marginEl) { marginEl.textContent = duration; marginEl.style.color = 'var(--ink)'; }
     } else {
-      if (marginLbl) marginLbl.textContent = L.text('Чистая маржа') + (total ? ' · '+econ.marginPct+'%' : '');
-      if (marginEl) { marginEl.textContent = rub(margin); marginEl.style.color = margin < 0 ? 'var(--fl-accent)' : 'var(--live)'; }
+      if (marginLbl) {
+        marginLbl.dataset.cost = total && margin>=0 ? 'margin' : '';
+        marginLbl.textContent = L.text('Чистая маржа') + (total ? ' · '+econ.marginPct+'%' : '');
+      }
+      if (marginEl) { marginEl.innerHTML = StudioMotion.figure(margin,'money','quoteMargin'); marginEl.style.color = margin < 0 ? 'var(--fl-accent)' : 'var(--live)'; }
     }
     document.getElementById('calc-film-info').textContent = L.ui`Расход плёнки: ${metres.format(totalMeters)} пог. м · Срок работ: ${duration}`;
     const stP = document.getElementById('calc-sticky-price');
     const stM = document.getElementById('calc-sticky-margin');
-    if (stP) stP.textContent = rub(total);
-    if (stM) stM.textContent = !isOwnerMode() ? duration : L.ui`Маржа ${rub(margin)}`;
+    if (stP) stP.innerHTML = StudioMotion.figure(total,'money','stickyQuote');
+    if (stM) stM.innerHTML = !isOwnerMode() ? duration : L.ui`Маржа ${StudioMotion.figure(margin,'money','stickyMargin')}`;
+    StudioMotion.play(document.getElementById('view-calc'));
 
     const carName = document.getElementById('calc-car-name').value.trim() || L.text('вашего автомобиля');
     const clientName = document.getElementById('calc-client-name').value.trim() || L.text('Добрый день');
@@ -3297,11 +3322,35 @@
     ].join('\n');
   }
 
-  // ── Analytics View (Talmo-style interactive charts + period switcher) ────
-  let finReportPeriod = 'month'; // 'day' | 'week' | 'month'
-  let finChartMetric = 'revenue'; // 'revenue' | 'profit' | 'film' | 'load'
-  let finChartWeeks = 6; // 6 | 12
-  let finSelectedBar = null;
+  let finReportPeriod = 'month';
+  const trend = {metric:'revenue', weeks:6, index:null, style:'line'};
+
+  function selectReport(page) {
+    if (!isOwnerMode()) return;
+    document.querySelectorAll('[data-report]').forEach(btn=>{
+      const active=btn.dataset.report===page;
+      btn.setAttribute('aria-pressed',String(active));
+      document.getElementById(btn.getAttribute('aria-controls')).hidden=!active;
+    });
+    if (page==='team') window.OPS_MODULE?.renderView?.('analytics');
+    else renderAnalytics();
+    const panel = document.getElementById(page==='team'?'manager-stats-panel':'finance-panel');
+    StudioMotion.enter(panel,'.report-hero,.report-kpi,.team-list,#fin-charts-section');
+  }
+
+  function renderTrend(animate=true) {
+    const mondayOffset=(new Date(Studio.day()).getUTCDay()+6)%7;
+    const starts=Array.from({length:trend.weeks+1},(_,i)=>Studio.day(new Date(),-mondayOffset-(trend.weeks-i)*7));
+    const weeks=starts.map((from,i)=>period(from,i===trend.weeks ? Studio.day() :
+      Studio.day(new Date(),-mondayOffset-(trend.weeks-i)*7+6)));
+    const chart = document.getElementById('fin-charts-section');
+    const draw = motion => ReportUI.weekly(chart,trend,starts.slice(1),weeks,patch=>{
+      Object.assign(trend,patch);
+      if (patch.weeks) renderTrend();
+      else draw(!('index' in patch));
+    },motion);
+    draw(animate);
+  }
 
   function buildRecentActivity(from, to) {
     const events = [];
@@ -3324,7 +3373,7 @@
           type: 'pay',
           orderId: o.id,
           title: o.carModel || L.text('Автомобиль'),
-          sub: L.ui`${o.clientName || L.text('Клиент')} · Оплата · ${fmtWhen(p.at)}`,
+          sub: L.ui`${L.display(o.clientName) || L.text('Клиент')} · Оплата · ${fmtWhen(p.at)}`,
           amountText: `+${rub(p.amount)}`,
           metaText: '',
         });
@@ -3363,13 +3412,13 @@
     const due = state.orders.reduce((sum, o) => sum + Studio.due(o), 0);
     const marginPct = stat.sales ? Math.round((stat.profit / stat.sales) * 100) : 0;
     const taxPct = Math.max(0, Math.min(50, Number(cfg.taxPct) || 0));
-    const curSym = L.sym;
     const planTarget = Number(cfg.planTarget) || 2500000;
     const planPct = Math.min(100, Math.round((monthStat.cash / Math.max(1, planTarget)) * 100));
     const deltaCash = prevStat.cash > 0 ? Math.round(((stat.cash - prevStat.cash) / prevStat.cash) * 100) : null;
 
     document.querySelectorAll('#fin-period-switch [data-fin-period]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.finPeriod === finReportPeriod);
+      btn.setAttribute('aria-pressed',String(btn.dataset.finPeriod === finReportPeriod));
       btn.onclick = () => {
         if (finReportPeriod === btn.dataset.finPeriod) return;
         finReportPeriod = btn.dataset.finPeriod;
@@ -3377,22 +3426,10 @@
       };
     });
 
-    const ordWord = (n) => {
-      if (L.english) return n===1?'day':'days';
-    const m10 = n % 10, m100 = n % 100;
-      if (m10 === 1 && m100 !== 11) return L.text('заказ');
-      if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return L.text('заказа');
-      return L.text('заказов');
-    };
-
     const bentoTop = document.getElementById('fin-bento-top');
     if (bentoTop) {
       const freeBays = Math.max(0, BAYS.length - busyBays);
       const bayPct = Math.round((busyBays / Math.max(1, BAYS.length)) * 100);
-      const deltaBadge = deltaCash !== null
-        ? `<span class="bento-delta ${deltaCash >= 0 ? 'is-up' : 'is-down'}">${deltaCash >= 0 ? '+' : ''}${deltaCash}% ${win.prevLabel}</span>`
-        : `<span class="bento-date-pill">${esc(win.dateBadge)}</span>`;
-
       const bayRowsHtml = BAYS.map((b) => {
         const occ = state.orders.find((o) => +o.bayId === b.id && Studio.active(o));
         if (occ) {
@@ -3416,59 +3453,10 @@
         `;
       }).join('');
 
-      bentoTop.innerHTML = L.ui`
-        <div class="panel bento-card bento-hero-cash">
-          <div class="bento-head">
-            <span class="bento-kicker">${esc(win.cashLabel)}</span>
-            ${deltaBadge}
-          </div>
-          <div class="bento-hero-row">
-            <div class="bento-hero-val mono">${rub(stat.cash)}</div>
-            <div class="bento-hero-note">${stat.count ? L.ui`Завершено ${stat.count} ${ordWord(stat.count)}` : L.ui`Период: ${esc(win.dateBadge)}`}</div>
-          </div>
-          <div class="bento-sub-strip">
-            <div class="bento-sub-cell">
-              <span>Маржа периода</span>
-              <strong class="mono" style="color:var(--live);">${rub(stat.profit)}</strong>
-              <em>${stat.sales ? L.ui`${marginPct}% от закрытых` : L.text('По закрытым авто')}</em>
-            </div>
-            <div class="bento-sub-cell">
-              <span>К оплате по всей воронке</span>
-              <strong class="mono">${rub(due)}</strong>
-              <em>${state.orders.length} ${ordWord(state.orders.length)} в базе</em>
-            </div>
-            <div class="bento-sub-cell">
-              <span>Фонд мастерам</span>
-              <strong class="mono">${rub(stat.masters)}</strong>
-              <em>${taxPct > 0 ? L.ui`Налог ${taxPct}%: ${rub(stat.tax)}` : L.text('Налог 0%')}</em>
-            </div>
-          </div>
-          <div class="bento-plan-foot">
-            <div class="bento-plan-head">
-              <div class="bento-plan-lbl">
-                <span>План месяца</span>
-                <strong class="mono">${planPct}%</strong>
-                <span class="bento-plan-amt mono">${rub(monthStat.cash)} / ${rub(planTarget)}</span>
-              </div>
-              <div class="bento-plan-controls">
-                <label class="bento-mini-inp">
-                  <span>Цель (${esc(curSym)})</span>
-                  <input id="inp-plan-target" class="input mono" type="number" step="0.01" value="${L.input(planTarget)}" />
-                </label>
-              </div>
-            </div>
-            <div class="bar-track" style="height:5px;margin:8px 0 10px;"><div class="bar-fill" style="width:${planPct}%;background:var(--live);"></div></div>
-            <div class="fin-tax-row">
-              <div class="fin-tax-lbl">Налог с выручки (%)</div>
-              <div class="fin-tax-controls">
-                ${[0, 6, 15, 20].map((v) => `<button type="button" class="btn btn-sm ${taxPct === v ? 'btn-primary' : 'btn-ghost'}" data-tax-preset="${v}">${v}%</button>`).join('')}
-                <input id="inp-tax-pct" class="input mono" type="number" min="0" max="50" step="1" value="${taxPct}" aria-label="Свой процент налога" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel bento-card bento-hero-ops">
+      bentoTop.innerHTML=ReportUI.finance({stat,win,deltaCash,monthStat,planTarget,planPct,due,taxPct,marginPct,
+        count:state.orders.length,open:bentoTop.querySelector('.report-settings')?.open});
+      const bayPanel=document.getElementById('fin-bays');
+      bayPanel.innerHTML = L.ui`
           <div class="bento-head">
             <span class="bento-kicker">Загрузка боксов сейчас</span>
             <span class="bento-status-pill ${freeBays ? 'is-free' : 'is-full'}">${freeBays ? L.ui`Свободно: ${freeBays}` : L.text('Все боксы заняты')}</span>
@@ -3479,22 +3467,11 @@
           </div>
           ${bayMeter(bayPct)}
           <div class="bento-bays-list">${bayRowsHtml}</div>
-          <div class="bento-sub-strip bento-sub-strip-2" style="margin-top:auto;">
-            <div class="bento-sub-cell">
-              <span>Закупка плёнки</span>
-              <strong class="mono" style="color:var(--danger);">${rub(stat.film)}</strong>
-              <em>${stat.meters.toFixed(1)} пог. м за период</em>
-            </div>
-            <div class="bento-sub-cell">
-              <span>Активных машин</span>
-              <strong class="mono">${state.orders.filter(o => Studio.accepted(o)&&!Studio.finished(o)).length}</strong>
-              <em>Всего в базе ${state.orders.length}</em>
-            </div>
-          </div>
-        </div>
-      `;
+          <div class="bay-report-foot"><span>Активных машин</span>
+            <strong>${state.orders.filter(o => Studio.accepted(o)&&!Studio.finished(o)).length}</strong>
+            <span>Всего в базе ${state.orders.length}</span></div>`;
 
-      bentoTop.querySelectorAll('[data-bento-order]').forEach((btn) => {
+      bayPanel.querySelectorAll('[data-bento-order]').forEach((btn) => {
         btn.onclick = () => openOrderDrawer(btn.dataset.bentoOrder);
       });
 
@@ -3573,187 +3550,7 @@
       });
     }
 
-    // Interactive Charts Panel (Area/Line + Weekly Bars)
-    const chartsSec = document.getElementById('fin-charts-section');
-    if (chartsSec) {
-      const nW = finChartWeeks;
-      const mondayOffset=(new Date(today).getUTCDay()+6)%7;
-      const starts=Array.from({length:nW},(_,i)=>Studio.day(new Date(),-mondayOffset-(nW-1-i)*7));
-      const weeks=starts.map((from,i)=>period(from,i===nW-1?today:Studio.day(new Date(),-mondayOffset-(nW-1-i)*7+6)));
-      const weekLabels=starts.map((day,i)=>i===nW-1?L.text('Тек.'):new Date(day).toLocaleDateString(L.locale,{day:'numeric',month:'short',timeZone:'UTC'}));
-      const metricsMeta = {
-        revenue: {
-          label:L.text('Поступления'),sub:L.text('Получено за неделю · пунктиром показана маржа завершённых заказов'),
-          color: '#f3f4f6',
-          secColor: '#3dd68c',
-          fmt: (v) => rub(v),
-          shortFmt: (v) => `${Math.round((v * L.rate) / 1000)}${L.english?'k':'к'}`,
-          primary:weeks.map(w=>w.cash),secondary:weeks.map(w=>w.profit)
-        },
-        profit: {
-          label:L.text('Маржа'),sub:L.text('По завершённым заказам · пунктиром показаны выплаты мастерам'),
-          color: '#3dd68c',
-          secColor: '#9da4b2',
-          fmt: (v) => rub(v),
-          shortFmt: (v) => `${Math.round((v * L.rate) / 1000)}${L.english?'k':'к'}`,
-          primary:weeks.map(w=>w.profit),secondary:weeks.map(w=>w.masters)
-        },
-        film: {
-          label: L.text('Расход плёнки'),
-          sub:L.text('Плёнка по завершённым заказам · пунктиром показаны обрезки'),
-          color: '#e63946',
-          secColor: '#f0b45a',
-          fmt: (v) => L.ui`${Number(v).toFixed(1)} м`,
-          shortFmt: (v) => L.ui`${Math.round(v)}м`,
-          primary:weeks.map(w=>w.meters),secondary:weeks.map(w=>w.waste)
-        },
-        load: {
-          label: L.text('Загрузка боксов'),
-          sub:L.text('Доля забронированных часов по записям · предыдущая неделя показана пунктиром'),
-          color: '#6cb4ff',
-          secColor: '#3dd68c',
-          fmt: (v) => `${Math.round(v)}%`,
-          shortFmt: (v) => `${Math.round(v)}%`,
-          primary:weeks.map(w=>w.load),secondary:weeks.map((_,i)=>weeks[i-1]?.load||0)
-        }
-      };
-
-      const curM = metricsMeta[finChartMetric] || metricsMeta.revenue;
-      const selIdx = (finSelectedBar !== null && finSelectedBar < nW) ? finSelectedBar : (nW - 1);
-      const selVal = curM.primary[selIdx];
-      const prevVal=curM.primary[Math.max(0,selIdx-1)];
-      const deltaPct=selIdx&&prevVal?Math.round((selVal-prevVal)/Math.abs(prevVal)*100):0;
-
-      // Distortion-free hybrid chart: HTML axes & round dots + non-scaling-stroke SVG paths
-      const W = 1000, H = 400;
-      const maxY = Math.max(1, ...curM.primary, ...curM.secondary) * 1.12;
-      const xPctAt = (i) => (nW === 1 ? 50 : 3.5 + (i / (nW - 1)) * 93);
-      const minY=Math.min(0,...curM.primary,...curM.secondary);
-      const yPctAt=v=>8+(1-(v-minY)/(maxY-minY))*84;
-      const xSvg = (i) => (xPctAt(i) / 100) * W;
-      const ySvg = (v) => (yPctAt(v) / 100) * H;
-
-      const buildSmoothPath = (arr) => arr.map((v, i) => {
-        const x = xSvg(i), y = ySvg(v);
-        if (i === 0) return `M ${x.toFixed(1)} ${y.toFixed(1)}`;
-        const px = xSvg(i - 1), py = ySvg(arr[i - 1]);
-        const cx = ((px + x) / 2).toFixed(1);
-        return `C ${cx} ${py.toFixed(1)}, ${cx} ${y.toFixed(1)}, ${x.toFixed(1)} ${y.toFixed(1)}`;
-      }).join(' ');
-
-      const linePath = buildSmoothPath(curM.primary);
-      const secPath = buildSmoothPath(curM.secondary);
-      const baseY = (92 / 100) * H;
-      const areaPath = `${linePath} L ${xSvg(nW - 1).toFixed(1)} ${baseY.toFixed(1)} L ${xSvg(0).toFixed(1)} ${baseY.toFixed(1)} Z`;
-
-      const yAxisHtml = [1, 0.5, 0].map((t) => {
-        const val = maxY * t;
-        const topPct = yPctAt(val);
-        return `<span class="fc-ylbl mono" style="top:${topPct.toFixed(2)}%;">${esc(curM.shortFmt(val))}</span>`;
-      }).join('');
-
-      const gridLinesHtml = [1, 0.5, 0].map((t) => {
-        const topPct = yPctAt(maxY * t);
-        return `<span class="fc-gridline" style="top:${topPct.toFixed(2)}%;"></span>`;
-      }).join('');
-
-      const dotsHtml = curM.primary.map((v, i) => {
-        const active = i === selIdx;
-        return `<button type="button" class="fc-pt ${active ? 'is-active' : ''}" data-fin-bar="${i}" style="left:${xPctAt(i).toFixed(2)}%;top:${yPctAt(v).toFixed(2)}%;--pt-color:${curM.color};" title="${esc(weekLabels[i])}: ${esc(curM.fmt(v))}" aria-label="${esc(weekLabels[i])}: ${esc(curM.fmt(v))}"></button>`;
-      }).join('');
-
-      const xLabelsHtml = weekLabels.map((lbl, i) => {
-        if (nW === 12 && i % 2 === 1 && i !== nW - 1) return '';
-        return `<span class="fc-xlbl ${i === selIdx ? 'is-active' : ''}" style="left:${xPctAt(i).toFixed(2)}%;">${esc(lbl)}</span>`;
-      }).join('');
-
-      const maxBar = Math.max(1, ...curM.primary);
-      const barsHtml = curM.primary.map((v, i) => {
-        const hPct=Math.min(100,Math.round(Math.abs(v)/maxBar*100));
-        const active = i === selIdx;
-        return `
-          <button type="button" class="fb-col ${active ? 'is-active' : ''}" data-fin-bar="${i}" title="${esc(weekLabels[i])}: ${esc(curM.fmt(v))}">
-            <span class="fb-val mono">${active ? esc(curM.shortFmt(v)) : ''}</span>
-            <span class="fb-bar-track">
-              <span class="fb-bar" style="height:${hPct}%;${active ? `background:${curM.color};` : ''}"></span>
-            </span>
-            <span class="fb-lbl">${esc(nW === 12 && i % 2 === 1 && !active ? '' : weekLabels[i])}</span>
-          </button>
-        `;
-      }).join('');
-
-      chartsSec.innerHTML = L.ui`
-        <div class="fin-charts-toolbar">
-          <div class="seg-pills fin-metric-tabs">
-            ${Object.entries(metricsMeta).map(([k, m]) => `<button type="button" class="seg-btn ${finChartMetric === k ? 'is-active' : ''}" data-fin-metric="${k}">${m.label}</button>`).join('')}
-          </div>
-          <div class="seg-pills">
-            <button type="button" class="seg-btn ${finChartWeeks === 6 ? 'is-active' : ''}" data-fin-weeks="6">6 нед</button>
-            <button type="button" class="seg-btn ${finChartWeeks === 12 ? 'is-active' : ''}" data-fin-weeks="12">12 нед</button>
-          </div>
-        </div>
-
-        <div class="fin-charts-grid">
-          <div class="panel fin-chart-card">
-            <div class="fc-head">
-              <div>
-                <div class="section-title" style="margin:0;">${esc(L.display(curM.label))}</div>
-                <div class="page-sub" style="margin:2px 0 0;">${esc(curM.sub)}</div>
-              </div>
-              <div class="fc-readout">
-                <strong class="mono">${esc(curM.fmt(selVal))}</strong>
-                <span class="${deltaPct >= 0 ? 'is-up' : 'is-down'}">${esc(weekLabels[selIdx])} · ${deltaPct >= 0 ? '+' : ''}${deltaPct}%</span>
-              </div>
-            </div>
-            <div class="fc-chart-box" role="img" aria-label="${esc(L.display(curM.label))}">
-              <div class="fc-yaxis">${yAxisHtml}</div>
-              <div class="fc-plot-col">
-                <div class="fc-plot-area">
-                  ${gridLinesHtml}
-                  <svg class="fc-svg-layer" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="fcAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="${curM.color}" stop-opacity="0.22"/>
-                        <stop offset="100%" stop-color="${curM.color}" stop-opacity="0.01"/>
-                      </linearGradient>
-                    </defs>
-                    <path d="${areaPath}" fill="url(#fcAreaGrad)"/>
-                    <path d="${secPath}" fill="none" stroke="${curM.secColor}" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.65" vector-effect="non-scaling-stroke"/>
-                    <path d="${linePath}" fill="none" stroke="${curM.color}" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-                  </svg>
-                  ${dotsHtml}
-                </div>
-                <div class="fc-xaxis">${xLabelsHtml}</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel fin-chart-card">
-            <div class="fc-head">
-              <div>
-                <div class="section-title" style="margin:0;">По неделям</div>
-                <div class="page-sub" style="margin:2px 0 0;">Нажмите на столбец для детализации</div>
-              </div>
-              <div class="fc-readout">
-                <strong class="mono">${esc(curM.fmt(selVal))}</strong>
-                <span>${esc(weekLabels[selIdx])}</span>
-              </div>
-            </div>
-            <div class="fb-bars">${barsHtml}</div>
-          </div>
-        </div>
-      `;
-
-      chartsSec.querySelectorAll('[data-fin-metric]').forEach((b) => {
-        b.onclick = () => { finChartMetric = b.dataset.finMetric; renderAnalytics(); };
-      });
-      chartsSec.querySelectorAll('[data-fin-weeks]').forEach((b) => {
-        b.onclick = () => { finChartWeeks = Number(b.dataset.finWeeks) || 6; finSelectedBar = null; renderAnalytics(); };
-      });
-      chartsSec.querySelectorAll('[data-fin-bar]').forEach((el) => {
-        el.onclick = () => { finSelectedBar = Number(el.dataset.finBar); renderAnalytics(); };
-      });
-    }
+    renderTrend();
 
     const groups = { 'Полиуретан PPF': 0, 'Полировка / Керамика': 0, 'Шумоизоляция / Тонировка': 0, 'Антихром / Прочее': 0 };
     state.orders.forEach((o) => {
@@ -3763,12 +3560,9 @@
       else if (txt.includes('шумоиз') || txt.includes('тониров')) groups['Шумоизоляция / Тонировка'] += Number(o.price) || 0;
       else groups['Антихром / Прочее'] += Number(o.price) || 0;
     });
-    const maxG = Math.max(1, ...Object.values(groups));
-    document.getElementById('fin-services-bars').innerHTML = Object.entries(groups)
-      .map(([k, v]) => `<div class="bar-row"><div class="bar-row-top"><span>${esc(L.display(k))}</span><strong class="mono">${rub(v)}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((v / maxG) * 100)}%"></div></div></div>`)
-      .join('');
+    document.getElementById('fin-services-bars').innerHTML = ReportUI.services(groups);
 
-    const byMaster = {};
+    const byMaster = Object.create(null);
     state.orders.forEach((o) => {
       const m = o.masterName || 'Не назначен';
       if (!byMaster[m]) byMaster[m] = { rev: 0, pay: 0, cnt: 0 };
@@ -3779,8 +3573,12 @@
     const maxM = Math.max(1, ...Object.values(byMaster).map((x) => x.rev));
     document.getElementById('fin-masters-bars').innerHTML = Object.entries(byMaster)
       .sort((a, b) => b[1].rev - a[1].rev)
-      .map(([m, d]) => L.ui`<div class="bar-row"><div class="bar-row-top"><span>${esc(L.staffName(m))} (${d.cnt} авто)</span><span class="mono"><strong>${rub(d.rev)}</strong> · выплата ${rub(d.pay)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((d.rev / maxM) * 100)}%;background:var(--live);"></div></div></div>`)
-      .join('');
+      .map(([m,d]) => `<div class="pay-line">
+        <div><b>${esc(L.staffName(m))}</b><strong>${rub(d.rev)}</strong></div>
+        <span class="report-track" aria-hidden="true"><i style="width:${Math.round(d.rev/maxM*100)}%"></i></span>
+        <small>${d.cnt} ${L.english && d.cnt===1 ? 'car' : L.text('авто')} <span>${L.text('Выплата')} ${rub(d.pay)}</span></small>
+      </div>`).join('') || L.ui('<p class="page-sub">Нет данных</p>');
+    StudioMotion.play(document.getElementById('finance-panel'));
   }
 
   // ── Integrations View ────────────────────────────────────────────────────
@@ -3963,8 +3761,9 @@
       });
       const open = breakdown.querySelector('details')?.open;
       breakdown.innerHTML = econ.price ? L.ui`<details class="cost-fold" ${open?'open':''}>
-        <summary><span>Маржа</span><strong>${rub(econ.profit)} · ${econ.marginPct}%</strong></summary>
+        <summary><span data-cost="margin">Маржа</span><strong>${StudioMotion.figure(econ.profit,'money','intakeMargin')} · ${econ.marginPct}%</strong></summary>
         ${costLines(econ)}</details>` : '';
+      StudioMotion.play(breakdown);
     }
     function chooseRoll() {
       if (!manualRoll) fields.rollId.value = suggestedRoll(Number(fields.filmMeters.value))?.id || '';
@@ -4078,6 +3877,7 @@
   }
 
   function switchView(viewId) {
+    if(viewId==='analytics' && !isOwnerMode()) return;
     if(isManagerMode()&&viewId!=='inbox')viewId='inbox';
     if(viewId==='orders')selectBoard();
     else {
@@ -4100,11 +3900,12 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (viewId === 'schedule') renderBaySchedule();
     if (viewId === 'rolls') renderRolls();
-    if (viewId === 'analytics') renderAnalytics();
+    if (viewId === 'analytics' && !document.getElementById('finance-panel').hidden) renderAnalytics();
     if (viewId === 'calc') renderCalculator();
     if (viewId === 'clients') renderClients();
     if (viewId === 'integrations') renderIntegrations();
     window.OPS_MODULE?.renderView?.(viewId);
+    StudioMotion.enter(target,'.ov-hero,.ov-plot,.ov-metric,.job-row,.loyalty-shell .kpi-card,.slot-date,.bay-day,.roll-card,.client-card,.svc-item,.report-hero,.report-kpi,#fin-charts-section,.team-list,.chat-item,.int-grid>.panel,.security-grid>.panel');
   }
 
   function renderAll() {
@@ -4117,7 +3918,7 @@
     renderRolls();
     renderClients();
     renderCalculator();
-    renderAnalytics();
+    if (activeView==='analytics' && !document.getElementById('finance-panel').hidden) renderAnalytics();
     renderIntegrations();
   }
 
@@ -4147,6 +3948,7 @@
     },60000);
     document.body.dataset.activeView = activeView;
     renderAll();
+    StudioMotion.enter(document.querySelector('.view.active'),'.ov-hero,.ov-metric,.job-row');
     loadChannels();
 
     const toggleMobileSidebar = (force) => {
@@ -4162,6 +3964,9 @@
     });
     document.querySelectorAll('.mob-tab[data-mob-view]').forEach((btn) => {
       btn.onclick = () => switchView(btn.dataset.mobView);
+    });
+    document.querySelectorAll('[data-report]').forEach(btn=>btn.onclick=()=>{
+      if (btn.getAttribute('aria-pressed')!=='true') selectReport(btn.dataset.report);
     });
     const moreBtn = document.getElementById('mob-tab-more');
     if (moreBtn) moreBtn.onclick = () => toggleMobileSidebar();
@@ -4362,6 +4167,13 @@
     document.getElementById('tracker-modal').onclick = (e) => { if (e.target.id === 'tracker-modal') document.getElementById('tracker-modal').classList.remove('open'); };
 
     let trackId=new URLSearchParams(location.search).get('track');
+    const isReportLink=()=>['#finances','#team-stats'].includes(location.hash);
+    let reportLink=isReportLink() && !trackId;
+    window.addEventListener('hashchange',()=>{
+      if (!isReportLink() || !isOwnerMode()) return;
+      if (activeView!=='analytics') switchView('analytics');
+      selectReport(location.hash==='#team-stats'?'team':'finance');
+    });
 
     // Bridge for ops-module.js (Avito/MAX/WABA chats, Megafon VATS, Loyalty, Security)
     window.CRM_BRIDGE = {
@@ -4422,9 +4234,6 @@
       },
       getMaster:()=>activeMasterName,
       setTeam(staff,demo){
-        document.querySelectorAll('#btn-daily-tg-fin').forEach(button=>{
-          button.textContent=L.text('Скопировать отчёт');
-        });
         if(demo){cfg.aiConnected=false;cfg.b24Connected=false;cfg.tgConnected=false;cfg.tgServerMode=false;cfg.tgToken='';cfg.b24Webhook='';cfg.aiKey=''}else{
           MASTERS_LIST.splice(0,MASTERS_LIST.length,...staff.filter(s=>s.role==='master'&&s.active).map(s=>s.name));
         }
@@ -4454,6 +4263,13 @@
           cfg.taxPct=Number(options.taxPct)||0;
         }
         renderAll();
+        if(reportLink){
+          reportLink=false;
+          if(isOwnerMode() && activeView==='pipeline'){
+            switchView('analytics');
+            if(location.hash==='#team-stats')selectReport('team');
+          }
+        }
         if(trackId){const tracked=state.orders.find(o=>o.id===trackId);if(tracked)openTrackerModal(tracked);trackId=null}
         if(activeOrderId){
           const current=state.orders.find(o=>o.id===activeOrderId);

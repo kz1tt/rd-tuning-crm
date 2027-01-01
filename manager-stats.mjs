@@ -10,7 +10,7 @@ export function workingMinutes(start,end,zone='Europe/Moscow'){
 }
 const isIncoming=m=>m.dir==='in'&&!['system','deleted'].includes(m.providerType);
 const isAnswer=m=>m.dir==='out'&&!['failed'].includes(m.status);
-export function managerStats(store,{from,to,channel='all',zone='Europe/Moscow',now=Date.now()}){
+export function managerReport(store,{from,to,channel='all',zone='Europe/Moscow',now=Date.now()}){
   const dayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'});
   const inPeriod=ms=>Number.isFinite(ms)&&ms<=now&&dayFmt.format(ms)>=from&&dayFmt.format(ms)<=to;
   const rows=new Map();
@@ -52,7 +52,25 @@ export function managerStats(store,{from,to,channel='all',zone='Europe/Moscow',n
     if(c.status==='missed')r.missed++;
     else if(Number(c.durationSec)>0)r.accepted++;
   }
-  return [...rows.values()].map(r=>({id:r.id,name:r.name,role:r.role,handled:r.handled.size,unanswered:r.unanswered.size,
+  // Multiple people can answer the same chat. Count that conversation once
+  // in the team total, and average the original response samples before rounding.
+  const team={handled:new Set(),unanswered:new Set(),booked:new Set(),responses:[],accepted:0,missed:0};
+  const metrics=r=>({
+    handled:r.handled.size,unanswered:r.unanswered.size,booked:r.booked.size,
+    conversion:r.handled.size?Math.round(r.booked.size*100/r.handled.size):null,
     avgMinutes:r.responses.length?Math.round(r.responses.reduce((a,b)=>a+b,0)/r.responses.length):null,
-    samples:r.responses.length,booked:r.booked.size,conversion:r.handled.size?Math.round(r.booked.size*100/r.handled.size):null,accepted:r.accepted,missed:r.missed}));
+    samples:r.responses.length,accepted:r.accepted,missed:r.missed
+  });
+  const staffRows=[...rows.values()].map(r=>{
+    for(const key of ['handled','unanswered','booked'])for(const id of r[key])team[key].add(id);
+    for(const duration of r.responses)team.responses.push(duration);
+    team.accepted+=r.accepted;
+    team.missed+=r.missed;
+    return {id:r.id,name:r.name,role:r.role,...metrics(r)};
+  });
+  return {rows:staffRows,summary:metrics(team)};
+}
+
+export function managerStats(store,options){
+  return managerReport(store,options).rows;
 }

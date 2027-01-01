@@ -1,0 +1,304 @@
+// Small presentation helpers shared by the CRM. Keep final values in the DOM
+// so copying, accessibility and calculations never depend on animation frames.
+const StudioMotion = (() => {
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previous = new Map();
+  const format = (n, kind) => kind === 'money' ? L.money(n) : Math.round(n) + (kind === 'percent' ? '%' : '');
+
+  function figure(n, kind = 'count', key = '') {
+    if (n == null) return '—';
+    const value = Number(n) || 0;
+    return `<span class="figure" data-number="${value}" data-unit="${kind}" data-counter="${key}"><span>${format(value,kind)}</span></span>`;
+  }
+
+  function play(root) {
+    if (!root || reduced() || document.hidden || !root.getClientRects().length) return;
+    const items = [];
+    for (const el of root.querySelectorAll('.figure:not([data-played])')) {
+      if (!el.getClientRects().length) continue;
+      const {number, unit, counter} = el.dataset;
+      const to = Number(number), from = counter ? previous.get(counter) || 0 : 0;
+      if (counter) previous.set(counter, to);
+      el.dataset.played = '1';
+      if (from !== to) items.push({el, from, to, unit});
+    }
+    if (!items.length) return;
+    const start = performance.now();
+    function tick(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 440));
+      const done = t >= 1 || document.hidden || reduced();
+      let active = false;
+      for (const {el,from,to,unit} of items) {
+        if (!el.isConnected) continue;
+        if (done) { delete el.dataset.frame; continue; }
+        active = true;
+        const value = from + (to - from) * (1 - (1-t)**3);
+        // Keep the precision stable while counting whole dollars.
+        el.dataset.frame = unit==='money' && Number.isInteger(L.input(to))
+          ? L.money(Math.round(value * L.rate) / L.rate) : format(value,unit);
+      }
+      if (active) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function enter(root, selector) {
+    if (!root || reduced() || !root.animate) return;
+    const cards = [...root.querySelectorAll(selector)].filter(el => el.getClientRects().length);
+    cards.slice(0, 10).forEach((el,i) => el.animate([
+      {opacity:.25, transform:'translateY(9px) scale(.993)'},
+      {opacity:1, transform:'none'}
+    ], {duration:315,delay:Math.min(i*31,155),easing:'cubic-bezier(.16,.84,.23,1)',fill:'backwards'}));
+    play(root);
+  }
+
+  function moveCard(el, before) {
+    if (!el || !before || reduced() || !el.animate) return;
+    const after=el.getBoundingClientRect();
+    el.animate([{transform:`translate(${before.left-after.left}px,${before.top-after.top}px) scale(.96)`},
+      {transform:'none'}],{duration:320,easing:'cubic-bezier(.2,.8,.25,1)'});
+  }
+  return {figure, play, enter, moveCard};
+})();
+
+const ReportUI = (() => {
+  const text = L.text;
+  const {figure} = StudioMotion;
+  const icons = {
+    trend:'M3 17l7-7 4 4 7-8m-7 0h7v7',
+    bar:'M5 20v-7m7 7V4m7 16V9',
+    wallet:'M20 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15V6ZM3 8V6a2 2 0 0 1 2-2l11-2v4m5 5h-5a2 2 0 0 0 0 4h5z',
+    staff:'M14 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m6-9a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7-8a4 4 0 0 1 0 8m6 9v-2a4 4 0 0 0-3-4',
+    film:'M2 12a5 8 0 1 0 10 0 5 8 0 1 0-10 0m5-3v6M7 4h10a5 8 0 0 1 0 16H7',
+    phone:'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2Z',
+    time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+    chat:'M20 14a4 4 0 0 1-4 4H9l-5 3v-4a4 4 0 0 1-2-3V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM7 9h8m-8 4h5',
+    chevron:'M6 9l6 6 6-6',
+    sliders:'M3 7h9m4 0h5M3 17h4m4 0h10M12 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+  };
+  function icon(key) {
+    return `<svg class="report-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`;
+  }
+
+  function ring(percent, label) {
+    const value = Math.max(0, Math.min(100, percent || 0));
+    return `<div class="report-ring"><svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="44"/><circle class="progress-arc" cx="50" cy="50" r="44" pathLength="100"
+        stroke-dasharray="100" stroke-dashoffset="${100-value}" stroke-linecap="${value?'round':'butt'}"/>
+      </svg><div><b>${figure(percent,'percent')}</b><small>${label}</small></div></div>`;
+  }
+
+  function kpi(label, amount, symbol, note = '') {
+    return `<div class="report-kpi report-${symbol}"><span>${icon(symbol)}${label}</span>
+      <strong>${amount}</strong>${note?`<small>${note}</small>`:''}</div>`;
+  }
+
+  function finance({stat, win, deltaCash, monthStat, planTarget, planPct, due, taxPct, marginPct, count, open}) {
+    const comparison = deltaCash === null ? '' :
+      `<span class="report-delta">${deltaCash>0?'+':''}${deltaCash}% ${win.prevLabel}</span>`;
+    const closed = stat.sales ? `${marginPct}% ${text('от выручки')}` : text('По закрытым авто');
+    return `<section class="report-hero finance-hero">
+      <div class="report-hero-body"><div class="report-total">
+        <h2>${win.cashLabel}</h2><strong>${figure(stat.cash,'money','cash')}</strong>
+        <div class="report-date">${win.dateBadge} ${comparison}</div>
+      </div>${ring(planPct,text('План'))}</div>
+      <details class="report-settings" ${open?'open':''}>
+        <summary><span>${text('План месяца')}</span><b>${L.money(monthStat.cash)} / ${L.money(planTarget)}</b>
+          ${icon('sliders')}</summary>
+        <div class="report-fields">
+          <label>${text('Цель (')}${L.sym})<input id="inp-plan-target" class="input" type="number" step="0.01" value="${L.input(planTarget)}"></label>
+          <div class="tax-options"><span>${text('Налог с выручки (%)')} · <b>${L.money(stat.tax)}</b></span>
+            <div>${[0,6,15,20].map(v=>`<button type="button" aria-pressed="${v===taxPct}" data-tax-preset="${v}">${v}%</button>`).join('')}
+            <input id="inp-tax-pct" class="input" type="number" min="0" max="50" step="1" value="${taxPct}" aria-label="${text('Свой процент налога')}"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+    <div class="report-kpis">
+      ${kpi(text('Маржа периода'),figure(stat.profit,'money','profit'),'trend',closed)}
+      ${kpi(text('Остаток к оплате'),figure(due,'money','due'), 'wallet',text('Все заказы')+' · '+count)}
+      ${kpi(text('Фонд мастерам'),figure(stat.masters,'money','masters'),'staff',text('Завершено')+' · '+stat.count)}
+      ${kpi(text('Закупка плёнки'),figure(stat.film,'money','film'),'film',stat.meters.toLocaleString(L.locale,{maximumFractionDigits:2})+' '+text('пог. м за период'))}
+    </div>`;
+  }
+
+  function duration(n) {
+    if(n == null) return '—';
+    const min = text('мин');
+    return n<60 ? n+' '+min : Math.floor(n/60)+(L.english?' h':' ч')+(n%60?' '+n%60+' '+min:'');
+  }
+
+  function rate(r, calls) {
+    const count=r.accepted+r.missed;
+    return calls ? (count ? Math.round(r.accepted/count*100) : null) : r.conversion;
+  }
+
+  function team(summary, rows, channel, esc, expanded) {
+    const calls = channel === 'calls', hasCalls = calls || channel === 'all';
+    const metrics = r => calls
+      ? [[text('Принято звонков'),r.accepted],[text('Пропущено'),r.missed]]
+      : [[text('Обработано'),r.handled],[text('Записались'),r.booked],[text('Без ответа'),r.unanswered],[text('Первый ответ'),duration(r.avgMinutes)],
+        ...(hasCalls?[[text('Принято звонков'),r.accepted],[text('Пропущено'),r.missed]]:[])];
+    const total = calls ? summary.accepted + summary.missed : summary.handled;
+    const result = calls ? summary.accepted : summary.booked;
+    const label = calls ? text('Принято звонков') : text('Конверсия в запись');
+    const share = rate(summary,calls);
+    const top = `<div class="team-overview">
+      <section class="report-hero team-hero">
+        <div class="report-hero-body">
+          <div class="report-total">
+            <h2>${label}</h2>
+            <strong>${figure(result)} <span>${text('из')} ${figure(total)}</span></strong>
+            <small>${calls?text('Входящие звонки'):text('Из обработанных диалогов')}</small>
+          </div>
+          ${ring(share,calls ? text('Принято') : text('Записались'))}
+        </div>
+      </section>
+      <div class="report-kpis">
+        ${calls?'':kpi(text('Первый ответ'),duration(summary.avgMinutes),'time')+kpi(text('Без ответа'),figure(summary.unanswered),'chat')}
+        ${hasCalls ? kpi(text('Принято звонков'),figure(summary.accepted),'phone')+kpi(text('Пропущено'),figure(summary.missed),'time') : ''}
+      </div>
+    </div>`;
+    const cards = rows.map(r=>{
+      const pct = rate(r,calls);
+      const name = L.staffName(r.name);
+      const initials = r.id === 'unassigned' ? '?' : name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase();
+      const quiet = calls ? !(r.accepted+r.missed) : !r.handled;
+      const sub = calls ? `${text('Принято')} ${r.accepted} · ${text('Пропущено')} ${r.missed}` :
+        !quiet ? `${text('Обработано')} ${r.handled} · ${text('Записались')} ${r.booked}` :
+          r.unanswered ? text('Без ответа')+' · '+r.unanswered : hasCalls && (r.accepted+r.missed)
+            ? text('Звонки')+' · '+(r.accepted+r.missed) : text('Нет данных за период');
+      return `<details class="team-person" data-staff-id="${esc(r.id)}" ${expanded.has(r.id)?'open':''}>
+        <summary><span class="report-avatar" aria-hidden="true">${esc(initials)}</span>
+          <span class="team-info"><b>${esc(name)}</b><small>${sub}</small>
+            ${pct==null?'':`<span class="report-track" aria-hidden="true"><i style="width:${pct}%"></i></span>`}</span>
+          <strong>${figure(pct,'percent')}</strong>${icon('chevron')}
+        </summary>
+        <dl>${metrics(r).map(([label,v])=>`<div><dt>${label}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      </details>`;
+    }).join('');
+    return top + `<section class="report-card team-list"><h2>${text('По сотрудникам')}</h2>${cards}</section>`;
+  }
+
+  // Scale both series together, including zero and losses. Avoid false growth
+  // indicators when there is no non-zero previous period.
+  function scale(values) {
+    const low = Math.min(0,...values), high = Math.max(0,...values);
+    if (!high && !low) return {low:0,high:1,ticks:[0]};
+    const rough = (high-low) / 3;
+    const power = 10 ** Math.floor(Math.log10(rough));
+    const step = ([1,2,2.5,5,10].find(n=>n*power>=rough) || 10) * power;
+    const start=Math.floor(low/step), end=Math.ceil(high/step);
+    return {low:start*step,high:end*step,ticks:Array.from({length:end-start+1},(_,i)=>(i+start)*step)};
+  }
+
+  function weekly(root, state, starts, weeks, onChange, animate=true) {
+    const metrics = {
+      revenue:[text('Поступления'),text('Маржа'),'cash','profit','money'],
+      profit:[text('Маржа'),text('Фонд мастерам'),'profit','masters','money'],
+      film:[text('Расход плёнки'),text('Обрезки'),'meters','waste','meters'],
+      load:[text('Загрузка боксов'),text('Предыдущая неделя'),'load','previous','percent']
+    };
+    const short = {revenue:text('Оплаты'),profit:text('Маржа'),film:text('Плёнка'),load:text('Боксы')};
+    const {metric, style, index} = state;
+    const [label,other,key1,key2,unit] = metrics[metric];
+    // The extra leading week supplies the comparison at the left edge.
+    const primary = weeks.slice(1).map(w=>w[key1]);
+    const secondary = weeks.slice(1).map((w,i)=>key2==='previous'?weeks[i].load:w[key2]);
+    const size = primary.length;
+    const selected = index ?? size-1, prev = weeks[selected][key1];
+    const value = primary[selected], change = prev ? Math.round((value-prev) / Math.abs(prev)*100) : null;
+    const fmt = n => unit==='money' ? L.money(n) : n.toLocaleString(L.locale,{maximumFractionDigits:2})+(unit==='percent'?'%':text(' м'));
+    const compact = new Intl.NumberFormat(L.locale,{notation:'compact',maximumFractionDigits:2});
+    const {low,high,ticks} = scale([...primary,...secondary]);
+    const y = v => (high-v)/(high-low)*100;
+    const x = i => (i+.5)*100/size;
+    const path = series=>series.map((v,i)=>{
+      if(!i) return `M ${x(i)} ${y(v)}`;
+      const mid = (x(i)+x(i-1))/2;
+      return `C ${mid} ${y(series[i-1])} ${mid} ${y(v)} ${x(i)} ${y(v)}`;
+    }).join(' ');
+    const date = day=>new Date(day).toLocaleDateString(L.locale,{day:'numeric', month:'short', timeZone:'UTC'});
+    const labels = starts.map(date);
+    const line = path(primary);
+    const plot = style==='line' ?
+      `<svg class="trend-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="trend-gradient" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stop-color="var(--plot-main)" stop-opacity=".24"/>
+          <stop offset="100%" stop-color="var(--plot-main)" stop-opacity=".01"/>
+        </linearGradient></defs>
+        <path d="${line} L ${x(size-1)} ${y(0)} L ${x(0)} ${y(0)} Z" fill="url(#trend-gradient)"/>
+        <path d="${path(secondary)}" fill="none" stroke="var(--plot-second)" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+        <path d="${line}" fill="none" stroke="var(--plot-main)" stroke-width="2.7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>` : '';
+    const bar = v => `<i style="top:${Math.min(y(v),y(0))}%;height:${Math.abs(y(v)-y(0))}%;transform-origin:${v<0?'top':'bottom'}"></i>`;
+    const pick = (attr,id,title,active,body=title) => `<button type="button" data-fin-${attr}="${id}" aria-pressed="${active}" aria-label="${title}">${body}</button>`;
+    const info = i => `${labels[i]} · ${label} ${fmt(primary[i])} · ${other} ${fmt(secondary[i])}`;
+    const focus = document.activeElement;
+    const activeAttribute = root.contains(focus) ? [...focus.attributes].find(a=>a.name.startsWith('data-fin-')) : null;
+    root.innerHTML = `<div class="trend-head"><h2>${text('По неделям')}</h2>
+      <div class="trend-switch" role="group" aria-label="${text('Период графика')}">
+        ${[6,12].map(n=>pick('weeks',n,text(n+' нед'),size===n)).join('')}
+      </div>
+      <div class="trend-switch" role="group" aria-label="${text('Вид графика')}">
+        ${pick('style','line',text('Линии'),style==='line',icon('trend'))}
+        ${pick('style','bars',text('Столбцы'),style==='bars',icon('bar'))}
+      </div></div>
+      <div class="trend-metrics" role="group" aria-label="${text('Показатель')}">
+        ${Object.entries(metrics).map(([id,[title]])=>pick('metric',id,title,id===metric,`<span>${title}</span><span>${short[id]}</span>`)).join('')}
+      </div>
+      <div class="trend-totals" aria-live="polite">
+        <div><small>${text('Неделя с')} ${labels[selected]}</small><strong>${unit==='meters' ? fmt(value) : figure(value,unit,'week-'+metric)}</strong></div>
+        <div>${change == null ? '' : `<span class="trend-change ${change<0?'negative':''}">${change>0?'+':''}${change}%</span>`}
+          <small>${other} · <b>${fmt(secondary[selected])}</b></small></div>
+      </div>
+      <div class="trend-plot ${animate?'is-drawing':''}" data-style="${style}" data-size="${size}">
+        ${ticks.map(tick=>`<div aria-hidden="true" class="trend-rule ${tick===0?'baseline':''}" style="top:${y(tick)}%"><span>${compact.format(unit==='money'?L.input(tick):tick)}${unit==='percent'?'%':''}</span></div>`).join('')}
+        ${plot}
+        <div class="trend-hit" role="group" aria-label="${label}">
+          ${primary.map((v,i)=>pick('bar',i,info(i),i===selected,
+            `${style==='line'?`<i style="top:${y(v)}%"></i>`:bar(v)+bar(secondary[i])}
+            <span>${labels[i]}</span>`)).join('')}
+        </div>
+      </div>
+      <div class="trend-key"><span>${label}</span><span>${other}</span></div>`;
+    root.onclick = e=>{
+      const btn=e.target.closest('button');
+      if(!btn || btn.getAttribute('aria-pressed')==='true')return;
+      const d=btn.dataset;
+      onChange(d.finWeeks?{weeks:+d.finWeeks,index:null}:d.finMetric?{metric:d.finMetric}:
+        d.finStyle?{style:d.finStyle}:{index:+d.finBar});
+    };
+    if(activeAttribute)root.querySelector(`[${activeAttribute.name}="${activeAttribute.value}"]`)?.focus({preventScroll:true});
+    StudioMotion.play(root);
+  }
+
+  function services(groups) {
+    const entries = Object.entries(groups);
+    const sum = entries.reduce((acc,[,v])=>acc+v,0);
+    let offset=0;
+    const arcs = entries.map(([,v],i)=>{
+      if(!v || !sum)return '';
+      const width=v/sum*100;
+      const circle=`<circle class="mix-${i}" cx="50" cy="50" r="42" pathLength="100" stroke="var(--mix)" stroke-dasharray="${width} 100" stroke-dashoffset="-${offset}"/>`;
+      offset+=width;
+      return circle;
+    }).join('');
+    return `<div class="service-mix"><div class="service-total">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" stroke="var(--surface-3)"/>${arcs}</svg>
+      <div><small>${text('Все заказы')}</small><strong>${figure(sum,'money')}</strong></div>
+      </div><div>${entries.map(([key,v],i)=>`<div class="service-item mix-${i}"><i></i>
+        <span>${text(key)}</span><b>${L.money(v)}</b></div>`).join('')}</div></div>`;
+  }
+
+  // The colored costs and retained margin add up to the order price.
+  // For a loss we only show the numeric breakdown: costs exceed the available width.
+  function costBar(econ, bonus=0) {
+    if (!(econ.price>0) || econ.profit<0) return '';
+    const parts = {film:econ.filmCost, pay:econ.masterPay, supplies:econ.cons,
+      tax:econ.taxAmount, bonus, margin:econ.profit};
+    return `<span class="cost-bar" aria-hidden="true">${Object.entries(parts).filter(([,n])=>n>0)
+      .map(([key,n])=>`<i data-cost="${key}" style="flex:${n/econ.price}"></i>`).join('')}</span>`;
+  }
+  return {finance, team, services, weekly, scale, duration, rate, costBar};
+})();

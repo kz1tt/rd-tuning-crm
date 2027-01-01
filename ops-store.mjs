@@ -1,5 +1,5 @@
 import {seedPublicInbox} from './demo-chat-seed.mjs';
-import {managerStats} from './manager-stats.mjs';
+import {managerReport} from './manager-stats.mjs';
 import {searchClients} from './client-search.mjs';
 import {settle, expire, transact} from './loyalty.mjs';
 import fs from 'node:fs';
@@ -1107,8 +1107,8 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const from=urlObj.searchParams.get('from')||Studio.day(new Date(),-6),to=urlObj.searchParams.get('to')||Studio.day(),channel=urlObj.searchParams.get('channel')||'all';
     const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
     if(!valid(from)||!valid(to)||from>to||Date.parse(to)-Date.parse(from)>366*86400000||!['all','vk','avito','max','whatsapp','calls'].includes(channel))return jsonOut(res,422,{ok:false,error:'Проверьте период и канал.'});
-    const rows=managerStats(store,{from,to,channel,zone:timeZone});storage.releaseReads(store.chats);
-    return jsonOut(res,200,{ok:true,rows});
+    const report=managerReport(store,{from,to,channel,zone:timeZone});storage.releaseReads(store.chats);
+    return jsonOut(res,200,{ok:true,...report});
   }
 
   const workflowMatch=pathname.match(/^\/api\/ops\/chats\/([^/]+)\/workflow$/);

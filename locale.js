@@ -1,6 +1,47 @@
 /* Only translate UI copy and known fixtures. Order data and amounts stay in their original units. */
 const L = (() => {
   const en = {
+    "Статистика команды": "Team stats",
+    "Не определён": "Unassigned",
+    "Не определен": "Unassigned",
+    "Отключено": "Disabled",
+    "Ждём подтверждения ВК": "Waiting for VK confirmation",
+    "Адрес подтверждён": "Address confirmed",
+    "План": "Target",
+    "от выручки": "of sales",
+    "Обрезки": "Offcuts",
+    "Оплаты": "Payments",
+    "Предыдущая неделя": "Previous week",
+    "Период графика": "Chart range",
+    "Вид графика": "Chart style",
+    "Линии": "Line chart",
+    "Столбцы": "Bar chart",
+    "Показатель": "Metric",
+    "Неделя с": "Week of",
+    "Конверсия в запись": "Booking conversion",
+    "Принято": "Answered",
+    "Входящие звонки": "Incoming calls",
+    "Из обработанных диалогов": "Chats turned into bookings",
+    "По сотрудникам": "By team member",
+    "Сотрудник": "Employee",
+    "Как считаются показатели": "How metrics are calculated",
+    "В общей конверсии каждый обработанный диалог учитывается один раз.": "Team conversion counts each handled chat once, even if several people replied.",
+    "Статистика доступна только владельцу.": "Only the owner can view these statistics.",
+    "Проверьте период и канал.": "Check the date range and channel.",
+    "Система бэкапа": "Backup service",
+    "Авторизация": "Authentication",
+    "Ответ в чате Авито (Дмитрий К.)": "Avito chat reply (Dmitry K.)",
+    "Связал диалог с карточкой клиента": "Linked chat to customer profile",
+    "ВК отключён": "VK disconnected",
+    "Запросил исходящий звонок ВАТС": "Requested an outbound PBX call",
+    "Обновил настройки ВАТС МегаФон": "Updated MegaFon PBX settings",
+    "Включил обязательный вход по логину/паролю": "Required login enabled",
+    "Отключил обязательный вход": "Required login disabled",
+    "Обновил настройки Авито API": "Updated Avito API settings",
+    "Включён WhatsApp Cloud API": "WhatsApp Cloud API enabled",
+    "WhatsApp отключён": "WhatsApp disconnected",
+    "Зарегистрировал боевой вебхук бизнес-бота MAX": "Registered MAX business bot webhook",
+    "Ориентир выдачи": "Estimated pickup",
     "Детейлинг": "Detailing",
     "Меню": "Menu",
     "На главную": "Home",
@@ -55,6 +96,7 @@ const L = (() => {
     "Список": "List",
     "Доска": "Board",
     "Поиск по заказам": "Search orders",
+    "Поиск заказов": "Search orders",
     "Авто, номер или клиент": "Car, plate or customer",
     "Фильтр по мастеру": "Filter by detailer",
     "Все мастера": "All detailers",
@@ -248,7 +290,7 @@ const L = (() => {
     "Расход плёнки (м)": "Film used (m)",
     "Закупка плёнки (₽)": "Film cost (₽)",
     "Выплата мастеру (₽)": "Detailer pay (₽)",
-    "Чистая маржа (₽)": "Net margin (₽)",
+    "Чистая маржа (₽)": "Estimated job margin (₽)",
     "Срок": "Due",
     "Источник": "Source",
     "Заметки": "Notes",
@@ -1377,6 +1419,26 @@ const L = (() => {
       return ch===ch.toLowerCase() ? part : part.charAt(0).toUpperCase()+part.slice(1);
     });
   }
+  function audit(str) {
+    if (!english || !str) return str;
+    return text(str)
+      .replace(/^Входящий звонок (.+) \(доб\. (.+)\)$/,'Incoming call $1 (ext. $2)')
+      .replace(/^Позвонил клиенту (.+) \(МегаФон ВАТС доб\. (.+)\)$/,'Called $1 (MegaFon PBX ext. $2)')
+      .replace(/^Ответил в (\S+) \((.+?)\)/,(_,channel,name)=>`Replied in ${channel} (${display(name)})`)
+      .replace(/^Создана резервная копия БД /,'Database backup created ')
+      .replace(/^Взял чат в работу: (.*)$/,(_,name)=>'Assigned chat: '+display(name))
+      .replace(/^Снял назначение с чата: (.*)$/,(_,name)=>'Unassigned chat: '+display(name))
+      .replace(/^Вход в систему /,'Signed in ').replace(/сессия 24 ч/,'24 h session')
+      .replace(/^Выход из системы /,'Signed out ').replace(/^Неудачный вход: /,'Failed login: ')
+      .replace(/^Отклонён вход заблокированного сотрудника /,'Blocked employee login rejected ')
+      .replace(/^Включён ВК, группа /,'VK enabled for group ')
+      .replace(/^Обновил правила лояльности: кэшбэк (.+)%, списание до (.+)%$/,'Updated rewards: $1% cashback, redeem up to $2%')
+      .replace(/^Добавил сотрудника (.+) \((.+), логин (.+)\)$/,'Added employee $1 ($2, login $3)')
+      .replace(/^Разблокировал доступ: /,'Access restored: ').replace(/^Заблокировал доступ в 1 клик: /,'Access blocked: ')
+      .replace(/^Обновил доб. номер /,'Updated extension ').replace(/^Сменил пароль сотрудника: /,'Password changed: ')
+      .replace(/^Обновил настройки MAX Bot API \(вкл\)$/,'Updated MAX Bot API settings (on)')
+      .replace(/^Обновил настройки MAX Bot API \(выкл\)$/,'Updated MAX Bot API settings (off)');
+  }
   function boot() {
     document.documentElement.lang=lang;
     document.title=text(document.title);
@@ -1411,6 +1473,6 @@ const L = (() => {
       location.assign(url.href);
     };
   }
-  return {english,lang,cur,locale,sym,rate,input,base,money,text,ui,display,staffName,error,boot};
+  return {english,lang,cur,locale,sym,rate,input,base,money,text,ui,display,staffName,audit,error,boot};
 })();
 if (typeof document !== 'undefined' && document.createTreeWalker) L.boot();

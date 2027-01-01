@@ -17,6 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="studio-ui.css" />
 </head>
 <body>
   <!-- Верхняя панель студии -->
@@ -152,7 +153,7 @@
           </div>
         </div>
         <div class="kanban-tools">
-          <input type="search" id="order-search" class="input" aria-label="Поиск по заказам" placeholder="Авто, номер или клиент" />
+          <input type="search" id="order-search" class="input" aria-label="Поиск по заказам" placeholder="Поиск заказов" />
           <select aria-label="Фильтр по мастеру" id="master-filter" class="input">
             <option value="all">Все мастера</option>
           </select>
@@ -275,36 +276,40 @@
 
       <!-- 4. СТАТИСТИКА И ОТЧЁТ -->
       <section class="view" id="view-analytics">
-        <div class="page-head fin-head-bar">
-          <div class="fin-head-left">
-            <h1 class="page-title">Финансы и отчёты</h1>
-            <div class="seg-pills fin-period-switch" id="fin-period-switch" role="tablist" aria-label="Период отчёта">
+        <div class="report-tabs" role="group" aria-label="Финансы и отчёты">
+          <button type="button" data-report="finance" aria-pressed="true" aria-controls="finance-panel">Финансы</button>
+          <button type="button" data-report="team" aria-pressed="false" aria-controls="manager-stats-panel">Статистика команды</button>
+        </div>
+        <div id="finance-panel">
+          <div class="report-tools">
+            <div class="seg-pills fin-period-switch" id="fin-period-switch" role="group" aria-label="Период отчёта">
               <button type="button" class="seg-btn" data-fin-period="day">За день</button>
               <button type="button" class="seg-btn" data-fin-period="week">За неделю</button>
               <button type="button" class="seg-btn is-active" data-fin-period="month">За месяц</button>
             </div>
+            <div class="fin-head-actions">
+              <button type="button" class="btn btn-ghost" id="btn-export-csv" title="Экспорт CSV" aria-label="Экспорт CSV">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Экспорт CSV</span>
+              </button>
+              <button type="button" class="btn btn-live" id="btn-daily-tg-fin" title="Скопировать отчёт" aria-label="Скопировать отчёт"><span>Скопировать отчёт</span></button>
+            </div>
           </div>
-          <div class="fin-head-actions">
-            <button type="button" class="btn btn-ghost" id="btn-export-csv">Экспорт CSV</button>
-            <button type="button" class="btn btn-live" id="btn-daily-tg-fin">Скопировать отчёт</button>
+          <div class="report-layout">
+            <div id="fin-bento-top"></div>
+            <section id="fin-charts-section" class="report-card"></section>
+            <div class="report-card" id="fin-service-card">
+              <h2>Суммы заказов по направлениям</h2>
+              <div id="fin-services-bars"></div>
+            </div>
+            <div class="report-card">
+              <h2>Выработка и начисления мастерам</h2>
+              <div id="fin-masters-bars"></div>
+            </div>
+            <section id="fin-bays" class="report-card"></section>
+            <div id="fin-bento-mid"></div>
           </div>
         </div>
-
-        <div id="fin-bento-top" class="bento-top-grid"></div>
-        <div id="fin-bento-mid" class="bento-mid-grid"></div>
-        <div id="fin-charts-section" class="fin-charts-section"></div>
-
-        <div class="analytics-grid">
-          <div class="panel">
-            <div class="section-title">Суммы заказов по направлениям</div>
-            <div id="fin-services-bars"></div>
-          </div>
-          <div class="panel">
-            <div class="section-title">Выработка и начисления мастерам</div>
-            <div id="fin-masters-bars"></div>
-          </div>
-        </div>
-        <div id="manager-stats-panel" class="panel manager-stats-panel"></div>
+        <div id="manager-stats-panel" hidden></div>
       </section>
 
       <!-- 4.5 КОМАНДА И ДОСТУПЫ (ТОЛЬКО ВЛАДЕЛЕЦ) -->
@@ -514,6 +519,7 @@
   <script src="locale.js"></script>
   <script src="crm-domain.js"></script>
   <script src="crm-sync.js"></script>
+  <script src="studio-ui.js"></script>
   <script src="app.js"></script>
   <script src="vk-ui.js"></script>
   <script src="ops-module.js"></script>

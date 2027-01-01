@@ -2,7 +2,7 @@
 window.mountVk = function(panel,vk,api,refresh,toast) {
   const get=id=>panel.querySelector('#vk-'+id);
   if(panel.dataset.editing==='true' && vk.allowed){
-    get('status').textContent=vk.status;
+    get('status').textContent=L.text(vk.status);
     return;
   }
   panel.dataset.editing='';
@@ -37,7 +37,7 @@ window.mountVk = function(panel,vk,api,refresh,toast) {
     </div>
     <p class="page-sub" role="status" id="vk-feedback">${document.body.dataset.demo==='true'?L.text('Закрытый тест. Используйте только тестовую группу. Ответы в ВК отправляются реально.'):L.text('Сначала сохраните настройки, затем проверьте ключ.')}</p>
     ` : L.ui('<p class="page-sub">Подключение сообщества доступно владельцу в закрытой копии или рабочей CRM.</p>')}`;
-  get('status').textContent=vk.status||L.text('Не подключено');
+  get('status').textContent=L.text(vk.status)||L.text('Не подключено');
   if(!vk.allowed)return;
   get('id').value=vk.groupId||'';
   get('mode').value=vk.mode;

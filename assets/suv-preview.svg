@@ -13,10 +13,9 @@
   </defs>
   <rect width="600" height="360" fill="url(#bg)"/>
   <rect x="0" y="0" width="600" height="1" fill="url(#line)"/>
-  <g transform="translate(300 156)" fill="none" stroke="#6f7787" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="-24" y="-17" width="48" height="34" rx="7" stroke-opacity="0.72"/>
-    <circle cx="-9" cy="-4" r="4" stroke-opacity="0.72"/>
-    <path d="M-21 11 L-8 -1 L4 10 L11 3 L21 12" stroke-opacity="0.72"/>
+  <g transform="translate(300 180)" fill="none" stroke="#cec2bf" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-65 54h-8a15 15 0 0 1-15-15v-66a15 15 0 0 1 15-15h25l16-20h64l16 20h25a15 15 0 0 1 15 15v66a15 15 0 0 1-15 15Z"/>
+    <circle r="30" cy="3"/>
+    <path d="M58-21h4" stroke="#de6a80"/>
   </g>
-  <text x="300" y="206" text-anchor="middle" fill="#8b93a3" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif" font-size="22" font-weight="500" letter-spacing="0.4">Нет фото</text>
 </svg>
