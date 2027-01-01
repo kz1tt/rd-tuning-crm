@@ -76,3 +76,41 @@ test('Charts include zero and losses, keep an empty series flat and use both ser
   assert.equal(ReportUI.costBar({...numbers,profit:-50}),'');
   assert.equal(ReportUI.costBar({...numbers,price:0}),'');
 });
+
+test('Unassigned activity has its own channel-aware card outside the employee list',()=>{
+  const {ReportUI}=renderers();
+  const person={id:'j',name:'Jo',handled:1,booked:1,conversion:100,unanswered:0,avgMinutes:0,accepted:0,missed:0};
+  const inbox={...person,id:'unassigned',name:'Не определён',unanswered:2,accepted:1,missed:3};
+  const team=(rows,channel)=>ReportUI.team(person,rows,channel,String,new Set());
+  const html=team([person,inbox],'all');
+  assert.equal(html.match(/class="team-person"/g).length,1);
+  assert.doesNotMatch(html,/data-staff-id="unassigned"/);
+  const [roster,card]=html.split('<aside class="report-unassigned">');
+  assert.doesNotMatch(roster,/Unassigned/);
+  assert.match(card,/Unassigned inquiries/);
+  assert.match(card,/Unanswered chats/);
+  assert.match(card,/Answer rate/);
+  assert.match(card,/25%/);
+  assert.doesNotMatch(card,/report-avatar|report-track|team-person/);
+  assert.doesNotMatch(team([inbox],'calls'),/Unanswered chats|team-list/);
+  assert.doesNotMatch(team([inbox],'avito'),/Calls answered|Answer rate/);
+  assert.doesNotMatch(team([person],'all'),/report-unassigned/);
+});
+
+test('Orders without a detailer retain value and estimated pay outside the personal revenue scale',()=>{
+  const {ReportUI}=renderers();
+  const report=orders=>ReportUI.detailerPay(orders,o=>({masterPay:o.price*.28}),String);
+  const jo={masterName:'Jo',price:10000};
+  const pending=[{masterName:'Не назначен',price:85000},{masterName:'',price:10000},{price:5000}];
+  const {staff,unassigned}=report([jo,...pending]);
+  assert.equal(staff,report([jo]).staff);
+  assert.match(staff,/width:100%/);
+  assert.match(unassigned,/Orders without a detailer/);
+  assert.match(unassigned,/\$1,100/);
+  assert.match(unassigned,/\$308/);
+  assert.doesNotMatch(unassigned,/pay-line|report-track/);
+  assert.equal(report([jo]).unassigned,'');
+  assert.equal(report(pending).staff,'');
+  assert.equal(report([]).unassigned,'');
+  assert.match(renderers('?lang=ru').ReportUI.detailerPay(pending,()=>({masterPay:0}),String).unassigned,/Заказы без мастера/);
+});

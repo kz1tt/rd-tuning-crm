@@ -2,6 +2,13 @@
 const L = (() => {
   const en = {
     "Статистика команды": "Team stats",
+    "Без ответственного": "Unassigned inquiries",
+    "Диалоги без ответа": "Unanswered chats",
+    "Доля принятых": "Answer rate",
+    "Заказы без мастера": "Orders without a detailer",
+    "Заказов": "Orders",
+    "Сумма заказов": "Order value",
+    "Расчётная выплата": "Estimated pay",
     "Не определён": "Unassigned",
     "Не определен": "Unassigned",
     "Отключено": "Disabled",

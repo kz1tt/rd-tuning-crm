@@ -73,6 +73,8 @@ const ReportUI = (() => {
     phone:'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2Z',
     time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
     chat:'M20 14a4 4 0 0 1-4 4H9l-5 3v-4a4 4 0 0 1-2-3V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM7 9h8m-8 4h5',
+    inbox:'M3 13l4-9h10l4 9v7H3zM3 13h5l2 3h4l2-3h5',
+    clipboard:'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6m-6 4h4',
     chevron:'M6 9l6 6 6-6',
     sliders:'M3 7h9m4 0h5M3 17h4m4 0h10M12 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
   };
@@ -133,6 +135,59 @@ const ReportUI = (() => {
     return calls ? (count ? Math.round(r.accepted/count*100) : null) : r.conversion;
   }
 
+  // These are workload totals, not people. Keep them out of both rankings.
+  function unassignedCard(title, symbol, fields) {
+    if (!fields.length) return '';
+    return `<aside class="report-unassigned">
+      <h2>${icon(symbol)}${title}</h2>
+      <dl>${fields.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    </aside>`;
+  }
+
+  function unassignedInquiries(row, channel) {
+    if (!row) return '';
+    const fields = [];
+    if (channel !== 'calls') {
+      if (row.unanswered) fields.push([text('Диалоги без ответа'),figure(row.unanswered)]);
+      if (row.handled) fields.push(
+        [text('Обработано'),figure(row.handled)], [text('Записались'),figure(row.booked)],
+        [text('Конверсия в запись'),figure(row.conversion,'percent')], [text('Первый ответ'),duration(row.avgMinutes)]
+      );
+    }
+    if ((channel==='all' || channel==='calls') && row.accepted+row.missed) fields.push(
+      [text('Принято звонков'),figure(row.accepted)], [text('Пропущено'),figure(row.missed)],
+      [text('Доля принятых'),figure(rate(row,true),'percent')]
+    );
+    return unassignedCard(text('Без ответственного'),'inbox',fields);
+  }
+
+  function detailerPay(orders, economics, esc) {
+    const byName = new Map();
+    const empty = () => ({rev:0,pay:0,cnt:0});
+    const pending = empty();
+    for (const order of orders) {
+      const name = (order.masterName || '').trim();
+      const assigned = name && !/^(?:не назначен|не определ[её]н|без мастера|unassigned)$/i.test(name);
+      if (assigned && !byName.has(name)) byName.set(name,empty());
+      const group = assigned ? byName.get(name) : pending;
+      group.rev += Number(order.price) || 0;
+      group.pay += economics(order).masterPay;
+      group.cnt++;
+    }
+    const people = [...byName.entries()].sort((a,b)=>b[1].rev-a[1].rev);
+    const max = Math.max(1,people[0]?.[1].rev || 0);
+    const staff = people.map(([name,d]) => `<div class="pay-line">
+      <div><b>${esc(L.staffName(name))}</b><strong>${L.money(d.rev)}</strong></div>
+      <span class="report-track" aria-hidden="true"><i style="width:${Math.round(d.rev/max*100)}%"></i></span>
+      <small>${d.cnt} ${L.english && d.cnt===1 ? 'car' : text('авто')} <span>${text('Выплата')} ${L.money(d.pay)}</span></small>
+    </div>`).join('');
+    const unassigned = pending.cnt ? unassignedCard(text('Заказы без мастера'),'clipboard',[
+      [text('Заказов'),figure(pending.cnt)], [text('Сумма заказов'),figure(pending.rev,'money')],
+      [text('Расчётная выплата'),figure(pending.pay,'money')]
+    ]) : '';
+    return {staff,unassigned};
+  }
+
   function team(summary, rows, channel, esc, expanded) {
     const calls = channel === 'calls', hasCalls = calls || channel === 'all';
     const metrics = r => calls
@@ -159,10 +214,11 @@ const ReportUI = (() => {
         ${hasCalls ? kpi(text('Принято звонков'),figure(summary.accepted),'phone')+kpi(text('Пропущено'),figure(summary.missed),'time') : ''}
       </div>
     </div>`;
-    const cards = rows.map(r=>{
+    const unassigned = unassignedInquiries(rows.find(r=>r.id==='unassigned'),channel);
+    const cards = rows.filter(r=>r.id!=='unassigned').map(r=>{
       const pct = rate(r,calls);
       const name = L.staffName(r.name);
-      const initials = r.id === 'unassigned' ? '?' : name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase();
+      const initials = name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase();
       const quiet = calls ? !(r.accepted+r.missed) : !r.handled;
       const sub = calls ? `${text('Принято')} ${r.accepted} · ${text('Пропущено')} ${r.missed}` :
         !quiet ? `${text('Обработано')} ${r.handled} · ${text('Записались')} ${r.booked}` :
@@ -177,7 +233,8 @@ const ReportUI = (() => {
         <dl>${metrics(r).map(([label,v])=>`<div><dt>${label}</dt><dd>${v}</dd></div>`).join('')}</dl>
       </details>`;
     }).join('');
-    return top + `<section class="report-card team-list"><h2>${text('По сотрудникам')}</h2>${cards}</section>`;
+    const staff = cards ? `<section class="report-card team-list"><h2>${text('По сотрудникам')}</h2>${cards}</section>` : '';
+    return top + staff + unassigned;
   }
 
   // Scale both series together, including zero and losses. Avoid false growth
@@ -300,5 +357,5 @@ const ReportUI = (() => {
     return `<span class="cost-bar" aria-hidden="true">${Object.entries(parts).filter(([,n])=>n>0)
       .map(([key,n])=>`<i data-cost="${key}" style="flex:${n/econ.price}"></i>`).join('')}</span>`;
   }
-  return {finance, team, services, weekly, scale, duration, rate, costBar};
+  return {finance, team, detailerPay, services, weekly, scale, duration, rate, costBar};
 })();

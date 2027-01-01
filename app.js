@@ -3562,22 +3562,12 @@
     });
     document.getElementById('fin-services-bars').innerHTML = ReportUI.services(groups);
 
-    const byMaster = Object.create(null);
-    state.orders.forEach((o) => {
-      const m = o.masterName || 'Не назначен';
-      if (!byMaster[m]) byMaster[m] = { rev: 0, pay: 0, cnt: 0 };
-      byMaster[m].rev += Number(o.price) || 0;
-      byMaster[m].pay += calcOrderEcon(o).masterPay;
-      byMaster[m].cnt += 1;
-    });
-    const maxM = Math.max(1, ...Object.values(byMaster).map((x) => x.rev));
-    document.getElementById('fin-masters-bars').innerHTML = Object.entries(byMaster)
-      .sort((a, b) => b[1].rev - a[1].rev)
-      .map(([m,d]) => `<div class="pay-line">
-        <div><b>${esc(L.staffName(m))}</b><strong>${rub(d.rev)}</strong></div>
-        <span class="report-track" aria-hidden="true"><i style="width:${Math.round(d.rev/maxM*100)}%"></i></span>
-        <small>${d.cnt} ${L.english && d.cnt===1 ? 'car' : L.text('авто')} <span>${L.text('Выплата')} ${rub(d.pay)}</span></small>
-      </div>`).join('') || L.ui('<p class="page-sub">Нет данных</p>');
+    const {staff,unassigned} = ReportUI.detailerPay(state.orders,calcOrderEcon,esc);
+    document.getElementById('fin-masters').hidden = !staff && !!unassigned;
+    document.getElementById('fin-masters-bars').innerHTML = staff || L.ui('<p class="page-sub">Нет данных</p>');
+    const pending = document.getElementById('fin-unassigned');
+    pending.hidden = !unassigned;
+    pending.innerHTML = unassigned;
     StudioMotion.play(document.getElementById('finance-panel'));
   }
 

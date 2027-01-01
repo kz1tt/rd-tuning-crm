@@ -2379,11 +2379,12 @@
       return;
     }
     const {rows,summary}=result.data;
+    const employees=rows.filter(r=>r.id!=='unassigned');
     const person=root.querySelector('#manager-stat-person');
     const choices=L.ui('<option value="all">Все сотрудники</option>')+
-      rows.map(r=>`<option value="${esc(r.id)}">${esc(L.staffName(r.name))}</option>`).join('');
+      employees.map(r=>`<option value="${esc(r.id)}">${esc(L.staffName(r.name))}</option>`).join('');
     if(person.innerHTML!==choices)person.innerHTML=choices;
-    const manager=rows.find(r=>r.id===statsFilter.manager);
+    const manager=employees.find(r=>r.id===statsFilter.manager);
     statsFilter.manager=manager?.id||'all';
     person.value=statsFilter.manager;
     const selected=manager?[manager]:rows.slice().sort((a,b)=>
@@ -2395,7 +2396,7 @@
     if(manager)expanded.add(manager.id);
     out.innerHTML=ReportUI.team(manager||summary,selected,statsFilter.channel,esc,expanded);
     out._snapshot=snapshot;
-    StudioMotion.enter(out,'.report-hero,.report-kpi,.team-person');
+    StudioMotion.enter(out,'.report-hero,.report-kpi,.team-person,.report-unassigned');
   }
   function wireStaticEvents() {
     const wf=document.getElementById('chat-workflow-modal'),wfClose=()=>{workflowId='';wf?.classList.remove('open');};

@@ -172,6 +172,35 @@
 .pay-line i {background:var(--plot-second)}
 .pay-line small span {text-align:right}
 
+/* Work with no assignee sits outside the staff lists. */
+.detailer-reports {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px}
+.report-unassigned {
+  border-radius:18px;border:1px solid color-mix(in srgb,var(--graph-amber) 30%,var(--border));
+  background:color-mix(in srgb,var(--graph-amber) 7%,var(--surface));padding:16px 19px;
+  min-width:0;color:var(--ink);
+}
+#view-analytics .report-unassigned h2 {display:flex;align-items:center;gap:8px;font-size:16px}
+.report-unassigned .report-icon {color:var(--graph-amber);width:20px;height:20px}
+#view-analytics .report-unassigned dl {
+  margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;
+}
+.report-unassigned dl>div {display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0}
+.report-unassigned dt {color:var(--ink-2);font-size:12px;line-height:1.26}
+.report-unassigned dd {font-size:19px;font-weight:650;letter-spacing:-.03em;line-height:1.22;overflow-wrap:anywhere}
+.report-unassigned dl>div:only-child {flex-direction:row;align-items:center;gap:12px}
+.report-unassigned dl>div:only-child dt {font-size:14px}
+@container (max-width:620px) {
+  .report-unassigned {padding:14px 15px}
+  #view-analytics .report-unassigned dl {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 13px}
+  #view-analytics .report-unassigned dl>div:only-child {grid-column:1/-1}
+  #view-analytics #fin-unassigned dl {grid-template-columns:.6fr 1fr 1fr;gap:8px}
+  .report-unassigned dd {font-size:17px}
+}
+@container (max-width:350px) {
+  #view-analytics #fin-unassigned dl {grid-template-columns:1fr}
+  #fin-unassigned dl>div {flex-direction:row;align-items:center;gap:8px}
+}
+
 /* Manager and channel breakdowns. A quiet row still opens to all source metrics. */
 .team-tools {display:grid;grid-template-columns:repeat(3,minmax(0,192px));gap:8px;justify-content:start}
 #manager-stats-panel .team-tools select {min-width:0;border-radius:13px;min-height:43px;background-color:var(--surface);width:100%;font-size:14px}
@@ -191,7 +220,6 @@
 .team-person summary>strong {font-size:21px;letter-spacing:-.04em;font-weight:650}
 .report-avatar {display:grid;place-items:center;width:42px;height:42px;background:var(--fl-accent-soft);color:var(--accent);border-radius:15px;font-size:14px;font-weight:650}
 .team-person:nth-of-type(even) .report-avatar {background:color-mix(in srgb,var(--plot-second) 13%,transparent);color:var(--plot-second)}
-.team-person[data-staff-id=unassigned] .report-avatar {background:var(--surface-2);color:var(--muted)}
 .team-info {display:grid;gap:4px;overflow-wrap:anywhere}
 .team-info b {font-size:15px;letter-spacing:-.02em;font-weight:600}
 .team-info .report-track {margin-top:4px;max-width:480px}
