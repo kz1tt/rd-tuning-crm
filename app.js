@@ -130,6 +130,7 @@
     const photo = order.photos?.find(p => p.src && p.tag === 'До') || order.photos?.find(p => p.src);
     if (photo) return photo.src;
     if (image && !image.startsWith('assets/')) return image;
+    if (!image && document.body.dataset.demo === 'true' && order.id === 'RD-2422' && model === 'Li Auto L9 Max') return 'assets/li-l9.jpg';
     // Keep a sample photograph only if it depicts the model on the card.
     const examples = {
       'assets/bmw-m4.jpg': /m4/i,
@@ -1000,11 +1001,12 @@
   }
 
   function applyFairleadTheme(accent, mode) {
-    const validAccents = new Set(['emerald', 'gold', 'sky', 'red']);
-    const acc = validAccents.has(accent) ? accent : 'emerald';
+    const validAccents = new Set(['wine', 'emerald', 'gold', 'sky', 'red']);
+    const acc = validAccents.has(accent) ? accent : 'wine';
     const th = mode === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.accent = acc;
     document.documentElement.dataset.theme = th;
+    document.querySelector('meta[name="theme-color"]').content = th === 'light' ? '#f5eee4' : '#171515';
     try {
       localStorage.setItem('lsk_crm_accent', acc);
       localStorage.setItem('lsk_crm_theme', th);
@@ -1015,16 +1017,16 @@
   }
 
   function initFairleadChrome() {
-    let savedAcc = 'emerald';
-    let savedTheme = 'dark';
+    let savedAcc = 'wine';
+    let savedTheme = 'light';
     try {
-      savedAcc = localStorage.getItem('lsk_crm_accent') || 'emerald';
-      savedTheme = localStorage.getItem('lsk_crm_theme') || 'dark';
+      savedAcc = localStorage.getItem('lsk_crm_accent') || 'wine';
+      savedTheme = localStorage.getItem('lsk_crm_theme') || 'light';
     } catch {}
     const urlParams = new URLSearchParams(window.location.search);
     const urlAcc = (urlParams.get('accent') || '').trim().toLowerCase();
     const urlTheme = (urlParams.get('theme') || '').trim().toLowerCase();
-    if (['emerald', 'gold', 'sky', 'red'].includes(urlAcc)) savedAcc = urlAcc;
+    if (['wine', 'emerald', 'gold', 'sky', 'red'].includes(urlAcc)) savedAcc = urlAcc;
     if (urlTheme === 'light' || urlTheme === 'dark') savedTheme = urlTheme;
     applyFairleadTheme(savedAcc, savedTheme);
 
@@ -1045,8 +1047,13 @@
     const kanbanSearch = document.getElementById('order-search');
     if (topSearch && kanbanSearch) {
       topSearch.oninput = () => {
-        kanbanSearch.value = topSearch.value;
-        if (activeView !== 'pipeline' && topSearch.value.trim()) switchView('pipeline');
+        const query = topSearch.value;
+        if (activeView !== 'pipeline' && query.trim()) switchView('pipeline');
+        kanbanSearch.value = topSearch.value = query;
+        if (query.trim()) {
+          const tools = document.querySelector('.kanban-tools');
+          if (tools.getBoundingClientRect().top > innerHeight / 2) tools.scrollIntoView({block:'start'});
+        }
         renderKanban();
       };
       kanbanSearch.addEventListener('input', () => {
@@ -1062,7 +1069,10 @@
     }
   }
 
+  const occupancyKey = () => state.orders.filter(o => Studio.active(o)).map(o => o.id).join('|');
+  let lastOccupancy = '';
   function renderBayStrip() {
+    lastOccupancy = occupancyKey();
     const strip = document.getElementById('bay-strip');
     if (!strip) return;
     strip.innerHTML = '';
@@ -1105,223 +1115,233 @@
     });
   }
 
+  // All figures below are derived from CRM records. Unaccepted leads never count as work.
+  function studioSnapshot() {
+    const accepted = Studio.boardOrders(getVisibleOrders());
+    const active = accepted.filter(o => !Studio.finished(o));
+    const ready = accepted.filter(Studio.finished);
+    const bays = BAYS.map(bay => ({
+      ...bay, order: state.orders.find(o => +o.bayId === bay.id && Studio.active(o))
+    }));
+    const sum = fn => active.reduce((n, o) => n + fn(o), 0);
+    const contacts = isOwnerMode() ? Studio.customers(state).filter(c => c.nextTouchDays != null && c.nextTouchDays <= 0) : [];
+    return {
+      active, ready, bays, contacts, free: bays.filter(b => !b.order),
+      due: sum(Studio.due), revenue: sum(o => Number(o.price) || 0),
+      margin: sum(o => calcOrderEcon(o).profit), pay: sum(o => calcOrderEcon(o).masterPay),
+    };
+  }
+
+  const overviewIcons = {
+    calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4m10-4v4M3 10h18M7 14h2m4 0h2M7 17h2',
+    wallet: 'M20 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15V6ZM3 8V6a2 2 0 0 1 2-2l11-2v4m5 5h-5a2 2 0 0 0 0 4h5z',
+    chart: 'M3 17l7-7 4 4 7-8m-7 0h7v7',
+    bay: 'M3 20V8l9-5 9 5v12M7 20V10h10v10M7 14h10m-10 3h10',
+    clients: 'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m6-9a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7-8a4 4 0 0 1 0 8m5 9v-2a4 4 0 0 0-3-4',
+    arrow: 'M6 18 18 6M6 6h12v12',
+    check: 'M4 13l5 5L20 6',
+    bars: 'M5 20v-7m7 7V4m7 16V9',
+    car: 'M3 16v-4l2-2 2-5h10l2 5 2 2v5H3zM5 10h14m-13 4h2m8 0h2M5 17v2m14-2v2',
+  };
+  function overviewIcon(name) {
+    return `<svg class="ov-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${overviewIcons[name]}"/></svg>`;
+  }
+
+  function serviceGroup(order) {
+    const services = order.services?.[0] || '';
+    if (/ppf|оклейк|полиуретан|брон[ьяи]/i.test(services)) return 'Оклейка';
+    if (/полиров/i.test(services)) return 'Полировка';
+    if (/керамик/i.test(services)) return 'Керамика';
+    if (/тониров/i.test(services)) return 'Тонировка';
+    if (/шумоизол/i.test(services)) return 'Шумоизоляция';
+    return 'Прочее';
+  }
+
+  let chartGroup = 'cars';
+  function paymentChart(active, master) {
+    const grouped = !master && chartGroup === 'services';
+    // Keep a single scale for both bar series and preserve every order in a scrollable plot.
+    const groups = grouped
+      ? Object.entries(active.reduce((byService, order) => {
+          (byService[serviceGroup(order)] ??= []).push(order);
+          return byService;
+        }, {}))
+      : active.map(o => [o.carModel, [o]]);
+    const bars = groups.map(([name, orders]) => {
+      const first = orders[0];
+      const { total, done } = master ? calcOrderProgress(first) : {
+        total: orders.reduce((s,o) => s + (Number(o.price) || 0), 0),
+        done: orders.reduce((s,o) => s + (Number(o.prepayment) || 0), 0)
+      };
+      return {name, total, done, id: first.id};
+    });
+    const peak = bars.reduce((max, b) => Math.max(max, b.total, b.done), 1);
+    const format = master ? String : rub;
+    const series = master ? ['Всего', 'Готово'] : ['Стоимость', 'Оплачено'];
+    const columns = bars.map(({name, id, total, done}) => {
+      const shortName = grouped ? name : String(name || 'Авто').replace(/\s+(Competition|Coupe|Max)$/i, '').replace(/^Mercedes-AMG /i, 'AMG ').replace(/^Porsche Cayenne$/i, 'Cayenne');
+      const text = `${name} · ${series[0]} ${format(total)} · ${series[1]} ${format(done)}`;
+      return `<button type="button" class="ov-column" ${grouped ? 'data-group="'+esc(name)+'"' : 'data-car="'+esc(id)+'"'}
+        title="${esc(text)}" aria-label="${esc(text)}">
+        <span class="ov-pair" data-caption="${esc(format(total))}&#10;${esc(format(done))}"><i style="--height:${total/peak*100}%"></i><i style="--height:${done/peak*100}%"></i></span>
+        <span class="ov-model">${esc(shortName)}</span>
+      </button>`;
+    }).join('');
+    return `<section class="ov-plot">
+      <div class="ov-plot-head"><h2>${overviewIcon('bars')}${master ? 'Чек-листы' : 'Оплата заказов'}</h2>
+      ${master ? '' : `<div class="ov-group" role="group" aria-label="Группировка графика">
+        <button type="button" data-chart="cars" aria-pressed="${!grouped}">Авто</button>
+        <button type="button" data-chart="services" aria-pressed="${grouped}">Услуги</button>
+      </div>`}</div>
+      <div class="ov-key"><span>${series[0]}</span><span>${series[1]}</span></div>
+      ${columns ? `<div class="ov-graph">${columns}</div>` : '<div class="ov-empty">Нет активных заказов</div>'}
+    </section>`;
+  }
+
+  function overviewMetric(action, icon, title, value, caption, extra='') {
+    return `<button type="button" class="ov-metric" data-summary="${action}">
+      <span class="ov-label">${overviewIcon(icon)}${title}${overviewIcon('arrow')}</span>
+      <strong>${esc(String(value))}</strong><small>${esc(caption)}</small>${extra}
+    </button>`;
+  }
+
   function renderKpis() {
-    const accepted=Studio.boardOrders(getVisibleOrders());
-    const visible=accepted.filter(o=>!Studio.finished(o));
-    const totalRev = visible.reduce((s, o) => s + (Number(o.price) || 0), 0);
-    const totalProfit = visible.reduce((s, o) => s + calcOrderEcon(o).profit, 0);
-    const totalMasterPay = visible.reduce((s, o) => s + calcOrderEcon(o).masterPay, 0);
-    const todayCash = accepted.reduce((sum, o) => sum + Studio.payments(o, Studio.day(), Studio.day()), 0);
-    const busyBays = BAYS.filter((b) => visible.some((o) => +o.bayId === b.id && Studio.active(o))).length;
-    const freeBay = BAYS.find((b) => !visible.some((o) => +o.bayId === b.id && Studio.active(o)));
-    const vipDue = Studio.customers(state).filter((c) => c.nextTouchDays != null && c.nextTouchDays <= 0).length;
+    if (isManagerMode()) {
+      document.getElementById('summary-dialog').close();
+      document.getElementById('kpi-grid').replaceChildren();
+      document.getElementById('fl-hero-header').replaceChildren();
+      return;
+    }
+    const {active, ready, bays, contacts, free, due, revenue, margin, pay} = studioSnapshot();
+    const master = isMasterMode();
+    const today = Studio.day();
+    const busy = bays.length - free.length;
+    const percent = Math.round(busy / Math.max(1, bays.length) * 100);
+    document.getElementById('nav-count-orders').textContent = active.length;
+    document.getElementById('nav-count-vip').textContent = contacts.length;
+    document.getElementById('mob-count-orders').textContent = active.length;
+    const date = new Date(today).toLocaleDateString('ru-RU', {
+      weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'
+    });
+    document.getElementById('fl-hero-header').innerHTML = `
+      <div class="ov-title"><h1 class="page-title">${master ? 'Мои заказы' : 'Обзор студии'}</h1>
+        <time datetime="${today}">${esc(date)}</time></div>
+      <div class="ov-actions">
+        <button type="button" data-summary="ready">${overviewIcon('check')}К выдаче <b>${ready.length}</b></button>
+        <button type="button" data-summary="schedule" title="Расписание боксов" aria-label="Расписание">${overviewIcon('calendar')}Расписание</button>
+      </div>`;
+    const main = master ? pay : due;
+    const heroLabel = master ? 'Мои начисления' : 'К оплате по активным заказам';
+    const workLabel = master ? activeMasterName : 'В работе на ' + rub(revenue);
+    const busyMeter = `<span class="ov-meter" aria-hidden="true" style="--fill:${percent}%">${percent}%</span>`;
+    const grid = document.getElementById('kpi-grid');
+    grid.innerHTML = `
+      <div class="ov-pairing">
+        <section class="ov-hero">
+          <h2>${overviewIcon('wallet')}${heroLabel}</h2>
+          <strong class="${rub(main).length > 11 ? 'ov-long' : ''}">${esc(rub(main))}</strong>
+          <span>${esc(workLabel)}</span>
+          <button type="button" data-summary="${master ? 'pay' : due > 0 ? 'due' : 'orders'}">К заказам ${overviewIcon('arrow')}</button>
+        </section>
+        ${paymentChart(active, master)}
+      </div>
+      <div class="ov-numbers">
+        ${master
+          ? overviewMetric('pay', 'car', 'В работе', active.length, 'Мои автомобили')
+          : overviewMetric('today', 'wallet', 'Поступило сегодня', rub(cashFor(today,today)), 'Все платежи за день')}
+        ${master
+          ? overviewMetric('ready', 'check', 'К выдаче', ready.length, 'Готовые автомобили')
+          : overviewMetric('margin', 'chart', 'Плановая маржа', rub(margin), revenue ? Math.round(margin/revenue*100) + '% от суммы в работе' : 'Нет активных заказов')}
+        ${overviewMetric('bays', 'bay', 'Боксы сейчас', busy + ' из ' + bays.length, free.length ? 'Свободно · ' + free.length : 'Все заняты', busyMeter)}
+        ${master
+          ? overviewMetric('schedule', 'calendar', 'Моя запись', active.filter(o=>o.slot?.day===today).length, 'На сегодня')
+          : overviewMetric('contacts', 'clients', 'Пора связаться', contacts.length, 'Контрольный визит')}
+      </div>`;
+    const dialog = document.getElementById('summary-dialog');
+    if (dialog.open) {
+      if (dialog.dataset.role !== currentRole) dialog.close();
+      else showSummary(dialog.dataset.summaryType, dialog.dataset.group);
+    }
+  }
 
-    document.getElementById('nav-count-orders').textContent = visible.length;
-    document.getElementById('nav-count-vip').textContent = vipDue;
-    const mobOrd = document.getElementById('mob-count-orders');
-    const mobVip = document.getElementById('mob-count-vip');
-    if (mobOrd) mobOrd.textContent = visible.length;
-    if (mobVip) { mobVip.textContent = vipDue; mobVip.style.display = vipDue > 0 ? '' : 'none'; }
-    document.getElementById('side-kpi-label').textContent = isMasterMode() ? `Начислено (${activeMasterName.split(' ')[0]})` : 'Чистая маржа по активным';
-    document.getElementById('side-margin').textContent = isMasterMode() ? rub(totalMasterPay) : rub(totalProfit);
+  function showSummary(type, group='') {
+    const dialog = document.getElementById('summary-dialog');
+    const master = isMasterMode();
+    if (isManagerMode() || (master && !['pay','ready','bays','schedule'].includes(type))) return;
+    if (type === 'schedule') {
+      dialog.close();
+      document.getElementById('bay-schedule-panel')?.scrollIntoView({block:'start'});
+      return;
+    }
+    if (type === 'today') {
+      finReportPeriod = 'day';
+      switchView('analytics');
+      return;
+    }
+    const {active, ready, bays, contacts} = studioSnapshot();
+    const titles = {orders:'Активные заказы', pay:'Мои заказы', ready:'К выдаче', due:'Остаток к оплате', margin:'Плановая маржа',
+      bays:'Боксы сейчас', contacts:'Пора связаться', services:group};
+    const row = (attr, title, subtitle, value) => `<button type="button" class="ov-item" ${attr}>
+      <span><b>${esc(title)}</b><small>${esc(subtitle)}</small></span><strong>${esc(value)}</strong>${overviewIcon('arrow')}</button>`;
+    let rows;
+    if (type === 'contacts') {
+      rows = contacts.map(c => row(`data-contact="${esc(c.id)}"`, c.name, c.car, 'Клиент'));
+    } else if (type === 'bays') {
+      rows = bays.map(({id, name, spec, order}) => {
+        if (!order) return row(`data-book="${id}"`, name, spec, '+ Записать');
+        if (reservedOnly(order) || (master && order.masterName !== activeMasterName)) {
+          return row('data-summary="schedule"', name, spec, 'Занят');
+        }
+        return row(`data-car="${esc(order.id)}"`, name, order.carModel, 'Заказ');
+      });
+    } else {
+      const orders = type === 'ready' ? ready : active;
+      rows = orders.filter(o => type !== 'services' || serviceGroup(o) === group)
+        .filter(o => type !== 'due' || Studio.due(o) > 0)
+        .map(o => {
+          const value = type === 'pay' ? calcOrderEcon(o).masterPay : type === 'margin' ? calcOrderEcon(o).profit :
+            ['services','orders'].includes(type) ? o.price : Studio.due(o);
+          return row(`data-car="${esc(o.id)}"`, o.carModel, o.carPlate || displayNumber(o),
+            type === 'ready' ? 'Открыть' : rub(value));
+        });
+    }
+    dialog.dataset.summaryType = type;
+    dialog.dataset.role = currentRole;
+    dialog.dataset.group = group;
+    dialog.querySelector('h2').textContent = titles[type];
+    const empty = type === 'due' ? 'По активным заказам нет задолженности' : 'Список пока пуст';
+    dialog.querySelector('.ov-list').innerHTML = rows.join('') || `<p>${empty}</p>`;
+    if (!dialog.open) dialog.showModal();
+  }
 
-    // 1. Fairlead Greeting & Pastel Master Avatar Workload Bar
-    const heroHead = document.getElementById('fl-hero-header');
-    if (heroHead) {
-      const hr = new Date().getHours();
-      const greetBase = hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
-      const who = isMasterMode() ? `, ${activeMasterName.split(' ')[0]}` : isManagerMode() ? ', менеджер' : '';
-      const dateFull = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
-      const dateCap = dateFull.charAt(0).toUpperCase() + dateFull.slice(1);
-      const mastersToShow = (MASTERS_LIST.length ? MASTERS_LIST : ['Артём Громов', 'Денис Кравцов', 'Максим Лебедев']).slice(0, 4);
-      const avatarsHtml = mastersToShow.map((m, idx) => (
-        `<span class="fl-av" style="background:${MASTER_PASTELS[idx % MASTER_PASTELS.length]};" title="${esc(m)}">${esc(getInitials2(m))}</span>`
-      )).join('');
-      const loadMsg = freeBay
-        ? `Занято ${busyBays} из ${BAYS.length} боксов · ${freeBay.name} свободен`
-        : `Все ${BAYS.length} боксов в работе`;
-      heroHead.innerHTML = `
-        <div class="fl-greet-left">
-          <h1 class="page-title">${esc(greetBase + who)}</h1>
-          <div class="fl-greet-date">${esc(dateCap)}</div>
-        </div>
-        <div class="fl-workload-pill">
-          <div class="fl-av-stack">${avatarsHtml}</div>
-          <span class="fl-workload-txt">${esc(loadMsg)}</span>
-          <button type="button" class="fl-accent-cta" id="btn-fl-quick-book">${freeBay ? `Занять ${esc(freeBay.name)}` : 'Все боксы'}</button>
-        </div>
-      `;
-      const qBook = heroHead.querySelector('#btn-fl-quick-book');
-      if (qBook) {
-        qBook.onclick = () => {
-          if (freeBay) openNewOrderModal(freeBay.id);
-          else document.getElementById('bay-schedule-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        };
+  function initOverview() {
+    const dialog = document.getElementById('summary-dialog');
+    function act(event) {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const d = button.dataset;
+      if (d.chart) {
+        chartGroup = d.chart;
+        const plot = document.querySelector('#kpi-grid .ov-plot');
+        plot.outerHTML = paymentChart(studioSnapshot().active, isMasterMode());
+        document.querySelector('#kpi-grid [data-chart="'+chartGroup+'"]')?.focus({preventScroll:true});
+      } else if (d.summary) showSummary(d.summary);
+      else if (d.group) showSummary('services', d.group);
+      else if (d.car || d.book || d.contact) {
+        dialog.close();
+        if (d.car && getVisibleOrders().some(o => o.id === d.car)) openOrderDrawer(d.car);
+        if (d.book) openNewOrderModal(Number(d.book));
+        if (d.contact && isOwnerMode()) {
+          switchView('clients');
+          const card = [...document.querySelectorAll('#vip-grid .client-card')].find(el => el.dataset.contactId === d.contact);
+          card?.scrollIntoView({block:'center'});
+          card?.querySelector('[data-gen]')?.focus({preventScroll:true});
+        }
       }
     }
-
-    // 2. Solid Accent Hero Banner + 2-Column Fairlead Metrics
-    const readyCnt = accepted.length - visible.length;
-    const activeCnt = visible.filter((o) => o.stage === 'work' || o.stage === 'qc').length;
-    const queueCnt = visible.filter((o) => o.stage === 'new' || o.stage === 'inspect').length;
-    const totalCnt = Math.max(1, accepted.length);
-    const doneW = Math.round((readyCnt / totalCnt) * 100);
-    const activeW = Math.round((activeCnt / totalCnt) * 100);
-
-    const priorityOrder = { ready: 0, qc: 1, work: 2, inspect: 3, new: 4 };
-    const topOrders = [...accepted]
-      .sort((a, b) => (priorityOrder[a.stage] ?? 9) - (priorityOrder[b.stage] ?? 9))
-      .slice(0, 3);
-
-    const rowsHtml = topOrders.length
-      ? topOrders.map((o) => {
-          const isReady = o.stage === 'ready';
-          const bayObj = BAYS.find((b) => b.id === Number(o.bayId));
-          const svc = (o.services && o.services[0]) ? o.services[0] : 'Детейлинг';
-          const badgeTxt = isReady
-            ? 'Готово к выдаче'
-            : bayObj
-              ? `${bayObj.name} · ${o.dueDate || 'В работе'}`
-              : (o.dueDate || 'Приёмка');
-          return `
-            <button type="button" class="fl-hero-row" data-hero-order="${esc(o.id)}">
-              <span class="fl-hero-check${isReady ? ' is-done' : ''}" aria-hidden="true">${isReady ? '✓' : ''}</span>
-              <span class="fl-hero-row-title">${esc(o.carModel)} <span class="fl-hero-row-svc">${esc(svc)}</span></span>
-              <span class="fl-hero-row-tag${isReady || o.stage === 'qc' ? ' is-dark' : ''}">${esc(badgeTxt)}</span>
-            </button>
-          `;
-        }).join('')
-      : '<div class="fl-hero-empty">Активных заказов пока нет. Нажмите «+ Новая машина», чтобы добавить первый автомобиль.</div>';
-
-    const footRight = isMasterMode()
-      ? `Начислено: ${rub(totalMasterPay)}`
-      : isManagerMode()
-        ? `Сумма заказов: ${rub(totalRev)}`
-        : `Поступило сегодня: ${rub(todayCash)} · Маржа: ${rub(totalProfit)}`;
-
-    // Left metric card: 4 Squircle Bay Fill Tiles (Fairlead Hours-this-week look)
-    const masterMode = isMasterMode();
-    const bayTilesHtml = BAYS.map((bay, idx) => {
-      const occ = state.orders.find((o) => +o.bayId === bay.id && Studio.active(o));
-      if (occ && reservedOnly(occ)) {
-        return `
-          <div class="fl-bay-tile is-busy" title="Время забронировано">
-            <span class="fl-bay-squircle">
-              <span class="fl-bay-fill" style="height:28%;"></span>
-              <span class="fl-bay-tile-val mono">•••</span>
-              <span class="fl-bay-tile-car">Резерв</span>
-            </span>
-            <span class="fl-bay-tile-lbl">${esc(bay.name)}</span>
-          </div>
-        `;
-      }
-      const isForeign = Boolean(masterMode && occ && occ.masterName !== activeMasterName);
-      const prog = occ ? calcOrderProgress(occ) : { done: 0, total: 5, pct: 0 };
-      const fillPct = occ ? (isForeign ? 35 : Math.max(18, prog.pct)) : 0;
-      const carShort = occ ? (isForeign ? 'Занят' : occ.carModel.split(' ').slice(0, 2).join(' ')) : 'Свободен';
-      return `
-        <button type="button" class="fl-bay-tile${occ ? ' is-busy' : ''}${idx === 2 && occ ? ' is-hot' : ''}" data-tile-bay="${bay.id}" data-tile-order="${occ && !isForeign ? esc(occ.id) : ''}" title="${occ ? esc(occ.carModel + ' · ' + prog.done + '/' + prog.total) : esc(bay.name + ' свободен')}">
-          <span class="fl-bay-squircle">
-            <span class="fl-bay-fill" style="height:${fillPct}%;"></span>
-            <span class="fl-bay-tile-val mono">${occ ? (isForeign ? '···' : `${prog.done}/${prog.total}`) : '+'}</span>
-            <span class="fl-bay-tile-car">${esc(carShort)}</span>
-          </span>
-          <span class="fl-bay-tile-lbl">${esc(bay.name)}</span>
-        </button>
-      `;
-    }).join('');
-
-    // Right metric card: Multi-color Directions / VIP bars (Fairlead Projects look)
-    const dirTotals = [
-      { label: 'Полиуретан PPF', color: '#14D896', val: 0 },
-      { label: 'Полировка / Керамика', color: '#E67E35', val: 0 },
-      { label: 'Шумоизоляция / Тонировка', color: '#4DA8EE', val: 0 },
-    ];
-    visible.forEach((o) => {
-      const txt = (o.services || []).join(' ').toLowerCase();
-      const pr = Number(o.price) || 0;
-      if (txt.includes('ppf') || txt.includes('оклейк') || txt.includes('полиуретан')) dirTotals[0].val += pr;
-      else if (txt.includes('полиров') || txt.includes('керамик')) dirTotals[1].val += pr;
-      else dirTotals[2].val += pr;
-    });
-    const dirSum = Math.max(1, dirTotals.reduce((s, d) => s + d.val, 0));
-    const vipTotal = Math.max(1, Studio.customers(state).length);
-    const vipPct = Math.min(100, Math.round((vipDue / vipTotal) * 100));
-    const dirsHtml = [
-      ...dirTotals.map((d) => {
-        const pct = Math.round((d.val / dirSum) * 100);
-        return `
-          <div class="fl-dir-row">
-            <span class="fl-dir-lbl">${esc(d.label)}</span>
-            <span class="fl-dir-track"><span class="fl-dir-fill" style="width:${pct}%;background:${d.color};"></span></span>
-            <span class="fl-dir-val mono">${pct}%</span>
-          </div>
-        `;
-      }),
-      `
-        <button type="button" class="fl-dir-row fl-dir-btn" id="btn-fl-goto-vip">
-          <span class="fl-dir-lbl">VIP на возврат</span>
-          <span class="fl-dir-track"><span class="fl-dir-fill" style="width:${vipPct}%;background:#9B87F5;"></span></span>
-          <span class="fl-dir-val mono">${vipDue} чел.</span>
-        </button>
-      `,
-    ].join('');
-
-    const gridEl = document.getElementById('kpi-grid');
-    gridEl.innerHTML = `
-      <div class="fl-hero-banner">
-        <div class="fl-hero-main">
-          <div class="fl-hero-count-col">
-            <span class="fl-hero-kicker">${masterMode ? 'Мои заказы' : 'Заказы в работе'}</span>
-            <div class="fl-hero-num mono">${visible.length}</div>
-          </div>
-          <div class="fl-hero-rows">${rowsHtml}</div>
-        </div>
-        <div class="fl-hero-prog-track" aria-hidden="true">
-          ${doneW > 0 ? `<span class="fl-hp-done" style="width:${doneW}%;"></span>` : ''}
-          ${activeW > 0 ? `<span class="fl-hp-active" style="width:${activeW}%;"></span>` : ''}
-        </div>
-        <div class="fl-hero-foot">
-          <div class="fl-hero-legend">
-            <span><i class="dot-done"></i>${readyCnt} готово</span>
-            <span><i class="dot-act"></i>${activeCnt} в боксе</span>
-            <span><i class="dot-q"></i>${queueCnt} на приёмке</span>
-          </div>
-          <div class="fl-hero-right mono">${esc(footRight)}</div>
-        </div>
-      </div>
-      <div class="fl-metrics-row">
-        <div class="panel fl-bays-card">
-          <div class="fl-card-head">
-            <span class="fl-card-kicker">Боксы сейчас</span>
-            <span class="fl-card-sub mono">${masterMode ? `Мои авто: ${visible.length}` : `Сегодня: ${rub(todayCash)}`}</span>
-          </div>
-          <div class="fl-big-frac mono">${busyBays}<span>/${BAYS.length}</span></div>
-          <div class="fl-bay-tiles">${bayTilesHtml}</div>
-        </div>
-
-        <div class="panel fl-dirs-card">
-          <div class="fl-card-head">
-            <span class="fl-card-kicker">Направления и клиенты</span>
-            <span class="fl-card-sub mono">${rub(totalRev)}</span>
-          </div>
-          <div class="fl-dirs-list">${dirsHtml}</div>
-        </div>
-      </div>
-    `;
-
-    gridEl.querySelectorAll('[data-hero-order]').forEach((btn) => {
-      btn.onclick = () => openOrderDrawer(btn.dataset.heroOrder);
-    });
-    gridEl.querySelectorAll('[data-tile-bay]').forEach((btn) => {
-      btn.onclick = () => {
-        const oid = btn.dataset.tileOrder;
-        if (oid) openOrderDrawer(oid);
-        else openNewOrderModal(Number(btn.dataset.tileBay));
-      };
-    });
-    const vipBtn = gridEl.querySelector('#btn-fl-goto-vip');
-    if (vipBtn && !masterMode) vipBtn.onclick = () => switchView('clients');
+    for (const id of ['fl-hero-header','kpi-grid','summary-dialog']) document.getElementById(id).addEventListener('click', act);
+    dialog.querySelector('.ov-close').onclick = () => dialog.close();
+    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
   }
 
   function renderMasterFilter() {
@@ -1337,6 +1357,7 @@
     boardMode=scope==='all'&&!isMasterMode()?'all':'home';
     mobileStageFilter='all';
     document.getElementById('order-search').value='';
+    document.getElementById('top-quick-search').value='';
     document.getElementById('master-filter').value='all';
     renderMasterFilter();
     renderBayStrip();
@@ -1464,6 +1485,14 @@
         const card = document.createElement('article');
         card.className = 'order-card';
         card.draggable = true;
+        card.tabIndex = 0;
+        card.setAttribute('role','button');
+        card.onkeydown = event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openOrderDrawer(o.id);
+          }
+        };
         card.ondragstart = (e) => {
           draggedOrderId = o.id;
           card.classList.add('dragging');
@@ -1475,10 +1504,11 @@
             <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" loading="lazy" />
             <div class="order-thumb-grad"></div>
             <span class="order-plate">${esc(o.carPlate || displayNumber(o))}</span>
-            <span class="order-source ${srcClass}">${esc(o.bitrixId ? 'Bitrix24 #' + o.bitrixId : (o.source || 'CRM'))}</span>
+            ${o.bitrixId || (o.source && o.source !== 'CRM') ? `<span class="order-source ${srcClass}">${esc(o.bitrixId ? 'Bitrix24 #' + o.bitrixId : o.source)}</span>` : ''}
           </div>
           <div class="order-body">
             <div class="order-car">${esc(o.carModel)}</div>
+            <div class="order-service">${esc(o.services?.[0] || 'Услуги не указаны')}</div>
             <div class="order-client order-client-fl">
               <span class="fl-mini-av" style="background:${MASTER_PASTELS[Math.max(0, MASTERS_LIST.indexOf(o.masterName)) % MASTER_PASTELS.length]};">${esc(getInitials2(o.masterName || 'Н'))}</span>
               <span>${esc(isMasterMode() ? o.clientName.split(' ')[0] : o.clientName)} · ${esc(o.masterName || 'Без мастера')}</span>
@@ -1489,7 +1519,6 @@
               <span class="tag" title="Прогресс чек-листа">✓ ${prog.done}/${prog.total}</span>
               ${econ.totalMeters > 0 ? `<span class="tag">${econ.totalMeters} м</span>` : ''}
               ${!isMasterMode() && prepay > 0 ? `<span class="tag">Оплачено ${Math.round(prepay / 1000)}к</span>` : ''}
-              ${(o.services || []).slice(0, 1).map((s) => `<span class="tag">${esc(s)}</span>`).join('')}
             </div>
             <div class="bar-track" style="height:4px;margin:2px 0 0;"><div class="bar-fill" style="width:${prog.pct}%;background:var(--live);"></div></div>
             <div class="order-foot">
@@ -1756,8 +1785,8 @@
     wrap.innerHTML = `
       <div class="fl-tl-head">
         <div class="fl-tl-head-left">
-          <div class="section-title" style="margin:0;">Таймлайн боксов</div>
-          <span class="fl-tl-hint">Тяните запись, её край или белую дату · следующая машина сдвигается сама</span>
+          <div class="section-title" style="margin:0;">Расписание боксов</div>
+          <span class="fl-tl-hint">Перетащите запись или её край, чтобы изменить сроки</span>
         </div>
         <div class="fl-tl-toolbar">
           <div class="fl-tl-avatars" role="group" aria-label="Фильтр по мастеру">
@@ -2979,6 +3008,7 @@
       card.dataset.orders=JSON.stringify(c.orderIds);
       card.dataset.clientPhone = c.phone || '';
       card.dataset.clientName = c.name || '';
+      card.dataset.contactId = c.id;
       card.innerHTML = `
         <div class="client-top">
           <div class="fl-client-id">
@@ -3234,7 +3264,7 @@
               <em>${stat.sales ? `${marginPct}% от закрытых` : 'По закрытым авто'}</em>
             </div>
             <div class="bento-sub-cell">
-              <span>К оплате по заказам</span>
+              <span>К оплате по всей воронке</span>
               <strong class="mono">${rub(due)}</strong>
               <em>${state.orders.length} ${ordWord(state.orders.length)} в базе</em>
             </div>
@@ -3283,7 +3313,7 @@
           <div class="bento-sub-strip bento-sub-strip-2" style="margin-top:auto;">
             <div class="bento-sub-cell">
               <span>Закупка плёнки</span>
-              <strong class="mono" style="color:#f87171;">${rub(stat.film)}</strong>
+              <strong class="mono" style="color:var(--danger);">${rub(stat.film)}</strong>
               <em>${stat.meters.toFixed(1)} пог. м за период</em>
             </div>
             <div class="bento-sub-cell">
@@ -3880,11 +3910,15 @@
 
   function init() {
     initFairleadChrome();
+    initOverview();
     ensureDynamicContainers();
     let calendarDay=Studio.day();
     setInterval(()=>{
       const latest=Studio.day();
-      if(latest!==calendarDay){calendarDay=latest;renderKpis();renderClients()}
+      if(latest!==calendarDay){calendarDay=latest;renderKpis();renderClients();renderBaySchedule()}
+      if (activeView === 'pipeline' && !document.hidden && !document.querySelector('#summary-dialog[open]')) {
+        if (occupancyKey() !== lastOccupancy) { renderBayStrip(); renderKpis(); }
+      }
     },60000);
     document.body.dataset.activeView = activeView;
     renderAll();

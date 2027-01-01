@@ -1,9 +1,9 @@
 ﻿<!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light" data-accent="wine">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0a0b0e" />
+  <meta name="theme-color" content="#f5eee4" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="LSK Detailing" />
@@ -19,11 +19,11 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Верхняя панель в стиле Fairlead -->
+  <!-- Верхняя панель студии -->
   <header class="studio-bar">
-    <button type="button" class="mobile-menu-btn" id="btn-mobile-menu">Меню</button>
+    <button type="button" class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Меню">Меню</button>
 
-    <button type="button" class="bar-brand" id="studio-home" title="На главную" aria-label="На главную, Воронка и боксы">
+    <button type="button" class="bar-brand" id="studio-home" title="На главную" aria-label="На главную, обзор студии">
       <span class="brand-mark" id="brand-initials" aria-hidden="true">LSK</span>
       <span class="brand-copy">
         <span class="brand-name" id="brand-name"><span class="brand-main">LSK</span><span class="brand-sep">_</span><span class="brand-sub">DETAILING</span></span>
@@ -33,13 +33,14 @@
 
     <div class="fl-top-search">
       <svg class="fl-search-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="text" id="top-quick-search" placeholder="Поиск по авто, клиенту, номеру..." autocomplete="off" />
+      <input type="text" id="top-quick-search" aria-label="Найти автомобиль, клиента или госномер" placeholder="Поиск по авто, клиенту, номеру..." autocomplete="off" />
       <kbd class="fl-kbd">Ctrl K</kbd>
     </div>
 
     <div class="bar-right">
       <div class="fl-accent-dots" id="fl-accent-dots" role="group" aria-label="Акцентный цвет">
-        <button type="button" class="fl-dot is-active" data-set-accent="emerald" title="Изумрудный" aria-label="Изумрудный акцент" style="--dot:#14D896;"></button>
+        <button type="button" class="fl-dot is-active" data-set-accent="wine" title="Бордовый" aria-label="Бордовый акцент" style="--dot:#92162d;"></button>
+        <button type="button" class="fl-dot" data-set-accent="emerald" title="Изумрудный" aria-label="Изумрудный акцент" style="--dot:#14D896;"></button>
         <button type="button" class="fl-dot" data-set-accent="gold" title="Золотой" aria-label="Золотой акцент" style="--dot:#ECC109;"></button>
         <button type="button" class="fl-dot" data-set-accent="sky" title="Голубой" aria-label="Голубой акцент" style="--dot:#4DA8EE;"></button>
         <button type="button" class="fl-dot" data-set-accent="red" title="Красный" aria-label="Красный акцент" style="--dot:#F24856;"></button>
@@ -78,7 +79,7 @@
       </div>
 
       <button type="button" class="nav-item active" data-view="pipeline">
-        <span>Воронка и боксы</span>
+        <span>Обзор студии</span>
         <span class="nav-badge" id="nav-count-orders">0</span>
       </button>
       <button type="button" class="nav-item" data-view="inbox" data-hide-master="1">
@@ -90,12 +91,10 @@
         <span class="nav-badge" id="nav-count-vip">0</span>
       </button>
       <button type="button" class="nav-item" data-view="calc">
-        <span>Калькулятор и КП</span>
-        <span class="nav-badge">30 с</span>
+        <span>Калькулятор</span>
       </button>
       <button type="button" class="nav-item" data-view="analytics" data-owner-only="1">
-        <span>Статистика и отчёт</span>
-        <span class="nav-badge">₽</span>
+        <span>Финансы</span>
       </button>
       <button type="button" class="nav-item" data-view="security" data-owner-only="1">
         <span>Команда</span>
@@ -112,10 +111,6 @@
       </div>
 
       <div class="sidebar-foot">
-        <div class="sidebar-kpi" data-owner-only="1">
-          <div class="sidebar-kpi-label" id="side-kpi-label">Плановая маржа заказов</div>
-          <div class="sidebar-kpi-val" id="side-margin">0 ₽</div>
-        </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-open-auth-modal">Вход по логину</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-install-crm">Установить приложение</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-share-brand" data-owner-only="1">Ссылка с названием студии</button>
@@ -127,19 +122,20 @@
       <section class="view active" id="view-pipeline">
         <div class="page-head fl-greeting-head" id="fl-hero-header">
           <div>
-            <h1 class="page-title">Воронка и боксы</h1>
+            <h1 class="page-title">Обзор студии</h1>
           </div>
         </div>
 
         <div class="fl-dashboard-top" id="kpi-grid"></div>
 
         <div class="kanban-tools">
-          <input type="text" id="order-search" class="input" placeholder="Поиск по авто, госномеру, клиенту, мастеру..." style="min-width:270px;flex:1;max-width:420px;" />
-          <select id="master-filter" class="input">
+          <h2>Автомобили</h2>
+          <input type="text" id="order-search" class="input" aria-label="Поиск по заказам" placeholder="Поиск в воронке" style="min-width:270px;flex:1;max-width:420px;" />
+          <select aria-label="Фильтр по мастеру" id="master-filter" class="input">
             <option value="all">Все мастера</option>
           </select>
           <div class="seg-pills" id="board-switch" role="group" aria-label="Вид воронки" data-hide-master="1">
-            <button type="button" class="seg-btn is-active" data-board="home" aria-pressed="true">Главная</button>
+            <button type="button" class="seg-btn is-active" data-board="home" aria-pressed="true">В студии</button>
             <button type="button" class="seg-btn" data-board="all" aria-pressed="false">Вся воронка</button>
           </div>
         </div>
@@ -252,7 +248,7 @@
       <section class="view" id="view-analytics">
         <div class="page-head fin-head-bar">
           <div class="fin-head-left">
-            <h1 class="page-title">Статистика и отчёт</h1>
+            <h1 class="page-title">Финансы и отчёты</h1>
             <div class="seg-pills fin-period-switch" id="fin-period-switch" role="tablist" aria-label="Период отчёта">
               <button type="button" class="seg-btn" data-fin-period="day">За день</button>
               <button type="button" class="seg-btn" data-fin-period="week">За неделю</button>
@@ -265,7 +261,6 @@
           </div>
         </div>
 
-        <div id="manager-stats-panel" class="panel manager-stats-panel"></div>
         <div id="fin-bento-top" class="bento-top-grid"></div>
         <div id="fin-bento-mid" class="bento-mid-grid"></div>
         <div id="fin-charts-section" class="fin-charts-section"></div>
@@ -280,6 +275,7 @@
             <div id="fin-masters-bars"></div>
           </div>
         </div>
+        <div id="manager-stats-panel" class="panel manager-stats-panel"></div>
       </section>
 
       <!-- 4.5 КОМАНДА И ДОСТУПЫ (ТОЛЬКО ВЛАДЕЛЕЦ) -->
@@ -352,7 +348,12 @@
     </main>
   </div>
 
-  <!-- Выезжающая карточка автомобиля (Акт приёмки + Экономика + AI-отчёт) -->
+  <dialog id="summary-dialog" aria-labelledby="summary-heading">
+    <div class="ov-sheet">
+      <header><h2 id="summary-heading"></h2><button class="ov-close" type="button" aria-label="Закрыть">×</button></header>
+      <div class="ov-list"></div>
+    </div>
+  </dialog>
   <div class="drawer-backdrop" id="order-drawer-backdrop">
     <div class="drawer" id="order-drawer" role="dialog" aria-modal="true"></div>
   </div>
@@ -441,7 +442,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8 8v8m4-8v5m4-5v9"/></svg>
         <span class="mob-tab-dot" id="mob-count-orders">0</span>
       </span>
-      <span class="mob-tab-lbl">Воронка</span>
+      <span class="mob-tab-lbl">Обзор</span>
     </button>
     <button type="button" class="mob-tab" data-mob-view="inbox" data-hide-master="1">
       <span class="mob-tab-ic">
@@ -460,7 +461,7 @@
       <span class="mob-tab-ic">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 16v-5m6 5V6m6 10v-8"/></svg>
       </span>
-      <span class="mob-tab-lbl">Статистика</span>
+      <span class="mob-tab-lbl">Финансы</span>
     </button>
     <button type="button" class="mob-tab" id="mob-tab-more" data-mob-more="1">
       <span class="mob-tab-ic">
