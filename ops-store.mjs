@@ -423,7 +423,7 @@ export function loadOpsDb(){
   db.security.mediaSecret ||= crypto.randomBytes(16).toString('hex');
   db.security.backupNote='Копирование каждые 24 часа, последние 30 копий';
   db.crmState ||= {orders:[],rolls:[],clients:[]};
-  db.crmState.settings ||= [{id:'studio',brand:'LSK Detailing',city:'',taxPct:0,planTarget:2500000}];
+  db.crmState.settings ||= [{id:'studio',brand:'Детейлинг',city:'',taxPct:0,planTarget:2500000}];
   db.autoLeads ||= [];
   if(demo&&!privateDemo&&Number(db.seedVersion||0)<3)seedPublicInbox(db);
   db.integrations.avito.webhookSecret ||= crypto.randomBytes(24).toString('hex');
@@ -979,7 +979,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     return jsonOut(res,403,{ok:false,error:'У мастера нет доступа к этому разделу.'});
   const vkChange=pathname==='/api/ops/integrations' && body.channel==='vk' && req.method==='PATCH';
   const vkTest=pathname==='/api/ops/integrations/vk/check' && req.method==='POST';
-  if(demo&&pathname.startsWith('/api/ops/integrations')&&!(privateDemo&&(vkChange||vkTest)))return jsonOut(res,409,{ok:false,error:'Внешние подключения выключены в деморежиме.'});
+  if(demo&&pathname.startsWith('/api/ops/integrations')&&!(privateDemo&&(vkChange||vkTest)))return jsonOut(res,409,{ok:false,error:'Внешние подключения отключены.'});
 
   if (vkChange || vkTest) {
     if(!isOwner || !actor.authenticated) return jsonOut(res,403,{ok:false,error:'Войдите как владелец.'});
@@ -1095,7 +1095,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     const fresh=newStudio();
     fresh.instanceId=crypto.randomUUID();
     fresh.security.mediaSecret=store.security.mediaSecret;
-    fresh.crmState.settings=[{id:'studio',brand:'LSK Detailing',city:'',planTarget:2500000,taxPct:0}];
+    fresh.crmState.settings=[{id:'studio',brand:'Детейлинг',city:'',planTarget:2500000,taxPct:0}];
     fresh.recentChanges=[];fresh.lastNumber=2424;
     saveOpsDb(fresh);
     Object.assign(store,fresh);
@@ -1373,7 +1373,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
       durationSec: 0,
       recordingUrl: '',
       at: new Date().toISOString(),
-      note: dispatch.live ? 'Исходящий вызов через МегаФон ВАТС API' : 'Демонстрация исходящего вызова. Вызов клиенту не отправлялся.',
+      note: dispatch.live ? 'Исходящий вызов через МегаФон ВАТС API' : 'Вызов записан в журнал без звонка клиенту.',
     };
     store.calls.unshift(callRec);
     saveOpsDb();
@@ -1484,7 +1484,7 @@ export async function handleOpsRoutes(req, res, pathname, urlObj, readBody) {
     if((!demo||privateDemo)&&body.requireLogin===false)return jsonOut(res,409,{ok:false,error:'Вход обязателен.'});
     if (body.requireLogin !== undefined) store.security.requireLogin = Boolean(body.requireLogin);
     saveOpsDb();
-    addAudit(actor.user?.name, 'owner', store.security.requireLogin ? 'Включил обязательный вход по логину/паролю' : 'Отключил обязательный вход (режим демо)');
+    addAudit(actor.user?.name, 'owner', store.security.requireLogin ? 'Включил обязательный вход по логину/паролю' : 'Отключил обязательный вход');
     return jsonOut(res, 200, { ok: true, security: {requireLogin:isRequireLoginActive(store)} });
   }
 

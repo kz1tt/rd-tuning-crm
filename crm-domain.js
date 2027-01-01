@@ -21,6 +21,21 @@
   const occupied = (o, date=day()) => !!o.bayId && !finished(o) && (!o.slot || o.slot.day===date);
   const active = o => occupied(o) && (!o.slot || (nowMinutes()>=o.slot.start && nowMinutes()<o.slot.end));
   const slot = o => o.slot || {day:day(),start:540,end:1260};
+  // Suggest a free interval within opening hours without changing a manually selected time.
+  function firstSlot(orders, bayIds, date, after) {
+    const options = [];
+    for (const id of bayIds) {
+      let start = Math.max(540,after);
+      const busy = orders.filter(o=>+o.bayId===id && occupied(o,date)).map(slot).sort((a,b)=>a.start-b.start);
+      for (const interval of [...busy,{start:1260,end:1260}]) {
+        if (start < interval.start) {
+          options.push({day:date,start,end:Math.min(start+120,interval.start)});
+        }
+        start = Math.max(start,interval.end);
+      }
+    }
+    return options.sort((a,b)=>a.start-b.start || b.end-a.end)[0] || null;
+  }
   function bookingError(o,orders) {
     if (!o.bayId || finished(o)) return '';
     const s=slot(o);
@@ -123,5 +138,5 @@
     return {active:sorted.slice(0,limit),archive:sorted.slice(limit)};
   }
   globalThis.Studio={chatArchive,accepted,boardOrders,customers,keys,day,setZone(z){zone=z||zone},clock,minutes,nowMinutes,eq,due,finished,slot,occupied,active,
-    bookingError,inventory,mode,stockError,changes,payments,serverFields,meters};
+    firstSlot,bookingError,inventory,mode,stockError,changes,payments,serverFields,meters};
 })();

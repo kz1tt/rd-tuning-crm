@@ -1007,7 +1007,7 @@ export const server = http.createServer(async (req, res) => {
     return jsonRes(res,200,{demo,tgServerMode:!!(tgToken&&tgWebhookSecret.length>=16),tgBotUsername:'rd_tuningbot',tgChat:owner?tgChat.split(',')[0].trim():''});
   }
 
-  if(demo&&pathname.startsWith('/api/tg-'))return jsonRes(res,409,{ok:false,description:'Демонстрационный режим'});
+  if(demo&&pathname.startsWith('/api/tg-'))return jsonRes(res,409,{ok:false,description:'Подключение Telegram отключено'});
   if (pathname === '/api/tg-notify' && req.method === 'POST') {
     const access = checkOpsAccess(req);
     if (access.blocked) return jsonRes(res, 403, { ok: false, blocked: true });

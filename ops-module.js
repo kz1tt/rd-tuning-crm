@@ -361,7 +361,7 @@
 
   function wabaTemplates(){return document.body.dataset.demo==='true'?WABA_TEMPLATES:(ops.integrations?.whatsapp?.templates||[]).map(t=>({...t,label:t.name+' · '+t.language}));}
   function getWabaState(chat) {
-    if(chat.channel==='whatsapp'&&ops.inboxMeta.demoPreview&&chat.demoSample)return {isWaba:true,open:true,label:'Демо · без отправки'};
+    if(chat.channel==='whatsapp'&&ops.inboxMeta.demoPreview&&chat.demoSample)return {isWaba:true,open:true,label:'Без отправки'};
     if (!chat || chat.channel !== 'whatsapp') return { isWaba: false, open: true, label: '' };
     if (!(Date.parse(chat.wabaWindowUntil)>Date.now())) return {isWaba:true,open:false,label:'Окно 24ч закрыто · нужен шаблон WABA'};
     const diffMs = new Date(chat.wabaWindowUntil).getTime() - Date.now();
@@ -495,7 +495,7 @@
     }
     if(poll && B().getActiveView?.()==='integrations'){
       const status=document.getElementById('vk-status');
-      if(status)status.textContent=ops.integrations.vk?.status||'Демо';
+      if(status)status.textContent=ops.integrations.vk?.status||'Не подключено';
     }else if(!poll || !activeEl?.closest?.('#side-create-deal-form, #view-security form'))renderCurrentViewIfOps();
 
     if (wasInReply) {
@@ -585,7 +585,7 @@
     const days = Math.max(1, Math.ceil(picked.reduce((a, b) => a + (b.days || 1), 0)));
     const firstName = (chat?.clientName || 'Добрый день').split(' ')[0];
     const carName = chat?.carHint || 'вашего автомобиля';
-    const brand = B().getBrand?.() || 'LSK Detailing';
+    const brand = B().getBrand?.() || 'Детейлинг';
     const lines = picked.map((p, i) => `${i + 1}. ${p.title}: ${rub(p.price)}`);
     const text = [
       `${firstName}, подготовили расчёт для ${carName} в ${brand}:`,
@@ -1035,7 +1035,7 @@
       <div class="inbox-split ${ops.mobileThreadOpen ? 'is-thread-open' : ''} ${activeChat && ops.sidePanelOpen ? 'has-side' : ''}">
         <div class="panel inbox-list-panel">
           <div class="chat-search-wrap">
-            ${ops.inboxMeta.demoPreview?'<div class="demo-inbox-label">Демонстрационные переписки · без реальной отправки</div>':''}
+            ${ops.inboxMeta.demoPreview?'<div class="demo-inbox-label">Ответы сохраняются в CRM без отправки клиентам</div>':''}
             <input type="text" id="chat-search-input" class="input" value="${esc(ops.chatSearch)}" placeholder="Поиск по чатам..." />
           </div>
           <div class="inbox-folder-tabs" aria-label="Папки чатов">
@@ -1416,7 +1416,7 @@
     syncBadges();
     renderInbox();
     void refreshBootstrap();
-    toast(res.data.delivery?.live?'Ответ принят каналом '+CHANNEL_META[chat.channel].label:'Сохранено только в демо. Клиенту не отправлено.');
+    toast(res.data.delivery?.live?'Ответ принят каналом '+CHANNEL_META[chat.channel].label:'Ответ сохранён в CRM. Клиенту не отправлен.');
   }
 
   function renderCallsPane(container) {
@@ -2173,7 +2173,7 @@
           <span>WhatsApp Business · Cloud API</span>
           <span class="st-badge ${wa.enabled && wa.wabaStatus==='verified' ? 'st-tone-green' : 'st-tone-muted'}">${wa.enabled ? (wa.wabaStatus==='verified'?'Ключ проверен':'Требуется проверка') : 'Не подключён'}</span>
         </div>
-        <p class="page-sub" style="margin-bottom:10px;">Прямое подключение через Meta, без посредников. В демо ключи не подключаются. Клиент настраивает свой бизнес-аккаунт и подписку на события messages.</p>
+        <p class="page-sub" style="margin-bottom:10px;">Прямое подключение через Meta, без посредников. ${document.body.dataset.demo==='true'?'Подключение ключей отключено.':''} Клиент настраивает свой бизнес-аккаунт и подписку на события messages.</p>
         <div class="webhook-copy-row">
           <code class="mono">${esc(origin)}/api/webhooks/whatsapp</code>
           <button type="button" class="btn btn-ghost btn-xs" data-copy-wh="${esc(origin)}/api/webhooks/whatsapp">Копировать</button>

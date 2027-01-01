@@ -129,3 +129,15 @@ test('Avito chat list traverses pages and exposes partial failures',async()=>{
   const result=await listChats(cfg,fetcher);assert.deepEqual(offsets,[0,100,200]);assert.equal(result.chats.length,235);assert.equal(result.complete,true);
   const incomplete=await listChats(cfg,async url=>new URL(url).searchParams.get('offset')==='0'?fetcher(url):new Response('{}',{status:429}));assert.equal(incomplete.chats.length,100);assert.equal(incomplete.complete,false);assert.match(incomplete.error,/429/);
 });
+
+test('Intake offers free time and respects existing reservations, opening hours and adjacent slots',()=>{
+  const day=Studio.day();
+  const booking=(bayId,start,end,stage='inspect')=>({bayId,stage,slot:{day,start,end}});
+  const cars=[booking(1,540,720),booking(1,700,780),booking(1,840,960),booking(2,540,1260,'ready')];
+  assert.deepEqual(Studio.firstSlot(cars,[1],day,600),{day,start:780,end:840});
+  assert.deepEqual(Studio.firstSlot(cars,[1,2],day,300),{day,start:540,end:660});
+  assert.deepEqual(Studio.firstSlot(cars,[1],day,1240),{day,start:1240,end:1260});
+  assert.equal(Studio.firstSlot(cars,[1],day,1260),null);
+  assert.equal(Studio.firstSlot([booking(1,540,1260)],[1],day,540),null);
+  assert.equal(Studio.bookingError({id:'new',bayId:1,stage:'inspect',slot:Studio.firstSlot(cars,[1],day,600)},cars),'');
+});

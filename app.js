@@ -1,6 +1,13 @@
 ﻿(() => {
   'use strict';
 
+  const DEFAULT_BRAND = 'Детейлинг';
+  function studioName(value) {
+    const name = String(value || '').trim();
+    return !name || /^(?:(?:LSK|ЛСК)[\s_.-]*(?:Detailing|Детейлинг)?|RD Tuning|Detailing Studio)$/i.test(name)
+      ? DEFAULT_BRAND : name;
+  }
+
   const CFG_KEY = 'rd_tuning_crm_cfg_v2';
   const CURRENCIES = {
     RUB: { sym: '₽', rate: 1 },
@@ -101,7 +108,7 @@
   let cfg = loadCfg();
   let state={orders:[],clients:[],rolls:[],settings:[]};
   let activeView = 'pipeline';
-  let boardMode = 'home';
+  let boardMode = 'all';
   let activeOrderId = null;
   let calcClassId = 'suv';
   let calcSelected = new Set(['ppf_risk', 'ceramic']);
@@ -155,9 +162,8 @@
     const savedCity = (saved.city || '').trim();
     const cleanSavedCity = savedCity === 'Краснодар' ? '' : savedCity;
     const cur = CURRENCIES[urlCur] ? urlCur : (CURRENCIES[saved.cur] ? saved.cur : 'RUB');
-    const rawSavedBrand = saved.brand && saved.brand !== 'RD Tuning' && saved.brand !== 'Detailing Studio' ? saved.brand : '';
     return {
-      brand: urlBrand || rawSavedBrand || 'LSK Detailing',
+      brand: studioName(urlBrand || saved.brand),
       city: urlCity || (urlBrand ? '' : cleanSavedCity),
       cur,
       taxPct: urlTax !== null ? urlTax : Math.max(0, Math.min(50, Number(saved.taxPct) || 0)),
@@ -313,7 +319,7 @@
   function ensureDynamicContainers() {
     // 1. Add "Склад плёнки" nav tab + view if not already in HTML
     if (!document.querySelector('[data-view="rolls"]')) {
-      const pipelineNav = document.querySelector('[data-view="pipeline"]');
+      const pipelineNav = document.querySelector('[data-view="calc"]');
       if (pipelineNav) {
         const rollsBtn = document.createElement('button');
         rollsBtn.type = 'button';
@@ -491,7 +497,7 @@
     const a = document.createElement('a');
     const dt = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `${cfg.brand.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-crm-${dt}.csv`;
+    a.download = `${cfg.brand.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, '-')}-crm-${dt}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -573,7 +579,7 @@
 
   async function connectBitrix24() {
     const url = (document.getElementById('b24-url').value || '').trim().replace(/\/$/, '');
-    if(document.body.dataset.demo==='true'){toast('Интеграции доступны в рабочей базе');return}
+    if(document.body.dataset.demo==='true'){toast('Внешние подключения отключены');return}
     if (!url) {
       toast('Укажите адрес подключения Битрикс24');
       return;
@@ -814,21 +820,16 @@
   // ── Renderers ────────────────────────────────────────────────────────────
   function renderBrand() {
     const brandNameEl = document.getElementById('brand-name');
-    const brandVal = String(cfg.brand || 'LSK Detailing').trim();
-    const lskMatch = brandVal.match(/^([A-Za-zА-Яа-я0-9]{2,5})[\s_]+(.+)$/);
-    if (lskMatch && /^lsk$/i.test(lskMatch[1])) {
-      brandNameEl.innerHTML = `<span class="brand-main">${esc(lskMatch[1].toUpperCase())}</span><span class="brand-sep">_</span><span class="brand-sub">${esc(lskMatch[2].toUpperCase())}</span>`;
-    } else {
-      brandNameEl.textContent = brandVal;
-    }
+    const brandVal = studioName(cfg.brand);
+    brandNameEl.textContent = brandVal;
     document.getElementById('brand-city').textContent = cfg.city ? `${cfg.city} · Операционная CRM` : 'Операционная CRM студии';
     const parts = brandVal.split(/[\s_.]+/).filter(Boolean);
-    const initials = /^(?:lsk|[A-ZА-ЯЁ]{3})$/.test(parts[0] || '')
+    const initials = /^[A-ZА-ЯЁ]{3}$/.test(parts[0] || '')
       ? parts[0].toUpperCase()
       : parts.slice(0, 2).map((w) => w[0].toUpperCase()).join('');
     const markEl = document.getElementById('brand-initials');
-    markEl.innerHTML = `<span class="brand-mark-txt">${esc(initials || 'LSK')}</span><span class="brand-mark-bar"></span>`;
-    document.title = `${brandVal} | CRM`;
+    markEl.innerHTML = brandVal === DEFAULT_BRAND ? overviewIcon('car') : `<span class="brand-mark-txt">${esc(initials)}</span><span class="brand-mark-bar"></span>`;
+    document.title = brandVal;
     const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (metaTitle) metaTitle.setAttribute('content', brandVal);
 
@@ -932,7 +933,7 @@
       masterSel.disabled = masterNameLocked;
     }
     const newBtn = document.getElementById('btn-new-order');
-    if (newBtn) newBtn.textContent = masterMode ? '+ Принять авто' : '+ Новая машина';
+    if (newBtn) newBtn.textContent = masterMode ? '+ Принять авто' : '+ Новый заказ';
 
     const banner = document.getElementById('master-quick-banner');
     if (banner) {
@@ -1048,12 +1049,9 @@
     if (topSearch && kanbanSearch) {
       topSearch.oninput = () => {
         const query = topSearch.value;
-        if (activeView !== 'pipeline' && query.trim()) switchView('pipeline');
+        if (query.trim() && activeView !== 'orders') switchView('orders');
         kanbanSearch.value = topSearch.value = query;
-        if (query.trim()) {
-          const tools = document.querySelector('.kanban-tools');
-          if (tools.getBoundingClientRect().top > innerHeight / 2) tools.scrollIntoView({block:'start'});
-        }
+        if (query.trim()) mobileStageFilter = 'all';
         renderKanban();
       };
       kanbanSearch.addEventListener('input', () => {
@@ -1062,8 +1060,11 @@
       document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
           e.preventDefault();
-          topSearch.focus();
-          topSearch.select();
+          if (isManagerMode()) return;
+          if (!topSearch.offsetWidth && activeView !== 'orders') switchView('orders');
+          const input = topSearch.offsetWidth ? topSearch : kanbanSearch;
+          input.focus();
+          input.select();
         }
       });
     }
@@ -1161,24 +1162,30 @@
     return String(name || 'Авто').replace(/\s+(Competition|Coupe|Max)$/i, '').replace(/^Mercedes-AMG /i, 'AMG ').replace(/^Porsche Cayenne$/i, 'Cayenne');
   }
 
-  // The phone overview links straight to the jobs of the current role.
-  function mobileJobs(active) {
-    if (!active.length) return '';
-    const stages = {work:'В боксе', inspect:'Приёмка', qc:'Контроль'};
-    const cards = active.slice(0, 6).map(order => {
-      const service = order.services?.[0]?.replace(/\s+\([^()]+\)$/, '') || order.carPlate || displayNumber(order);
-      const stage = order.stage === 'work' && order.bayId ? 'Бокс ' + order.bayId : stages[order.stage] || '';
-      return `<button type="button" class="ov-job" data-car="${esc(order.id)}"
-        aria-label="${esc([order.carModel, order.carPlate, stage, service].filter(Boolean).join(' · '))}">
-        <img loading="lazy" decoding="async" alt="" src="${esc(resolveCarImage(order))}" />
-        <span>${esc(stage)}</span><strong>${esc(shortCarName(order.carModel))}</strong>
-        <small>${esc(service)}</small>
-      </button>`;
-    });
-    return `<section class="ov-jobs" aria-label="Активные заказы">
-      <header><h2>В работе <span>${active.length}</span></h2>
+  const stageNames = {new:'Заявка', inspect:'Приёмка', work:'В работе', qc:'Контроль', ready:'К выдаче'};
+
+  function jobRow(order, index) {
+    const status = stageNames[order.stage];
+    const bay = order.bayId && !Studio.finished(order) ? 'Бокс ' + order.bayId : '';
+    const service = order.services?.[0] || 'Услуга не указана';
+    const when = bay && order.slot ? Studio.clock(order.slot.start) + '–' + Studio.clock(order.slot.end) : '';
+    const due = order.dueDate && order.dueDate !== 'Уточнить' && !Studio.finished(order) ? order.dueDate : when;
+    const caption = [bay, due || order.masterName].filter(Boolean).join(' · ');
+    return `<button type="button" class="job-row" data-car="${esc(order.id)}">
+      <img loading="${index < 4 ? 'eager' : 'lazy'}" alt="" src="${esc(resolveCarImage(order))}" />
+      <span class="job-label"><strong>${esc(shortCarName(order.carModel))}</strong>
+      <span>${esc(service)}</span><small>${esc(caption || order.carPlate || displayNumber(order))}</small></span>
+      <span class="job-side"><span class="job-state" data-step="${esc(order.stage)}">${esc(status)}</span>
+        <small>${esc(order.carPlate || displayNumber(order))}</small></span>
+    </button>`;
+  }
+
+  function currentJobs(active) {
+    const work = [...active].sort((a,b) => Number(/^сегодня/i.test(b.dueDate)) - Number(/^сегодня/i.test(a.dueDate)));
+    return `<section class="current-jobs" aria-label="Активные заказы">
+      <header><h2>В работе <span>${work.length}</span></h2>
       <button type="button" data-summary="board">Все заказы ${overviewIcon('arrow')}</button></header>
-      <div class="ov-strip">${cards.join('')}</div>
+      <div class="job-list">${work.slice(0,4).map(jobRow).join('') || '<span class="jobs-empty">Сейчас нет машин в работе</span>'}</div>
     </section>`;
   }
 
@@ -1240,8 +1247,7 @@
     const {active, ready, bays, contacts, free, due, revenue, margin, pay} = studioSnapshot();
     const master = isMasterMode();
     const today = Studio.day();
-    const busy = bays.length - free.length;
-    const percent = Math.round(busy / Math.max(1, bays.length) * 100);
+    const percent = Math.round(free.length / Math.max(1, bays.length) * 100);
     document.getElementById('nav-count-orders').textContent = active.length;
     document.getElementById('nav-count-vip').textContent = contacts.length;
     document.getElementById('mob-count-orders').textContent = active.length;
@@ -1249,14 +1255,14 @@
       weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'
     });
     document.getElementById('fl-hero-header').innerHTML = `
-      <div class="ov-title"><h1 class="page-title">${master ? 'Мои заказы' : 'Обзор студии'}</h1>
+      <div class="ov-title"><h1 class="page-title">${master ? 'Мои заказы' : 'Сегодня в студии'}</h1>
         <time datetime="${today}">${esc(date)}</time></div>
       <div class="ov-actions">
-        <button type="button" data-summary="ready">${overviewIcon('check')}К выдаче <b>${ready.length}</b></button>
+
         <button type="button" data-summary="schedule" title="Расписание боксов" aria-label="Расписание">${overviewIcon('calendar')}Расписание</button>
       </div>`;
     const main = master ? pay : due;
-    const heroLabel = master ? 'Мои начисления' : 'К оплате по активным заказам';
+    const heroLabel = master ? 'Мои начисления' : 'Осталось получить';
     const workLabel = master ? activeMasterName : 'В работе на ' + rub(revenue);
     const busyMeter = `<span class="ov-meter" aria-hidden="true" style="--fill:${percent}%">${percent}%</span>`;
     const grid = document.getElementById('kpi-grid');
@@ -1266,23 +1272,25 @@
           <h2>${overviewIcon('wallet')}${heroLabel}</h2>
           <strong class="${rub(main).length > 11 ? 'ov-long' : ''}">${esc(rub(main))}</strong>
           <span>${esc(workLabel)}</span>
-          <button type="button" data-summary="${master ? 'pay' : due > 0 ? 'due' : 'orders'}">К заказам ${overviewIcon('arrow')}</button>
+          <button type="button" data-summary="${master ? 'pay' : due > 0 ? 'due' : 'orders'}">По заказам ${overviewIcon('arrow')}</button>
         </section>
-        ${mobileJobs(active)}
         ${paymentChart(active, master)}
       </div>
-      <div class="ov-numbers">
+      <div class="ov-numbers focus-metrics">
+        ${overviewMetric('bays', 'bay', 'Записать в бокс', free.length + ' из ' + bays.length, 'Свободно сейчас', busyMeter)}
         ${master
-          ? overviewMetric('pay', 'car', 'В работе', active.length, 'Мои автомобили')
-          : overviewMetric('today', 'wallet', 'Поступило сегодня', rub(cashFor(today,today)), 'Все платежи за день')}
-        ${master
-          ? overviewMetric('ready', 'check', 'К выдаче', ready.length, 'Готовые автомобили')
-          : overviewMetric('margin', 'chart', 'Плановая маржа', rub(margin), revenue ? Math.round(margin/revenue*100) + '% от суммы в работе' : 'Нет активных заказов')}
-        ${overviewMetric('bays', 'bay', 'Боксы сейчас', busy + ' из ' + bays.length, free.length ? 'Свободно · ' + free.length : 'Все заняты', busyMeter)}
-        ${master
-          ? overviewMetric('schedule', 'calendar', 'Моя запись', active.filter(o=>o.slot?.day===today).length, 'На сегодня')
-          : overviewMetric('contacts', 'clients', 'Пора связаться', contacts.length, 'Контрольный визит')}
-      </div>`;
+          ? overviewMetric('ready','check','К выдаче',ready.length,'Готовые автомобили')
+          : overviewMetric('margin','chart','Плановая маржа',rub(margin),revenue ? Math.round(margin/revenue*100) + '% по авто в работе' : 'Нет активных заказов')}
+        ${master ? overviewMetric('schedule','calendar','Мои записи',active.filter(o=>o.slot?.day===today).length,'На сегодня')
+          : overviewMetric('new','clients','Новые заявки',getVisibleOrders().filter(o=>o.stage==='new').length,'Открыть заявки')}
+        ${master ? overviewMetric('pay','car','В работе',active.length,'Мои автомобили')
+          : overviewMetric('ready','check','К выдаче',ready.length,'Готовые автомобили')}
+      </div>
+      ${currentJobs(active)}
+      ${master ? '' : `<div class="ov-numbers other-metrics">
+        ${overviewMetric('today', 'wallet', 'Поступило сегодня', rub(cashFor(today,today)), 'Все платежи за день')}
+        ${overviewMetric('contacts', 'clients', 'Пора связаться', contacts.length, 'Контрольный визит')}
+      </div>`}`;
     const dialog = document.getElementById('summary-dialog');
     if (dialog.open) {
       if (dialog.dataset.role !== currentRole) dialog.close();
@@ -1294,17 +1302,15 @@
     const dialog = document.getElementById('summary-dialog');
     const master = isMasterMode();
     if (isManagerMode() || (master && !['pay','ready','bays','schedule','board'].includes(type))) return;
-    if (type === 'board') {
-      selectBoard('all');
-      const heading = document.querySelector('.kanban-tools h2');
-      heading.tabIndex = -1;
-      heading.focus({preventScroll:true});
-      document.querySelector('.kanban-tools').scrollIntoView({block:'start'});
+    if (type === 'board' || type === 'new') {
+      dialog.close();
+      switchView('orders');
+      if (type === 'new') { mobileStageFilter = 'new'; renderKanban(); }
       return;
     }
     if (type === 'schedule') {
       dialog.close();
-      document.getElementById('bay-schedule-panel')?.scrollIntoView({block:'start'});
+      switchView('schedule');
       return;
     }
     if (type === 'today') {
@@ -1339,6 +1345,9 @@
             type === 'ready' ? 'Открыть' : rub(value));
         });
     }
+    if (type === 'bays') {
+      rows.push(row('data-summary="schedule"', 'Расписание боксов', 'Выбрать другой день', 'Открыть'));
+    }
     dialog.dataset.summaryType = type;
     dialog.dataset.role = currentRole;
     dialog.dataset.group = group;
@@ -1363,7 +1372,7 @@
       else if (d.group) showSummary('services', d.group);
       else if (d.car || d.book || d.contact) {
         dialog.close();
-        if (d.car && getVisibleOrders().some(o => o.id === d.car)) openOrderDrawer(d.car);
+        if (d.car && getVisibleOrders().some(o => o.id === d.car)) openOrderDrawer(d.car, button.closest('dialog') && dialog.dataset.summaryType === 'margin' ? 'econ' : 'summary');
         if (d.book) openNewOrderModal(Number(d.book));
         if (d.contact && isOwnerMode()) {
           switchView('clients');
@@ -1373,7 +1382,7 @@
         }
       }
     }
-    for (const id of ['fl-hero-header','kpi-grid','summary-dialog']) document.getElementById(id).addEventListener('click', act);
+    for (const id of ['fl-hero-header','kpi-grid','summary-dialog','order-list']) document.getElementById(id).addEventListener('click', act);
     dialog.querySelector('.ov-close').onclick = () => dialog.close();
     dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
   }
@@ -1387,7 +1396,7 @@
   }
 
   let mobileStageFilter = 'all';
-  function selectBoard(scope='home'){
+  function selectBoard(scope='all'){
     boardMode=scope==='all'&&!isMasterMode()?'all':'home';
     mobileStageFilter='all';
     document.getElementById('order-search').value='';
@@ -1448,6 +1457,7 @@
     });
     const orders=Studio.boardOrders(getVisibleOrders(),boardMode);
     const stageCounts = [];
+    const listed = [];
     let totalShown = 0;
 
     STAGES.forEach((st) => {
@@ -1456,11 +1466,12 @@
         if (o.stage !== st.id) return false;
         if (master !== 'all' && o.masterName !== master) return false;
         if (q) {
-          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, o.clientName, o.masterName, o.source, ...(o.services || [])].join(' ').toLowerCase();
-          if (!hay.includes(q)) return false;
+          const hay = [o.id,displayNumber(o),o.carModel, o.carPlate, o.clientName, isMasterMode() ? '' : o.clientPhone, o.masterName, o.source, ...(o.services || [])].join(' ').toLowerCase();
+          if (!hay.includes(q) && !hay.replace(/[\s()+-]/g,'').includes(q.replace(/[\s()+-]/g,''))) return false;
         }
         return true;
       });
+      if (mobileStageFilter === 'all' || mobileStageFilter === st.id) listed.push(...colOrders);
       totalShown += colOrders.length;
       stageCounts.push({ id: st.id, label: st.label, color: st.color, count: colOrders.length });
       const colSum = colOrders.reduce((s, o) => s + (isMasterMode() ? calcOrderEcon(o).masterPay : (Number(o.price) || 0)), 0);
@@ -1577,6 +1588,10 @@
       board.appendChild(col);
     });
 
+    const list = document.getElementById('order-list');
+    list.innerHTML = listed.map(jobRow).join('') || '<div class="jobs-empty">Нет подходящих заказов. <button type="button" id="clear-orders">Сбросить фильтры</button></div>';
+    const clear = list.querySelector('#clear-orders');
+    if (clear) clear.onclick = () => selectBoard();
     board.dataset.mobileStage = mobileStageFilter;
     if (pillsWrap) {
       const shortLabels = {
@@ -1594,6 +1609,9 @@
         btn.onclick = () => {
           mobileStageFilter = btn.dataset.stagePick || 'all';
           renderKanban();
+          const selected = pillsWrap.querySelector('.active');
+          selected?.focus({preventScroll:true});
+          selected?.scrollIntoView({block:'nearest',inline:'nearest'});
         };
       });
     }
@@ -1651,19 +1669,8 @@
     const val=name=>root.querySelector('[name="'+name+'"]').value;
     return {day:val('slotDay'),start:Studio.minutes(val('slotStart')),end:Studio.minutes(val('slotEnd'))};
   }
-  function freeIntervals(orders){
-    const intervals=[];
-    let next=540;
-    for(const s of orders.map(Studio.slot).sort((a,b)=>a.start-b.start)){
-      if(next<s.start)intervals.push([next,s.start]);
-      next=Math.max(next,s.end);
-    }
-    if(next<1260)intervals.push([next,1260]);
-    return intervals;
-  }
-
   function renderBaySchedule() {
-    const view = document.getElementById('view-pipeline');
+    const view = document.getElementById('view-schedule');
     if (!view) return;
     let wrap = document.getElementById('bay-schedule-panel');
     if (!wrap) {
@@ -2174,7 +2181,55 @@
   }
 
   // ── Vehicle Order Drawer ─────────────────────────────────────────────────
-  function openOrderDrawer(orderId) {
+  function showOrderSection(drawer, key, reset = true) {
+    const tabs = drawer.querySelectorAll('.dj-pill');
+    if (![...tabs].some(tab => tab.dataset.dj === key)) key = 'summary';
+    drawer.dataset.section = key;
+    for (const tab of tabs) {
+      tab.classList.toggle('active', tab.dataset.dj === key);
+      tab.setAttribute('aria-pressed',String(tab.dataset.dj === key));
+    }
+    for (const section of drawer.querySelectorAll(':scope > [data-panel]')) {
+      section.hidden = section.dataset.panel !== key;
+    }
+    if (reset) drawer.scrollTop = 0;
+  }
+
+  function orderOverview(o, econ, owner, master) {
+    const slot = o.bayId ? Studio.slot(o) : null;
+    const when = slot ? new Date(slot.day).toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'})
+      + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end) : '';
+    const canBook = !Studio.finished(o);
+    return `<section class="drawer-section order-brief" data-panel="summary">
+      <div class="order-services">${esc((o.services || []).join(' · ') || 'Услуга не указана')}</div>
+      <div class="brief-line"><span>Клиент</span><strong>${esc(master ? o.clientName.split(' ')[0] : o.clientName)}</strong></div>
+      <div class="brief-line"><span>Мастер</span><strong>${esc(o.masterName || 'Не назначен')}</strong></div>
+      <div class="brief-line"><span>Выдача</span><strong>${esc(o.dueDate || 'Уточнить')}</strong></div>
+      ${canBook ? `<button type="button" class="book-link btn ${slot ? 'btn-ghost' : 'btn-primary'}" data-section-link="booking">
+        ${overviewIcon('calendar')} ${slot ? `<span>Бокс ${o.bayId}<small>${esc(when)}</small></span>Изменить` : 'Записать в бокс'}
+      </button>` : ''}
+      ${master ? '' : `<div class="brief-money">
+        <button type="button" data-section-link="payment"><span>К оплате ${overviewIcon('arrow')}</span><strong>${rub(Studio.due(o))}</strong></button>
+        ${owner ? `<button type="button" data-section-link="econ"><span>Маржа ${overviewIcon('arrow')}</span><strong>${econ.price ? rub(econ.profit) : 'Нет цены'}</strong></button>` : ''}
+      </div>`}
+    </section>`;
+  }
+
+  function marginBreakdown(o, econ) {
+    const costs = [
+      ['Стоимость заказа',econ.price],['Работа мастера (' + o.masterPct + '%)',econ.masterPay],
+      ['Плёнка',econ.filmCost],['Расходники',econ.cons],
+      ['Налог (' + econ.taxPct + '%)',econ.taxAmount],['Бонусы',Number(o.bonusRedeemed)||0]
+    ];
+    return `<section class="drawer-section margin-view" data-panel="econ">
+      <span>Маржа заказа</span>
+      <h3>${econ.price ? rub(econ.profit) + ' · ' + econ.marginPct + '%' : 'Стоимость не указана'}</h3>
+      ${costs.filter(([,v],i)=>i<4||v).map(([label,v],i) =>
+        `<div class="brief-line"><span>${esc(label)}</span><strong>${i && v ? '−' : ''}${rub(v)}</strong></div>`).join('')}
+    </section>`;
+  }
+
+  function openOrderDrawer(orderId, section='summary') {
     const o = state.orders.find((x) => x.id === orderId);
     if (!o) return;
     if (isMasterMode() && o.masterName !== activeMasterName) {
@@ -2184,6 +2239,7 @@
     activeOrderId = orderId;
     delete document.getElementById('order-drawer').dataset.order;
     renderOrderDrawer(o);
+    showOrderSection(document.getElementById('order-drawer'), section);
     document.getElementById('order-drawer-backdrop').classList.add('open');
     document.getElementById('order-drawer').scrollTop = 0;
   }
@@ -2217,55 +2273,54 @@
         return `<option value="${esc(r.id)}" ${o.rollId === r.id ? 'selected' : ''}>${esc(label)}</option>`;
       }).join('');
 
-    const previousSection = drawer.dataset.order === o.id && drawer.querySelector('.dj-pill.active')?.dataset.dj;
+    const imageSrc = resolveCarImage(o);
+    drawer.classList.toggle('no-photo', imageSrc.endsWith('-preview.svg'));
+    const sameOrder = drawer.dataset.order === o.id;
+    const previousSection = sameOrder && drawer.dataset.section;
+    const expanded = sameOrder ? [...drawer.querySelectorAll('details[open][data-fold]')].map(el=>el.dataset.fold) : [];
     drawer.dataset.order = o.id;
     drawer.innerHTML = `
       <div class="drawer-head">
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="mono" style="color:var(--accent);font-weight:700;">#${esc(displayNumber(o))}</span>
-            <span class="pill pill-ok">${esc(o.dueDate || 'В работе')}</span>
+            <span class="pill pill-ok">${esc(stageNames[o.stage])}</span>
             ${o.bitrixId ? `<span class="pill pill-vip">Bitrix24 #${esc(o.bitrixId)}</span>` : ''}
             ${masterMode ? '<span class="pill pill-vip">Режим мастера</span>' : ''}
             ${managerMode ? '<span class="pill pill-vip">Режим менеджера</span>' : ''}
           </div>
           <h2 class="page-title" style="font-size:20px;margin-top:4px;">${esc(o.carModel)}</h2>
-          <p class="page-sub">${esc(o.carColor || 'Цвет не указан')} · <span class="mono">${esc(o.carPlate || 'Без госномера')}</span>${o.carVin ? ` · VIN <span class="mono">${esc(o.carVin)}</span>` : ''}</p>
+          <p class="page-sub">${o.carColor && o.carColor !== 'Уточнить при приёмке' ? esc(o.carColor) + ' · ' : ''}<span class="mono">${esc(o.carPlate || '')}</span>${o.carVin ? ` · VIN <span class="mono">${esc(o.carVin)}</span>` : ''}</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-drawer">Закрыть</button>
       </div>
 
       <div class="drawer-hero">
         <div class="sheet-grab" aria-hidden="true"></div>
-        <img src="${esc(resolveCarImage(o))}" alt="${esc(o.carModel)}" />
+        <img src="${esc(imageSrc)}" alt="${esc(o.carModel)}" />
       </div>
 
       <div class="drawer-jumps" aria-label="Разделы карточки">
-        <button type="button" class="dj-pill active" data-dj="status">Статус</button>
-        <button type="button" class="dj-pill" data-dj="map">Карта кузова</button>
+        <button type="button" class="dj-pill" data-dj="summary">Заказ</button>
+        ${Studio.finished(o) ? '' : '<button type="button" class="dj-pill" data-dj="booking">Запись</button>'}
+        <button type="button" class="dj-pill" data-dj="work">Работы</button>
         ${masterMode ? '' : '<button type="button" class="dj-pill" data-dj="payment">Оплата</button>'}
-        <button type="button" class="dj-pill" data-dj="econ">${masterMode ? 'Плёнка' : managerMode ? 'Оплата и бонусы' : 'Экономика'}</button>
-        <button type="button" class="dj-pill" data-dj="photos">Фото</button>
+        <button type="button" class="dj-pill" data-dj="econ">${masterMode ? 'Плёнка' : managerMode ? 'Бонусы' : 'Маржа'}</button>
       </div>
 
-      <div class="drawer-section" data-dr-sec="status">
-        <div class="section-title">Статус, бокс и клиент</div>
-        <div class="field-row">
-          <div class="field">
-            <label>Этап воронки</label>
-            <select id="dr-stage" class="input">
-              ${STAGES.map((s) => `<option value="${s.id}" ${s.id === o.stage ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field">
-            <label>Рабочий бокс</label>
-            <select id="dr-bay" class="input">
-              <option value="">Без бокса</option>
-              ${BAYS.map((b) => `<option value="${b.id}" ${Number(o.bayId) === b.id ? 'selected' : ''}>${esc(b.name)} · ${esc(b.spec)}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-        ${slotFields(Studio.slot(o))}<p class="page-sub">Время учитывается при выборе бокса. Часы работы 09:00-21:00.</p>
+      ${orderOverview(o,econ,ownerMode,masterMode)}
+      <div class="drawer-section" data-panel="booking">
+        <div class="section-title">Запись в бокс</div>
+        ${bookingFields(o.bayId ? Studio.slot(o) : defaultBooking(),o.bayId,true)}
+        <button type="button" data-save-booking class="btn btn-primary">Записать в бокс</button>
+      </div>
+      <div class="drawer-section" data-panel="summary">
+        <label class="field stage-picker">Этап заказа
+          <select id="dr-stage" class="input">
+            ${STAGES.map(stage => `<option value="${stage.id}" ${stage.id === o.stage ? 'selected' : ''}>${esc(stageNames[stage.id])}</option>`).join('')}
+          </select>
+        </label>
+        <details data-fold="info" class="intake-more"><summary>Изменить данные заказа</summary>
         <div class="field-row">
           <div class="field">
             <label>Ответственный мастер</label>
@@ -2322,17 +2377,24 @@
           </div>
           ${ownerMode ? '<button type="button" class="btn btn-danger btn-sm" id="btn-delete-order">Удалить заказ</button>' : ''}
         </div>
+        </details>
       </div>
 
-      ${masterMode?'':`<div class="drawer-section payments-row">
+      ${masterMode?'':`<section class="drawer-section" data-panel="payment">
+        <div class="brief-line"><span>Стоимость заказа</span><strong>${rub(o.price)}</strong></div>
+        <div class="brief-line"><span>Оплачено</span><strong>${rub(o.prepayment || 0)}</strong></div>
+        ${o.bonusRedeemed ? `<div class="brief-line"><span>Бонусами</span><strong>${rub(o.bonusRedeemed)}</strong></div>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" data-section-link="econ">Изменить сумму и оплату</button>
+      </section>
+      <div class="drawer-section payments-row" data-panel="payment">
         <div><span class="page-sub">Осталось оплатить</span><strong class="mono">${rub(Studio.due(o))}</strong></div>
         <button type="button" class="btn btn-primary btn-sm" id="pay-remainder" ${Studio.due(o)?'':'disabled'}>${Studio.due(o)?'Внести остаток':'Оплачено'}</button>
         ${o.payments?.length?`<details><summary>История платежей</summary>${o.payments.map(p=>'<p>'+new Date(p.at).toLocaleString('ru-RU')+' · '+rub(p.amount)+'</p>').join('')}</details>`:''}
       </div>`}
-      ${masterMode ? '' : '<div id="dr-ops-comms"></div>'}
+      ${masterMode ? '' : '<div id="dr-ops-comms" data-panel="summary"></div>'}
 
       ${masterMode ? `
-        <div class="drawer-section">
+        <div class="drawer-section" data-panel="econ">
           <div class="section-title">
             <span>Фактический расход плёнки (вносит мастер)</span>
             <span class="pill pill-ok">Спишется со склада</span>
@@ -2363,7 +2425,7 @@
           </div>
         </div>
       ` : managerMode ? `
-        <div class="drawer-section">
+        <div class="drawer-section" data-panel="econ">
           <div class="section-title">
             <span>Оплата клиента и бонусы</span>
             <span class="pill pill-vip">Закупка и маржа скрыты</span>
@@ -2399,13 +2461,14 @@
           <div id="dr-ops-loyalty"></div>
         </div>
       ` : `
-        <div class="drawer-section">
+        ${marginBreakdown(o,econ)}
+        <div class="drawer-section" data-panel="econ">
           <div class="section-title">
-            <span>Плёнка, расход и чистая маржа</span>
+            <span>Стоимость и расходы</span>
             <span class="page-sub" style="margin:0;">${esc(econ.rollName)}</span>
           </div>
           <div class="field">
-            <label>Рулон со склада (подтягивает закупочную цену за метр)</label>
+            <label>Рулон со склада</label>
             <select id="ec-roll" class="input">${rollOptions}</select>
           </div>
           <div class="econ-grid">
@@ -2442,7 +2505,7 @@
               <div style="font-size:12px;color:var(--muted);">Мастеру (${o.masterPct}%): <strong class="mono">${rub(econ.masterPay)}</strong>${Number(o.bonusRedeemed) > 0 ? ` · Бонусы: <strong class="mono" style="color:var(--live);">−${rub(o.bonusRedeemed)}</strong>` : ''} · Остаток с клиента: <strong class="mono" style="color:var(--ink);">${rub(Math.max(0, (Number(o.price) || 0) - (Number(o.prepayment) || 0) - (Number(o.bonusRedeemed) || 0)))}</strong></div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:11.5px;color:var(--live);">Чистый плюс (${econ.marginPct}%)</div>
+              <div style="font-size:11.5px;color:var(--live);">Маржа (${econ.marginPct}%)</div>
               <div class="mono" style="font-size:18px;font-weight:800;color:var(--live);">${rub(econ.profit)}</div>
             </div>
           </div>
@@ -2451,7 +2514,7 @@
       `}
 
       ${masterMode ? '' : `
-        <div class="drawer-section" id="dr-ai-section">
+        <div class="drawer-section" id="dr-ai-section" data-panel="work">
           <div class="section-title">
             <span>ИИ-ассистент: отчёт или допродажа клиенту</span>
             <div style="display:flex;gap:6px;">
@@ -2466,7 +2529,7 @@
         </div>
       `}
 
-      <div class="drawer-section">
+      <div class="drawer-section" data-panel="work">
         <div class="section-title">
           <span>Чек-лист работ мастера</span>
           <span class="page-sub" style="margin:0;">${checklist.filter((x) => x.done).length} / ${checklist.length}</span>
@@ -2481,7 +2544,7 @@
         </div>
       </div>
 
-      <div class="drawer-section">
+      <div class="drawer-section" data-panel="work">
         <div class="section-title">
           <span>Фото «до / после» (${photos.length})</span>
           <div style="display:flex;gap:6px;">
@@ -2500,7 +2563,7 @@
           : '<div class="page-sub">Загрузите фото до/после прямо с телефона мастера: они привяжутся к карточке автомобиля.</div>'}
       </div>
 
-      <div class="drawer-section">
+      <div class="drawer-section" data-panel="work">
         <div class="section-title">
           <span>Карта кузова приёмки (нажмите на деталь в списке или на схеме)</span>
           <span class="page-sub" style="margin:0;">Отмечено зон: ${markedZones.length}</span>
@@ -2553,7 +2616,7 @@
 
       ${masterMode ? '' : `
         ${upsells.length ? `
-          <div class="drawer-section">
+          <div class="drawer-section" data-panel="work">
             <div class="section-title">
               <span>Умная допродажа к этому авто</span>
               <span class="pill pill-vip">Нет в текущем заказе</span>
@@ -2572,9 +2635,9 @@
       `}
     `;
 
-    if (previousSection && drawer.querySelector(`[data-dj="${previousSection}"]`)) {
-      drawer.querySelectorAll('.dj-pill').forEach(p => p.classList.toggle('active', p.dataset.dj === previousSection));
-    }
+    for (const el of drawer.querySelectorAll('details[data-fold]')) el.open = expanded.includes(el.dataset.fold);
+    showOrderSection(drawer, previousSection, false);
+    bindBooking(drawer, o);
     drawer.querySelector('#btn-close-drawer').onclick = closeOrderDrawer;
 
     const persistChange = (ev) => {
@@ -2598,11 +2661,13 @@
         masterPct: o.masterPct
       };
       const prevStage = o.stage;
-      const prevBay = o.bayId;
       o.stage = drawer.querySelector('#dr-stage').value;
-      const bayVal = drawer.querySelector('#dr-bay').value;
-      o.bayId = bayVal ? Number(bayVal) : null;
-      o.slot=o.bayId?readSlot(drawer):null;
+      const booking = Boolean(ev?.target?.hasAttribute('data-save-booking'));
+      if (booking) {
+        o.bayId = Number(drawer.querySelector('#dr-bay').value) || null;
+        o.slot = o.bayId ? readSlot(drawer) : null;
+        if (o.slot && (o.stage === 'new' || o.slot.day > Studio.day())) o.stage = 'inspect';
+      }
       const rollSel = drawer.querySelector('#ec-roll');
       if (rollSel) {
         o.rollId = rollSel.value;
@@ -2635,7 +2700,7 @@
         if (pctEl) o.masterPct = Number(pctEl.value) || 0;
       }
       if(!requireValid(o)){Object.assign(o,snap);renderOrderDrawer(o);return}
-      saveState();
+      const confirmed = saveState();
       if (prevStage !== o.stage) {
         const stObj = STAGES.find((s) => s.id === o.stage);
         if(stObj)CrmSync.confirmed().then(ok=>{if(ok)syncStageToBitrix(o,stObj.label)});
@@ -2651,12 +2716,14 @@
         if (activeOrderId === o.id) renderOrderDrawer(o);
         toast(`Откатили правку по ${o.carModel}`);
       };
-      if (prevStage !== o.stage) {
+      if (booking) {
+        showOrderSection(drawer, 'summary');
+        confirmed.then(ok => {
+          if (ok && activeOrderId === o.id) toast(o.bayId ? 'Запись сохранена · Бокс ' + o.bayId : 'Запись снята', undoEdit);
+        });
+      } else if (prevStage !== o.stage) {
         const stObj = STAGES.find((s) => s.id === o.stage);
         toast(`${o.carModel} → ${stObj ? stObj.label : o.stage}`, undoEdit);
-      } else if (prevBay !== o.bayId) {
-        const bObj = BAYS.find((b) => b.id === Number(o.bayId));
-        toast(`${o.carModel} → ${bObj ? bObj.name : 'Без бокса'}`, undoEdit);
       } else if (masterMode && (mEl || wEl)) {
         toast(`Списано ${calcOrderEcon(o).totalMeters} м плёнки`, undoEdit);
       } else if (snap.filmMeters !== o.filmMeters || snap.price !== o.price || snap.masterName !== o.masterName) {
@@ -2664,13 +2731,11 @@
       }
     };
 
-    ['#dr-stage', '#dr-bay', '#dr-master', '#dr-due', '#dr-notes', '#ec-roll', '#ec-price', '#ec-meters', '#ec-waste', '#ec-cons', '#ec-prepay', '#ec-pct', '#dr-client', '#dr-phone'].forEach((sel) => {
+    ['#dr-stage', '#dr-master', '#dr-due', '#dr-notes', '#ec-roll', '#ec-price', '#ec-meters', '#ec-waste', '#ec-cons', '#ec-prepay', '#ec-pct', '#dr-client', '#dr-phone'].forEach((sel) => {
       const el = drawer.querySelector(sel);
       if (el) el.onchange = persistChange;
     });
-    drawer.querySelectorAll('.slot-fields input').forEach(el=>{
-      el.onchange=()=>{if(o.bayId)persistChange()};
-    });
+    drawer.querySelector('[data-save-booking]').onclick = persistChange;
     const finalPay=drawer.querySelector('#pay-remainder');
     if(finalPay)finalPay.onclick=()=>{
       drawer.querySelector('#ec-prepay').value=Number(o.prepayment||0)+Studio.due(o);
@@ -3668,7 +3733,75 @@
     aiB.className = 'pill ' + (cfg.aiConnected ? 'pill-ok' : 'pill-vip');
   }
 
-  function openNewOrderModal(preselectBay,booking={day:Studio.day(),start:540,end:660}) {
+  function defaultBooking(bayId) {
+    const ids = bayId ? [Number(bayId)] : BAYS.map(b=>b.id);
+    const start = Math.ceil(Studio.nowMinutes()/30)*30;
+    for (let offset=0;offset<=1;offset++) {
+      const day = Studio.day(new Date(),offset);
+      const slot = Studio.firstSlot(state.orders, ids, day, offset ? 540 : start);
+      if (slot) return slot;
+    }
+    // With no available time the picker displays the conflict and allows a different date.
+    return {day:Studio.day(new Date(),1), start:540, end:660};
+  }
+
+  function bookingFields(booking, bayId, editing=false) {
+    return `<div class="booking-fields">
+      ${slotFields(booking)}
+      <input type="hidden" name="bayId" ${editing ? 'id="dr-bay"' : ''} value="${esc(bayId || '')}">
+      <div class="bay-options" role="group" aria-label="Выберите бокс">
+        ${BAYS.map(b=>`<button type="button" class="bay-choice" data-bay-choice="${b.id}">
+          <strong>${esc(b.name)}</strong><small>${esc(b.spec)}</small><span></span></button>`).join('')}
+      </div>
+      <div class="booking-result">
+        <span role="status"></span><button type="button" class="unbook">Без бокса</button>
+      </div>
+    </div>`;
+  }
+
+  // The same slot and conflict rules are used for intake and for changes to a booking.
+  function bindBooking(root, order) {
+    const box = root.querySelector('.booking-fields');
+    const chosen = box.querySelector('[name=bayId]');
+    const unset = box.querySelector('.unbook');
+    const buttons = box.querySelectorAll('[data-bay-choice]');
+    const note = box.querySelector('[role=status]');
+    const submit = root.querySelector('[data-save-booking],#save-order');
+    const update = () => {
+      const slot = readSlot(box);
+      const selection = Number(chosen.value);
+      let problem = '';
+      for (const button of buttons) {
+        const bayId = Number(button.dataset.bayChoice);
+        const error = Studio.bookingError({id:order?.id, stage:'inspect', bayId, slot},state.orders);
+        button.disabled = Boolean(error);
+        const active = selection === bayId;
+        if (active) problem = error;
+        button.setAttribute('aria-pressed',String(active));
+        button.querySelector('span').textContent = error ? (error.includes('занят') ? 'Занят' : 'Проверьте время') : active ? '✓ Выбран' : 'Свободен';
+      }
+      const invalid = buttons[0].disabled && !selection && Studio.bookingError({stage:'inspect',bayId:1,slot},state.orders);
+      const allBusy = [...buttons].every(button=>button.disabled);
+      note.textContent = problem || (selection ? 'Бокс ' + selection + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end)
+        : invalid && !invalid.includes('занят') ? invalid : allBusy ? 'Все боксы заняты. Измените время.' : 'Бокс не выбран');
+      note.classList.toggle('booking-error', Boolean(problem || (!selection && allBusy)));
+      unset.hidden = !selection;
+      submit.disabled = Boolean(problem);
+      if (!order) {
+        submit.textContent = selection ? 'Создать заказ и записать' : isMasterMode() ? 'Принять авто' : 'Создать заказ';
+        root.querySelector('.when-label').textContent = selection ? 'Бокс ' + selection + ' · ' + Studio.clock(slot.start) + '–' + Studio.clock(slot.end) : 'Записать в бокс';
+      } else {
+        submit.textContent = !selection && order.bayId ? 'Снять запись' : !order.bayId ? 'Записать в бокс' : 'Сохранить запись';
+        submit.disabled ||= !selection && !order.bayId;
+      }
+    };
+    for (const button of buttons) button.onclick=()=>{chosen.value=button.dataset.bayChoice;update()};
+    unset.onclick=()=>{chosen.value='';update()};
+    box.querySelectorAll('.slot-fields input').forEach(field=>field.oninput=field.onchange=update);
+    update();
+  }
+
+  function openNewOrderModal(preselectBay,booking=defaultBooking(preselectBay)) {
     const masterMode = isMasterMode();
     newOrderPhotoData = null;
     const modal = document.querySelector('#new-order-modal .modal');
@@ -3679,142 +3812,64 @@
         const lbl = !isOwnerMode() ? `${r.name} (остаток ${u.left} м)` : `${r.name}: ${rub(r.costPerM)}/м (ост. ${u.left} м)`;
         return `<option value="${esc(r.id)}">${esc(lbl)}</option>`;
       }).join('');
-    const bayOpts = '<option value="">Без бокса (в очередь / приёмка)</option>' +
-      BAYS.map((b) => {
-        const busy=state.orders.find(o=>+o.bayId===b.id&&Studio.occupied(o,booking.day)&&Studio.slot(o).start<booking.end&&Studio.slot(o).end>booking.start);
-        const statusTxt = busy ? `: занят (${busy.carModel})` : ': СВОБОДЕН';
-        return `<option value="${b.id}" ${Number(preselectBay) === b.id ? 'selected' : ''}>${esc(b.name)} · ${esc(b.spec)}${esc(statusTxt)}</option>`;
-      }).join('');
 
     modal.innerHTML = `
-      <div class="drawer-head" style="margin-bottom:12px;">
-        <div>
-          <h2 class="page-title" style="font-size:18px;">${masterMode ? `Принять авто в работу (${esc(activeMasterName)})` : 'Принять автомобиль в работу'}</h2>
-          <p class="page-sub">${masterMode ? 'После приёмки автомобиль закрепится за вами и появится в воронке владельца.' : 'Машина сразу попадёт в воронку и при необходимости займёт выбранный бокс.'}</p>
-        </div>
+      <div class="drawer-head">
+        <h2 class="page-title">${masterMode ? 'Принять авто' : 'Новый заказ'}</h2>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-new-modal">Закрыть</button>
       </div>
       <form id="new-order-form">
-        <div class="field-row">
-          <div class="field">
-            <label>Марка и модель *</label>
-            <input name="carModel" class="input" required placeholder="Например: BMW X5 G05" />
-          </div>
-          <div class="field">
-            <label>Госномер</label>
-            <input name="carPlate" class="input mono" placeholder="М 777 КР 123" />
-          </div>
+        <div class="intake-pair">
+          <label class="field">Автомобиль *<input name="carModel" class="input" required pattern=".*\\S.*" placeholder="BMW X5" /></label>
+          <label class="field">Госномер<input name="carPlate" class="input" placeholder="М 777 КР 123" /></label>
         </div>
-        ${masterMode ? `
-          <div class="field-row">
-            <div class="field">
-              <label>Рабочий бокс</label>
-              <select name="bayId" class="input">${bayOpts}</select>
-            </div>
-            <div class="field">
-              <label>Имя клиента (необязательно)</label>
-              <input name="clientName" class="input" placeholder="Например: Алексей" />
-            </div>
-          </div>
-        ` : `
-          <div class="field-row">
-            <div class="field">
-              <label>Клиент *</label>
-              <input name="clientName" class="input" required placeholder="Дмитрий" />
-            </div>
-            <div class="field">
-              <label>Телефон</label>
-              <input name="clientPhone" class="input mono" placeholder="+7 988 000-00-00" />
-            </div>
-          </div>
-        `}
+        <div class="intake-pair">
+          <label class="field">Клиент${masterMode?'':' *'}<input name="clientName" class="input" ${masterMode?'':'required'} pattern=".*\\S.*" placeholder="Дмитрий" /></label>
+          ${masterMode ? '<input type="hidden" name="clientPhone" value="">' : '<label class="field">Телефон<input name="clientPhone" type="tel" class="input" placeholder="+7 999 000 00 00"></label>'}
+        </div>
         <div class="field">
-          <label>Услуги (нажмите быстрые кнопки или напишите свои)</label>
-          <div class="tag-row" id="quick-svc-chips" style="margin-bottom:8px;">
-            ${MASTER_QUICK_SERVICES.map((s) => `<button type="button" class="btn btn-ghost btn-sm" data-qsvc="${esc(s)}" style="padding:4px 9px;font-size:11.5px;">+ ${esc(s)}</button>`).join('')}
-          </div>
-          <input name="services" id="new-order-services" class="input" value="${masterMode ? '' : 'Полная оклейка PPF, Керамика'}" placeholder="Выберите кнопками выше или введите через запятую" />
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label>Рулон плёнки со склада</label>
-            <select name="rollId" class="input">${rollOpts}</select>
-          </div>
-          <div class="field">
-            <label>Расход плёнки (пог. м)</label>
-            <input name="filmMeters" class="input mono" type="number" step="0.5" value="0" min="0" />
+          <label for="new-order-services">Услуги</label>
+          <input name="services" id="new-order-services" class="input" placeholder="Например, полировка" />
+          <div class="tag-row" id="quick-svc-chips">
+            ${MASTER_QUICK_SERVICES.map(s => `<button type="button" class="btn btn-ghost btn-sm" data-qsvc="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('')}
           </div>
         </div>
-        ${masterMode ? `
-          <div class="field-row">
-            <div class="field">
-              <label>Заметка при приёмке (сколы, нюансы)</label>
-              <input name="notes" class="input" placeholder="Например: скол на переднем бампере" />
-            </div>
-            <div class="field">
-              <label>Фото «До» с телефона</label>
-              <label class="btn btn-ghost btn-sm" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;width:100%;justify-content:center;padding:8px 10px;">
-                <span id="new-photo-label">📷 Сделать / выбрать фото</span>
-                <input type="file" accept="image/*" capture="environment" id="new-order-photo" style="display:none;" />
-              </label>
-            </div>
-          </div>
-          <input type="hidden" name="masterName" value="${esc(activeMasterName)}" />
-          <input type="hidden" name="price" value="0" />
-          <input type="hidden" name="clientPhone" value="" />
-        ` : `
-          <div class="field-row">
-            <div class="field">
-              <label>Сумма клиенту (₽)</label>
-              <input name="price" class="input mono" type="number" min="0" value="${document.body.dataset.demo==='true'?240000:0}" />
-            </div>
-            <div class="field">
-              <label>Рабочий бокс</label>
-              <select name="bayId" class="input">${bayOpts}</select>
-            </div>
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label>Ответственный мастер</label>
-              <select name="masterName" class="input">
-                <option value="Не назначен">Не назначен</option>
-                ${MASTERS_LIST.map((m) => `<option value="${esc(m)}" ${m === 'Денис Кравцов' ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-              </select>
-            </div>
-            <div class="field">
-              <label>Заметка по заказу</label>
-              <input name="notes" class="input" placeholder="Пожелания клиента, срок" />
-            </div>
-          </div>
-        `}
-        ${slotFields(booking)}<p class="page-sub">Время учитывается только для заявок с боксом.</p>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-          <button type="button" class="btn btn-ghost" id="btn-cancel-new-modal">Отмена</button>
-          <button type="submit" class="btn btn-primary">${masterMode ? 'Принять в работу' : 'Добавить в воронку'}</button>
-        </div>
+        ${masterMode ? '<input name="price" type="hidden" value="0">' :
+          '<label class="field">Стоимость заказа, ₽<input name="price" class="input" type="number" inputmode="numeric" min="0" placeholder="0"></label>'}
+        <details class="intake-more" ${preselectBay ? 'open' : ''}>
+          <summary><span class="when-label">Записать в бокс</span></summary>
+          ${bookingFields(booking,preselectBay)}
+        </details>
+        <details class="intake-more">
+          <summary>${masterMode ? 'Фото и материалы' : 'Мастер, материалы и заметки'}</summary>
+          ${masterMode ? `<input type="hidden" name="masterName" value="${esc(activeMasterName)}">
+            <label class="field"><span id="new-photo-label">Фото до работ</span>
+            <input type="file" accept="image/*" capture="environment" id="new-order-photo"></label>` :
+            `<label class="field">Мастер<select name="masterName" class="input">
+              <option value="Не назначен">Не назначен</option>
+              ${MASTERS_LIST.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('')}
+            </select></label>`}
+          <label class="field">Рулон плёнки<select name="rollId" class="input">${rollOpts}</select></label>
+          <label class="field">Расход плёнки, м<input name="filmMeters" class="input" type="number" step="0.5" value="0" min="0"></label>
+          <label class="field">Заметка<input name="notes" class="input" placeholder="Пожелания клиента"></label>
+        </details>
+        <div class="intake-submit"><button type="submit" class="btn btn-primary" id="save-order">Создать заказ</button></div>
       </form>
     `;
 
     modal.querySelector('#btn-close-new-modal').onclick = closeNewOrderModal;
-    modal.querySelector('#btn-cancel-new-modal').onclick = closeNewOrderModal;
 
     const svcInput = modal.querySelector('#new-order-services');
-    modal.querySelectorAll('[data-qsvc]').forEach((chip) => {
-      chip.onclick = () => {
-        const sName = chip.dataset.qsvc;
-        const list = svcInput.value.split(',').map((x) => x.trim()).filter(Boolean);
-        const idx = list.indexOf(sName);
-        if (idx >= 0) {
-          list.splice(idx, 1);
-          chip.classList.remove('btn-primary');
-          chip.classList.add('btn-ghost');
-        } else {
-          list.push(sName);
-          chip.classList.remove('btn-ghost');
-          chip.classList.add('btn-primary');
-        }
-        svcInput.value = list.join(', ');
-      };
+    const quickButtons = modal.querySelectorAll('[data-qsvc]');
+    const services = () => svcInput.value.split(',').map(s=>s.trim()).filter(Boolean);
+    svcInput.oninput = () => {
+      const items = services();
+      quickButtons.forEach(chip => chip.setAttribute('aria-pressed',String(items.includes(chip.dataset.qsvc))));
+    };
+    quickButtons.forEach(chip => chip.onclick = () => {
+      const list = services(), item = chip.dataset.qsvc;
+      svcInput.value = (list.includes(item) ? list.filter(s=>s!==item) : [...list,item]).join(', ');
+      svcInput.oninput();
     });
 
     const photoInput = modal.querySelector('#new-order-photo');
@@ -3844,8 +3899,8 @@
     const form=modal.querySelector('#new-order-form');
     form.elements.rollId.onchange=()=>{if(!form.elements.rollId.value)form.elements.filmMeters.value='0'};
     form.onsubmit=handleNewOrderSubmit;
-    const updateTime=()=>{const el=form.querySelector('.slot-fields');el.hidden=!form.elements.bayId.value;el.style.display=el.hidden?'none':'';el.nextElementSibling.hidden=el.hidden};
-    form.elements.bayId.onchange=updateTime; updateTime();
+    bindBooking(form);
+    modal.scrollTop = 0;
     document.getElementById('new-order-modal').classList.add('open');
   }
 
@@ -3894,23 +3949,31 @@
     const accepted=saveState();
     closeNewOrderModal();
     renderAll();
-    accepted.then(ok=>{if(ok)toast(newOrder.stage==='new'?'Заявка сохранена в разделе «Вся воронка»':'Добавлено: '+newOrder.carModel)});
+    openOrderDrawer(newOrder.id);
+    accepted.then(ok=>{
+      if (ok && activeOrderId === newOrder.id) toast(bayId ? 'Заказ создан · Бокс ' + bayId : 'Заказ создан');
+    });
   }
 
   function closeNewOrderModal() {
     document.getElementById('new-order-modal').classList.remove('open');
   }
 
-  function switchView(viewId,scope='home') {
+  function switchView(viewId) {
     if(isManagerMode()&&viewId!=='inbox')viewId='inbox';
-    if(viewId==='pipeline')selectBoard(scope);
+    if(viewId==='orders')selectBoard();
+    else {
+      document.getElementById('top-quick-search').value = '';
+      if(viewId==='pipeline') selectBoard('home');
+    }
+    if (activeView === 'schedule' && viewId !== 'schedule') stopPlannerPlayback();
     activeView = viewId;
     document.body.dataset.activeView = viewId;
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
     const target = document.getElementById('view-' + viewId);
     if (target) target.classList.add('active');
     document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === viewId));
-    const tabViews = new Set(['pipeline', 'inbox', 'calc', 'analytics']);
+    const tabViews = new Set(['pipeline', 'inbox', 'orders', 'analytics']);
     document.querySelectorAll('.mob-tab[data-mob-view]').forEach((t) => t.classList.toggle('active', t.dataset.mobView === viewId));
     const moreTab = document.getElementById('mob-tab-more');
     if (moreTab) moreTab.classList.toggle('active', !tabViews.has(viewId));
@@ -3985,7 +4048,15 @@
     const scrim = document.getElementById('sidebar-scrim');
     if (scrim) scrim.onclick = () => toggleMobileSidebar(false);
 
-    document.querySelectorAll('[data-board]').forEach(btn=>{btn.onclick=()=>selectBoard(btn.dataset.board)});
+    document.getElementById('schedule-bays').onclick = () => showSummary('bays');
+    const layouts = document.querySelectorAll('[data-layout-pick]');
+    layouts.forEach(btn => btn.onclick = () => {
+      document.getElementById('view-orders').dataset.layout = btn.dataset.layoutPick;
+      layouts.forEach(b => {
+        b.classList.toggle('is-active', b === btn);
+        b.setAttribute('aria-pressed',String(b === btn));
+      });
+    });
     document.getElementById('studio-home').onclick = () => {
       switchView('pipeline');
       for (const id of ['kanban-board', 'stage-pills', 'bay-strip']) {
@@ -4001,23 +4072,9 @@
       };
     }
 
-    // Drawer quick section jump pills (smooth scroll inside mobile/desktop drawer)
-    document.getElementById('order-drawer')?.addEventListener('click', (e) => {
-      const pill = e.target.closest('.dj-pill');
-      if (!pill) return;
-      const drawer = document.getElementById('order-drawer');
-      drawer.querySelectorAll('.dj-pill').forEach((p) => p.classList.toggle('active', p === pill));
-      const key = pill.dataset.dj;
-      let target = null;
-      if (key === 'status') target = drawer.querySelector('[data-dr-sec="status"]');
-      else if (key === 'payment') target = drawer.querySelector('.payments-row');
-      else if (key === 'map') target = drawer.querySelector('.drawer-section:has(.car-svg)');
-      else if (key === 'econ') target = drawer.querySelector('.drawer-section:has(#ec-price), .drawer-section:has(#ec-meters)');
-      else if (key === 'photos') target = drawer.querySelector('.drawer-section:has(#inp-photo-before)');
-      if (target) {
-        const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-        target.scrollIntoView({behavior, block:'start'});
-      }
+    document.getElementById('order-drawer').addEventListener('click', event => {
+      const button = event.target.closest('[data-dj],[data-section-link]');
+      if (button) showOrderSection(event.currentTarget, button.dataset.dj || button.dataset.sectionLink);
     });
 
     // motionin.design subtle cursor-reactive titanium spotlight (desktop pointer devices)
@@ -4069,7 +4126,10 @@
     if (btnExportCsv) btnExportCsv.onclick = exportOrdersCsv;
 
     // Search & filter
-    document.getElementById('order-search').oninput = renderKanban;
+    document.getElementById('order-search').oninput = () => {
+      mobileStageFilter = 'all';
+      renderKanban();
+    };
     document.getElementById('master-filter').onchange = renderKanban;
 
     // New roll modal
@@ -4104,9 +4164,6 @@
 
     // New order modal
     document.getElementById('btn-new-order').onclick = () => openNewOrderModal();
-    document.getElementById('btn-close-new-modal').onclick = closeNewOrderModal;
-    document.getElementById('btn-cancel-new-modal').onclick = closeNewOrderModal;
-    document.getElementById('new-order-form').onsubmit = handleNewOrderSubmit;
 
     // Bitrix24 buttons
     const b24SimBtn = document.getElementById('btn-sim-b24-lead');
@@ -4114,7 +4171,7 @@
     const b24ConnBtn = document.getElementById('btn-b24-connect');
     if (b24ConnBtn) b24ConnBtn.onclick = connectBitrix24;
     const b24DemoBtn = document.getElementById('btn-b24-demo-pull');
-    if (b24DemoBtn) b24DemoBtn.onclick = () => { simulateBitrixPull(); switchView('pipeline','all'); };
+    if (b24DemoBtn) b24DemoBtn.onclick = () => { simulateBitrixPull(); switchView('orders'); };
 
     ['btn-daily-tg-top', 'btn-daily-tg-side', 'btn-daily-tg-fin'].forEach((id) => {
       const el = document.getElementById(id);
@@ -4157,8 +4214,8 @@
       state.orders.unshift(order);
       const accepted=saveState();
       renderAll();
-      switchView('pipeline','all');
-      accepted.then(ok=>{if(ok)toast('Заявка из калькулятора добавлена в воронку')});
+      switchView('orders');
+      accepted.then(ok=>{if(ok)toast('Заявка сохранена в заказах')});
     };
 
 
@@ -4183,7 +4240,7 @@
       toast(`Ссылка для «${cfg.brand}» скопирована`);
     };
     document.getElementById('btn-save-brand').onclick = () => {
-      cfg.brand = document.getElementById('cfg-brand').value.trim() || 'LSK Detailing';
+      cfg.brand = studioName(document.getElementById('cfg-brand').value);
       cfg.city = document.getElementById('cfg-city').value.trim() || '';
       saveCfg();renderAll();
       saveStudioSettings()?.then(ok=>{if(ok)toast('Сохранено: '+cfg.brand)});
@@ -4276,8 +4333,7 @@
         }
         const options=state.settings[0];
         if(options){
-          const srvBrand = options.brand && options.brand !== 'Detailing Studio' && options.brand !== 'RD Tuning' ? options.brand : '';
-          cfg.brand = initUrlParams.get('brand') || srvBrand || 'LSK Detailing';
+          cfg.brand = studioName(initUrlParams.get('brand') || options.brand);
           cfg.city=initUrlParams.get('city')||options.city||'';
           cfg.planTarget=Number(options.planTarget)||2500000;
           cfg.taxPct=Number(options.taxPct)||0;

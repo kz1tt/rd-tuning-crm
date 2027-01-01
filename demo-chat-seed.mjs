@@ -13,10 +13,10 @@ export function seedPublicInbox(store,now=Date.now()){
       const [dir,text,photo]=m,at=iso(minutes-(messages.length-1-i)*3);
       return {id:id+'-msg-'+i,dir,text,at,sender:dir==='in'?clientName:agent.name,
         ...(dir==='out'?{senderId:agent.id,senderRole:'manager',status:'read'}:{}),
-        ...(photo?{attachments:[{type:'image',url:photo,name:'Тестовое фото автомобиля'}]}:{})};
+        ...(photo?{attachments:[{type:'image',url:photo,name:'Фото автомобиля'}]}:{})};
     });
     return {id,channel,externalChatId:'demo-'+id,demoSample:true,clientName,clientPhone,carHint:o?.carModel||car,
-      listingTitle:'Тестовый диалог · '+channels[channel],orderId:o?.id||'',updatedAt:records.at(-1).at,unread,
+      listingTitle:'Диалог · '+channels[channel],orderId:o?.id||'',updatedAt:records.at(-1).at,unread,
       assignedTo:records.some(m=>m.dir==='out')?agent.name:'',assignedId:records.some(m=>m.dir==='out')?agent.id:'',
       ...(channel==='whatsapp'?{wabaWindowUntil:iso(1440)}:{}),...(note?{internalNote:note}:{}),...(remindAt?{remindAt}:{}),messages:records};
   }
@@ -36,7 +36,7 @@ export function seedPublicInbox(store,now=Date.now()){
     ]},
     {id:'demo-max-1',channel:'max',name:'Елена Волкова',car:'Porsche Cayenne Coupe',orderId:'RD-2419',minutes:-20,employee:0,messages:[
       ['in','Здравствуйте! Как продвигается оклейка Porsche?'],
-      ['out','Добрый день! Установили плёнку на переднюю часть кузова. Вот тестовый фотоотчёт.','assets/porsche-cayenne.jpg'],
+      ['out','Добрый день! Установили плёнку на переднюю часть кузова. Вот фотоотчёт.','assets/porsche-cayenne.jpg'],
       ['in','Отлично, спасибо. Жду сообщение о готовности.'],
       ['out','Обязательно сообщим, когда можно забирать машину.']
     ]},
@@ -81,7 +81,7 @@ export function seedPublicInbox(store,now=Date.now()){
   for(let i=1;i<=100;i++){
     const id='demo-history-'+String(i).padStart(3,'0');if(known.has(id))continue;
     const topic=topics[i%topics.length];
-    store.chats.push(chat({id,channel:channelKeys[i%channelKeys.length],name:'Клиент · демо '+String(i).padStart(3,'0'),car:cars[i%cars.length],
+    store.chats.push(chat({id,channel:channelKeys[i%channelKeys.length],name:'Клиент №'+String(i).padStart(3,'0'),car:cars[i%cars.length],
       minutes:-(200+i*720),employee:i%2,messages:[['in','Здравствуйте! Хотел уточнить цену и сроки по '+topic+'.'],['out','Добрый день! Подготовили расчёт. Можем согласовать удобное время.'],['in','Спасибо, всё понятно.'],['out','Хорошего дня! Будем рады видеть вас в студии.']]}));
   }
   store.chats.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));

@@ -37,7 +37,7 @@ window.mountVk = function(panel,vk,api,refresh,toast) {
     </div>
     <p class="page-sub" role="status" id="vk-feedback">${document.body.dataset.demo==='true'?'Закрытый тест. Используйте только тестовую группу. Ответы в ВК отправляются реально.':'Сначала сохраните настройки, затем проверьте ключ.'}</p>
     ` : '<p class="page-sub">Подключение сообщества доступно владельцу в закрытой копии или рабочей CRM.</p>'}`;
-  get('status').textContent=vk.status||'Демо';
+  get('status').textContent=vk.status||'Не подключено';
   if(!vk.allowed)return;
   get('id').value=vk.groupId||'';
   get('mode').value=vk.mode;

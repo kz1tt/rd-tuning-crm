@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f5eee4" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="LSK Detailing" />
+  <meta name="apple-mobile-web-app-title" content="Детейлинг" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>LSK Detailing | CRM</title>
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-  <link rel="icon" href="favicon.ico" sizes="any" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
+  <title>Детейлинг</title>
+  <link rel="manifest" href="manifest.webmanifest?v=2" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=2" />
+  <link rel="icon" href="favicon.ico?v=2" sizes="any" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -24,9 +24,9 @@
     <button type="button" class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Меню">Меню</button>
 
     <button type="button" class="bar-brand" id="studio-home" title="На главную" aria-label="На главную, обзор студии">
-      <span class="brand-mark" id="brand-initials" aria-hidden="true">LSK</span>
+      <span class="brand-mark" id="brand-initials" aria-hidden="true"></span>
       <span class="brand-copy">
-        <span class="brand-name" id="brand-name"><span class="brand-main">LSK</span><span class="brand-sep">_</span><span class="brand-sub">DETAILING</span></span>
+        <span class="brand-name" id="brand-name">Детейлинг</span>
         <span class="brand-city" id="brand-city">Операционная CRM студии</span>
       </span>
     </button>
@@ -53,7 +53,7 @@
         <span class="cloud-dot"></span>
         <span id="cloud-status-text">Подключение…</span>
       </div>
-      <button type="button" class="btn btn-primary fl-pill-cta" id="btn-new-order">+ Новая машина</button>
+      <button type="button" class="btn btn-primary fl-pill-cta" id="btn-new-order">+ Новый заказ</button>
     </div>
   </header>
 
@@ -79,15 +79,17 @@
       </div>
 
       <button type="button" class="nav-item active" data-view="pipeline">
-        <span>Обзор студии</span>
+        <span>Обзор</span>
         <span class="nav-badge" id="nav-count-orders">0</span>
       </button>
+      <button type="button" class="nav-item" data-view="orders"><span>Заказы</span></button>
+      <button type="button" class="nav-item" data-view="schedule"><span>Расписание</span></button>
       <button type="button" class="nav-item" data-view="inbox" data-hide-master="1">
         <span>Чаты и звонки</span>
         <span class="nav-badge nav-badge-live" id="nav-count-inbox">0</span>
       </button>
       <button type="button" class="nav-item" data-view="clients" data-hide-master="1">
-        <span>Клиенты и бонусы</span>
+        <span>Клиенты</span>
         <span class="nav-badge" id="nav-count-vip">0</span>
       </button>
       <button type="button" class="nav-item" data-view="calc">
@@ -122,27 +124,36 @@
       <section class="view active" id="view-pipeline">
         <div class="page-head fl-greeting-head" id="fl-hero-header">
           <div>
-            <h1 class="page-title">Обзор студии</h1>
+            <h1 class="page-title">Сегодня в студии</h1>
           </div>
         </div>
 
         <div class="fl-dashboard-top" id="kpi-grid"></div>
 
+      </section>
+
+      <section class="view" id="view-orders" data-layout="list">
+        <div class="page-head jobs-head">
+          <h1 class="page-title">Заказы</h1>
+          <div class="seg-pills" role="group" aria-label="Вид заказов">
+            <button type="button" class="seg-btn is-active" data-layout-pick="list" aria-pressed="true">Список</button>
+            <button type="button" class="seg-btn" data-layout-pick="board" aria-pressed="false">Доска</button>
+          </div>
+        </div>
         <div class="kanban-tools">
-          <h2>Автомобили</h2>
-          <input type="text" id="order-search" class="input" aria-label="Поиск по заказам" placeholder="Поиск в воронке" style="min-width:270px;flex:1;max-width:420px;" />
+          <input type="search" id="order-search" class="input" aria-label="Поиск по заказам" placeholder="Авто, номер или клиент" />
           <select aria-label="Фильтр по мастеру" id="master-filter" class="input">
             <option value="all">Все мастера</option>
           </select>
-          <div class="seg-pills" id="board-switch" role="group" aria-label="Вид воронки" data-hide-master="1">
-            <button type="button" class="seg-btn is-active" data-board="home" aria-pressed="true">В студии</button>
-            <button type="button" class="seg-btn" data-board="all" aria-pressed="false">Вся воронка</button>
-          </div>
         </div>
-
         <div class="stage-pills" id="stage-pills" aria-label="Фильтр этапов"></div>
-
-        <div class="kanban" id="kanban-board" data-board-mode="home"></div>
+        <div id="order-list" class="job-list"></div>
+        <div class="kanban" id="kanban-board" data-board-mode="all"></div>
+      </section>
+      <section class="view" id="view-schedule">
+        <div class="page-head jobs-head"><h1 class="page-title">Расписание</h1>
+          <button type="button" class="btn btn-ghost" id="schedule-bays">Боксы сейчас</button>
+        </div>
       </section>
 
       <!-- 1.5 ЕДИНЫЕ ЧАТЫ (Авито · MAX · WhatsApp) И ТЕЛЕФОНИЯ МЕГАФОН ВАТС -->
@@ -160,7 +171,7 @@
             <details class="manager-tools-menu"><summary class="btn btn-ghost btn-sm" aria-label="Меню менеджера">⋯</summary><div class="manager-tools-items">
               <button type="button" class="btn btn-ghost btn-sm" id="btn-manager-install-crm">Установить приложение</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-manager-account">Аккаунт / Выйти</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-manager-preview-owner" hidden>Режим владельца (демо)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-manager-preview-owner" hidden>Режим владельца</button>
             </div></details>
           </div>
         </div>
@@ -331,7 +342,7 @@
             <div class="field-row">
               <div class="field">
                 <label for="cfg-brand">Название студии</label>
-                <input id="cfg-brand" class="input" type="text" placeholder="LSK Detailing" />
+                <input id="cfg-brand" class="input" type="text" placeholder="Детейлинг" />
               </div>
               <div class="field">
                 <label for="cfg-city">Город</label>
@@ -360,71 +371,7 @@
 
   <!-- Модалка добавления новой машины -->
   <div class="modal-backdrop" id="new-order-modal">
-    <div class="modal">
-      <div class="drawer-head" style="margin-bottom:12px;">
-        <div>
-          <h2 class="page-title" style="font-size:18px;">Принять автомобиль в работу</h2>
-          <p class="page-sub">Машина сразу попадёт в воронку и при необходимости займёт выбранный бокс.</p>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-new-modal">Закрыть</button>
-      </div>
-      <form id="new-order-form">
-        <div class="field-row">
-          <div class="field">
-            <label>Марка и модель *</label>
-            <input name="carModel" class="input" required placeholder="Porsche Taycan 4S" />
-          </div>
-          <div class="field">
-            <label>Госномер</label>
-            <input name="carPlate" class="input mono" placeholder="А 777 МР 97" />
-          </div>
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label>Клиент *</label>
-            <input name="clientName" class="input" required placeholder="Дмитрий" />
-          </div>
-          <div class="field">
-            <label>Телефон</label>
-            <input name="clientPhone" class="input mono" placeholder="+7 926 000-00-00" />
-          </div>
-        </div>
-        <div class="field">
-          <label>Услуги (через запятую)</label>
-          <input name="services" class="input" value="Полная оклейка PPF, Керамика" />
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label>Сумма клиенту (₽)</label>
-            <input name="price" class="input mono" type="number" value="240000" />
-          </div>
-          <div class="field">
-            <label>Расход плёнки (пог. м)</label>
-            <input name="filmMeters" class="input mono" type="number" step="0.5" value="16" />
-          </div>
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label>Бокс</label>
-            <select name="bayId" class="input">
-              <option value="">Без бокса (новая заявка)</option>
-              <option value="1">Бокс 1 · Полиуретан PPF</option>
-              <option value="2">Бокс 2 · Полировка / Керамика</option>
-              <option value="3">Бокс 3 · Шумоизоляция / Тонировка</option>
-              <option value="4">Бокс 4 · Контроль / Выдача</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Ответственный мастер</label>
-            <input name="masterName" class="input" value="Артём Г." />
-          </div>
-        </div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-          <button type="button" class="btn btn-ghost" id="btn-cancel-new-modal">Отмена</button>
-          <button type="submit" class="btn btn-primary">Добавить в воронку</button>
-        </div>
-      </form>
-    </div>
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Новый заказ"></div>
   </div>
 
   <!-- Модалка превью клиентского трекера статуса авто -->
@@ -444,18 +391,18 @@
       </span>
       <span class="mob-tab-lbl">Обзор</span>
     </button>
+    <button type="button" class="mob-tab" data-mob-view="orders">
+      <span class="mob-tab-ic">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M9 3h6v3H9zM8 11h8m-8 5h5"/></svg>
+      </span>
+      <span class="mob-tab-lbl">Заказы</span>
+    </button>
     <button type="button" class="mob-tab" data-mob-view="inbox" data-hide-master="1">
       <span class="mob-tab-ic">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span class="mob-tab-dot mob-dot-warn" id="mob-count-inbox">0</span>
       </span>
       <span class="mob-tab-lbl">Чаты</span>
-    </button>
-    <button type="button" class="mob-tab" data-mob-view="calc">
-      <span class="mob-tab-ic">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2"/></svg>
-      </span>
-      <span class="mob-tab-lbl">КП</span>
     </button>
     <button type="button" class="mob-tab" data-mob-view="analytics" data-owner-only="1">
       <span class="mob-tab-ic">
