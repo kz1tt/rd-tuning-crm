@@ -207,10 +207,6 @@
 #manager-stat-rows {transition:opacity .15s}
 #manager-stat-rows[aria-busy=true] {opacity:.55}
 #manager-stat-rows:empty {min-height:180px;border-radius:20px;background:var(--surface)}
-.team-hero {display:grid;align-items:center}
-.team-hero .report-ring {width:126px}
-.team-hero .report-ring b {font-size:29px}
-.team-hero .progress-arc {stroke:#9cecc7}
 .team-person {border-bottom:1px solid var(--border)}
 .team-list h2 {padding-bottom:6px}
 .team-person:last-child {border-bottom:none}
@@ -232,9 +228,6 @@
 .team-method p {max-width:680px;margin:0 0 10px;line-height:1.5}
 @container (max-width: 860px) {
   .report-layout,.team-overview {grid-template-columns:minmax(0,1fr);gap:12px}
-  .team-overview .report-kpis {grid-template-columns:repeat(4,minmax(0,1fr))}
-  .team-overview .report-kpis:not(:has(.report-kpi:nth-child(3))) {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .team-tools {grid-template-columns:.75fr 1fr 1.15fr}
   .trend-plot {min-height:180px}
   #fin-bento-mid .film-list {grid-template-columns:1fr}
   .report-total>strong {font-size:clamp(28px,9cqw,42px)}
@@ -263,7 +256,7 @@
   .report-ring {width:clamp(78px,25cqw,98px)}
   .report-ring b {font-size:clamp(18px,6cqw,24px)}
   .report-ring small {font-size:10px}
-  .report-kpis,.team-overview .report-kpis {gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .report-kpis {gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .report-kpi {padding:12px;gap:4px;border-radius:16px}
   .report-kpi>span {font-size:clamp(12px,3.5cqw,14px);gap:5px}
   .report-kpi svg {width:15px;height:15px}
@@ -278,11 +271,6 @@
   .trend-key {font-size:11.5px}
   .trend-totals small {font-size:11.5px}
   #manager-stats-panel .team-tools select {font-size:clamp(12px,3.6cqw,15px);padding-inline:7px;letter-spacing:-.02em;text-overflow:ellipsis}
-  .team-tools {grid-template-columns:.73fr 1fr 1.15fr;gap:5px}
-  .team-hero .report-ring {width:clamp(90px,29cqw,112px)}
-  .team-hero .report-ring b {font-size:24px}
-  .team-hero .report-total>strong {font-size:clamp(32px,10.6cqw,46px)}
-  .team-hero .report-total small {display:block;max-width:24ch}
   .team-list {padding-bottom:3px}
   .team-person summary {gap:9px;grid-template-columns:auto minmax(0,1fr) auto 16px;padding-block:13px}
   .report-avatar {width:37px;height:37px;font-size:13px;border-radius:13px}
@@ -302,8 +290,6 @@
   .trend-rule span,.trend-hit span {font-size:10px}
   .trend-switch button {padding:4px 5px}
   .trend-metrics button {padding-inline:4px}
-  .team-tools {grid-template-columns:1fr 1.35fr}
-  #manager-stat-person {grid-column:1/-1}
   .report-kpi {padding:10px}
   .report-kpi>span {font-size:11.5px}
   .team-person dl {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -392,10 +378,6 @@
 }
 @container (max-width: 400px) {
   #manager-stats-panel .team-tools select {padding-right:21px!important;background-position:right 5px center!important}
-}
-@container (max-width: 380px) {
-  html[lang=ru] .team-tools {grid-template-columns:1fr 1.35fr}
-  html[lang=ru] #manager-stat-person {grid-column:1/-1}
 }
 .report-hero {overflow:clip}
 #calc-summary-panel .kpi-card {display:flex;flex-direction:column;justify-content:space-between;min-width:0}
@@ -919,3 +901,98 @@ html[data-theme] #daily-slots .slot-pick:is(:hover,:focus-visible) {background:v
 .work-progress span {flex:1;background:var(--border);height:6px;border-radius:4px;overflow:hidden}
 .work-progress i {display:block;background:var(--work-green);height:100%;border-radius:4px}
 .work-progress svg {width:16px;height:16px}
+
+/* Owner report. The period is one tap, both selectors stay in view. */
+#manager-stats-panel .team-tools {grid-template-columns:minmax(275px,340px) minmax(0,200px) minmax(0,230px);gap:8px}
+#manager-stat-period {
+  display:flex;align-items:center;padding:3px;border-radius:15px;
+  background:var(--surface-2);border:1px solid var(--border)
+}
+#manager-stat-period button {
+  flex:1;border:0;background:transparent;color:var(--ink-2);font-weight:600;min-height:36px;border-radius:12px;
+  font-size:14px;white-space:nowrap;transition:background .16s
+}
+#manager-stat-period [aria-pressed=true] {color:white;background:#901433;box-shadow:0 2px 6px #50062022}
+#manager-stats-panel #manager-stat-person {grid-column:auto}
+#manager-stats-panel :is(.team-overview,.team-comparison) {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:var(--report-gap)}
+#manager-stats-panel .team-comparison:has(.restore-channels) {grid-template-columns:minmax(0,1fr);gap:6px}
+.restore-channels {justify-self:start;min-height:38px;border:0;background:none;color:var(--accent);font-weight:600}
+.shift-conversion {display:grid;align-content:center;gap:14px}
+.shift-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+#manager-stats-panel .shift-head h2 {font-size:15px;color:#ffe9e2;font-weight:550;margin:0}
+.shift-head strong {display:block;font-size:clamp(42px,5.3cqw,65px);font-weight:660;letter-spacing:-.06em;line-height:1.04;margin-top:5px}
+.shift-pair {display:grid;gap:6px;min-width:42%;max-width:49%;color:#ffe8e5;font-size:14px}
+.shift-pair>span {display:flex;align-items:center;justify-content:space-between;gap:9px}
+.shift-pair b {color:white;font-weight:670;font-size:20px;letter-spacing:-.035em}
+.shift-pair>span+span {padding-top:6px;border-top:1px solid #ffffff44}
+.shift-pair>span+span b {color:#b9ffdf}
+.shift-track {background:#fff3;display:block;height:8px;border-radius:9px;overflow:hidden}
+.shift-track i {display:block;height:100%;border-radius:inherit;background:#a4f5ce;transform-origin:left}
+@media(prefers-reduced-motion:no-preference) {
+  .shift-track i {animation:shift-fill .56s cubic-bezier(.16,.84,.23,1)}
+}
+@keyframes shift-fill {from {transform:scaleX(0)}}
+.shift-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.shift-metric {
+  display:flex;align-items:center;gap:10px;text-align:left;background:var(--work-paper);border:1px solid var(--border);
+  box-shadow:var(--card-shadow);border-radius:17px;padding:13px;font-size:13px;color:var(--ink-2);font-weight:500;
+  min-width:0;line-height:1.18
+}
+.shift-metric>svg:first-child {height:35px;width:35px;border-radius:12px;padding:8px;color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,transparent)}
+.shift-metric>svg:last-child {width:15px;margin-left:auto;transform:rotate(-90deg)}
+.shift-metric[aria-expanded=true]>svg:last-child {transform:none}
+.shift-metric strong {display:block;color:var(--ink);font-size:23px;margin-top:2px;letter-spacing:-.04em;font-weight:650}
+.shift-metric.waiting {--tone:var(--work-gold)}
+.shift-metric.missed {--tone:var(--accent)}
+.shift-metric.speed {--tone:var(--work-blue)}
+.shift-metric.answered {--tone:var(--work-green)}
+.shift-metric.available {border-color:color-mix(in srgb,var(--tone) 28%,transparent)}
+.shift-metric.available strong {color:var(--tone)}
+.shift-metric.available:is(:hover,[aria-expanded=true]) {outline:1px solid var(--tone)}
+.team-queue[hidden] {display:none!important}
+.team-queue {max-height:42dvh;overflow:auto;overscroll-behavior:contain}
+.team-queue button,.source-row {
+  border:none;background:transparent;color:var(--ink);width:100%;padding:0;text-align:left;min-height:51px;display:grid;
+  align-items:center;gap:12px;grid-template-columns:minmax(0,1fr) auto 15px;font-size:14px;font-weight:560
+}
+.team-queue button+button,.source-row+.source-row {border-top:1px solid var(--border)}
+.team-queue span {overflow-wrap:anywhere}
+.source-compare header {display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin-bottom:6px}
+.source-compare small,.team-queue small,.source-compare p {color:var(--muted);font-size:12px;font-weight:500}
+.source-row {grid-template-columns:6em minmax(0,1fr) 3.2em 3.8em 13px;min-height:55px}
+.source-row:where(button):hover,.team-queue button:hover {color:var(--accent)}
+.source-row .shift-track {background:var(--border)}
+.source-row .shift-track i {background:var(--work-green)}
+.source-row b,.source-count {text-align:right;font-variant-numeric:tabular-nums}
+.source-count {color:var(--ink-2);font-weight:500}
+.source-name {overflow-wrap:anywhere}
+.source-row svg,.team-queue button svg {width:15px;transform:rotate(-90deg);color:var(--muted)}
+@container (max-width:820px) {
+  #manager-stats-panel :is(.team-overview,.team-comparison) {grid-template-columns:minmax(0,1fr);gap:10px}
+  #manager-stats-panel .team-tools {grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:6px}
+  #manager-stat-period {grid-column:1/-1}
+  #manager-stats-panel .team-tools select {font-size:13px;padding:6px 21px 6px 10px;min-height:40px}
+  #manager-stat-period button {font-size:13px}
+  .shift-head strong {font-size:39px}
+  .shift-conversion {gap:11px;padding:15px 17px}
+  .shift-pair {font-size:12px;min-width:41%}
+  .shift-pair b {font-size:17px}
+  #manager-stats-panel .shift-head h2 {font-size:13px}
+  .shift-metrics {gap:7px}
+  .shift-metric {font-size:12px;gap:7px;padding:9px;border-radius:14px}
+  .shift-metric strong {font-size:19px}
+  .shift-metric>svg:first-child {height:28px;width:28px;padding:6px;border-radius:9px}
+  .source-row {font-size:13px;gap:7px;min-height:44px}
+  .source-compare header {margin-bottom:3px}
+  #manager-stats-panel .source-compare {padding:15px 14px 6px}
+  .source-compare small {font-size:11px;text-align:right}
+  .team-queue button {gap:5px;font-size:13px}
+  .team-queue small {font-size:11px}
+}
+@container(max-width:340px) {
+  .shift-metric {font-size:11px;gap:4px;padding:8px 6px}
+  .shift-metric>svg:first-child {height:21px;width:21px;padding:3px}
+  .shift-pair {font-size:11px}
+  .source-row {gap:4px;font-size:12px}
+  #manager-stats-panel .source-compare h2 {font-size:15px}
+}

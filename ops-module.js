@@ -2352,9 +2352,9 @@
     if(!root.querySelector('#manager-stat-period')){
       root.innerHTML=L.ui`
         <div class="team-tools">
-          <select class="input" id="manager-stat-period" aria-label="Период отчёта">
-            <option value="1">Сегодня</option><option value="7" selected>7 дней</option><option value="30">30 дней</option>
-          </select>
+          <div id="manager-stat-period" role="group" aria-label="Период отчёта">
+            ${[1,7,30].map((n,i)=>`<button type="button" data-days="${n}" aria-pressed="${statsFilter.days===n}">${L.text(['Сегодня','7 дней','30 дней'][i])}</button>`).join('')}
+          </div>
           <select class="input" id="manager-stat-channel" aria-label="Канал">
             <option value="all">Все каналы</option><option value="vk">ВК</option><option value="avito">Авито</option>
             <option value="max">MAX</option><option value="whatsapp">WhatsApp</option><option value="calls">Звонки</option>
@@ -2368,13 +2368,50 @@
           <p>Ответы считаются с первого входящего сообщения до ответа сотрудника. Запись — связанная заявка с бронью или принятая в работу. Ответы без известного сотрудника выделяются отдельно.</p>
           <p>В общей конверсии каждый обработанный диалог учитывается один раз.</p>
         </details>`;
-      for(const [id,key] of [['period','days'],['channel','channel'],['person','manager']]){
+      const picker=root.querySelector('#manager-stat-period');
+      picker.onclick=e=>{
+        const option=e.target.closest('[data-days]');
+        if(!option || statsFilter.days===+option.dataset.days)return;
+        statsFilter.days=+option.dataset.days;
+        picker.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===option)));
+        renderManagerStats();
+      };
+      for(const [id,key] of [['channel','channel'],['person','manager']]){
         const field=root.querySelector('#manager-stat-'+id);
+        field.value=statsFilter[key];
         field.onchange=()=>{
-          statsFilter[key]=key==='days'?+field.value:field.value;
+          statsFilter[key]=field.value;
           renderManagerStats();
         };
       }
+      root.querySelector('#manager-stat-rows').onclick=e=>{
+        const btn=e.target.closest('button');
+        if(!btn || B().getRole?.()!=='owner')return;
+        if(btn.dataset.statChannel){
+          const field=root.querySelector('#manager-stat-channel');
+          field.value=btn.dataset.statChannel;
+          field.dispatchEvent(new Event('change'));
+          picker.scrollIntoView({block:'nearest'});
+        }else if(btn.dataset.queue){
+          const list=root.querySelector('#queue-'+btn.dataset.queue);
+          const show=list.hidden;
+          root.querySelectorAll('[data-queue]').forEach(item=>item.setAttribute('aria-expanded',String(item===btn&&show)));
+          root.querySelectorAll('.team-queue').forEach(item=>item.hidden=item!==list||!show);
+          if(show)list.scrollIntoView({block:'nearest'});
+        }else if(btn.dataset.statChat){
+          jumpToChat({id:btn.dataset.statChat});
+        }else if(btn.dataset.statCall){
+          const calls=[...ops.calls].sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+          const index=calls.findIndex(c=>c.id===btn.dataset.statCall);
+          if(index<0)return;
+          ops.activeInboxTab='calls';
+          ops.callArchive=index>=80;
+          ops.callSearch=calls[index].phone||L.display(calls[index].clientName)||calls[index].at;
+          ops.callFilter='missed';
+          ops.callPage=0;
+          B().switchView('inbox');
+        }
+      };
     }
     const seq=++statsSeq,params=new URLSearchParams({from:Studio.day(new Date(),1-statsFilter.days),to:Studio.day(),channel:statsFilter.channel});
     const out=root.querySelector('#manager-stat-rows');
@@ -2386,7 +2423,7 @@
       out.textContent=L.error(result.data?.error)||L.text('Не удалось загрузить статистику');
       return;
     }
-    const {rows,summary}=result.data;
+    const {rows,summary,breakdown}=result.data;
     const employees=rows.filter(r=>r.id!=='unassigned');
     const person=root.querySelector('#manager-stat-person');
     const choices=L.ui('<option value="all">Все сотрудники</option>')+
@@ -2398,11 +2435,16 @@
     const selected=manager?[manager]:rows.slice().sort((a,b)=>
       (statsFilter.channel==='calls' ? b.accepted+b.missed-a.accepted-a.missed : b.handled-a.handled || b.unanswered-a.unanswered)
       || (b.role==='manager')-(a.role==='manager'));
-    const snapshot=JSON.stringify([statsFilter,selected,summary]);
+    const detail=manager ? breakdown?.staff.find(r=>r.id===manager.id) : breakdown?.team;
+    const missedIds=new Set(breakdown?.missedCalls.filter(c=>!manager||c.staffId===manager.id).map(c=>c.id));
+    const missed=ops.calls.filter(c=>missedIds.has(c.id)).sort((a,b)=>b.at.localeCompare(a.at));
+    const snapshot=JSON.stringify([statsFilter,selected,summary,detail,missed]);
     if(out._snapshot===snapshot && out.children.length)return;
     const expanded=new Set([...out.querySelectorAll('details[open]')].map(el=>el.dataset.staffId));
     if(manager)expanded.add(manager.id);
-    out.innerHTML=ReportUI.team(manager||summary,selected,statsFilter.channel,esc,expanded);
+    const queue=out.querySelector('[data-queue][aria-expanded=true]')?.dataset.queue;
+    out.innerHTML=ReportUI.team(manager||summary,selected,statsFilter.channel,esc,expanded,
+      {...detail,missed,fmtTime,queue});
     out._snapshot=snapshot;
     StudioMotion.enter(out,'.report-hero,.report-kpi,.team-person,.report-unassigned');
   }

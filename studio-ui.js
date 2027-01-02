@@ -76,6 +76,7 @@ const ReportUI = (() => {
     inbox:'M3 13l4-9h10l4 9v7H3zM3 13h5l2 3h4l2-3h5',
     clipboard:'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6m-6 4h4',
     chevron:'M6 9l6 6 6-6',
+    missed:'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2ZM16 3l5 5m0-5-5 5',
     sliders:'M3 7h9m4 0h5M3 17h4m4 0h10M12 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
   };
   function icon(key) {
@@ -190,7 +191,7 @@ const ReportUI = (() => {
     return {staff,unassigned};
   }
 
-  function team(summary, rows, channel, esc, expanded) {
+  function team(summary, rows, channel, esc, expanded, detail={}) {
     const calls = channel === 'calls', hasCalls = calls || channel === 'all';
     const metrics = r => calls
       ? [[text('Принято звонков'),r.accepted],[text('Пропущено'),r.missed]]
@@ -200,22 +201,56 @@ const ReportUI = (() => {
     const result = calls ? summary.accepted : summary.booked;
     const label = calls ? text('Принято звонков') : text('Конверсия в запись');
     const share = rate(summary,calls);
+    const {channels=[],waiting=[],missed=[],fmtTime,queue}=detail;
+    const names={vk:'VK',max:'MAX',avito:text('Авито'),whatsapp:'WhatsApp'};
+    const sourceName=key=>esc(Object.hasOwn(names,key)?names[key]:String(key||text('Канал')));
+    const action=(id,title,amount,items,symbol)=>{
+      const tag=items.length?'button':'div';
+      return `<${tag} class="shift-metric ${id} ${items.length?'available':''}"
+        ${items.length?`type="button" data-queue="${id}" aria-controls="queue-${id}" aria-expanded="${queue===id}"`:''}>
+        ${icon(symbol)}<span>${title}<strong>${amount}</strong></span>${items.length?icon('chevron'):''}
+      </${tag}>`;
+    };
+    const list=(id,title,items,chat)=>!items.length?'':`<section class="team-queue report-card" id="queue-${id}" ${queue===id?'':'hidden'}>
+      <h2>${title} · ${items.length}</h2>
+      ${items.map(c=>`<button type="button" data-stat-${chat?'chat':'call'}="${esc(c.id)}">
+        <span>${esc(L.display((chat?c.name:c.clientName||c.phone)||text('Клиент')))}</span>
+        <small>${chat?sourceName(c.channel)+' · ':''}${esc(fmtTime(c.at))}</small>${icon('chevron')}
+      </button>`).join('')}
+    </section>`;
     const top = `<div class="team-overview">
-      <section class="report-hero team-hero">
-        <div class="report-hero-body">
-          <div class="report-total">
-            <h2>${label}</h2>
-            <strong>${figure(result)} <span>${text('из')} ${figure(total)}</span></strong>
-            <small>${calls?text('Входящие звонки'):text('Из обработанных диалогов')}</small>
+      <section class="report-hero shift-conversion">
+        <div class="shift-head">
+          <div><h2>${calls?text('Доля принятых'):label}</h2><strong>${figure(share,'percent')}</strong></div>
+          <div class="shift-pair">
+            <span>${calls?text('Входящие звонки'):text('Обработано')} <b>${figure(total)}</b></span>
+            <span>${calls?text('Принято'):text('Записались')} <b>${figure(result)}</b></span>
           </div>
-          ${ring(share,calls ? text('Принято') : text('Записались'))}
         </div>
+        <div class="shift-track" aria-hidden="true"><i style="width:${share||0}%"></i></div>
       </section>
-      <div class="report-kpis">
-        ${calls?'':kpi(text('Первый ответ'),duration(summary.avgMinutes),'time')+kpi(text('Без ответа'),figure(summary.unanswered),'chat')}
-        ${hasCalls ? kpi(text('Принято звонков'),figure(summary.accepted),'phone')+kpi(text('Пропущено'),figure(summary.missed),'time') : ''}
-      </div>
-    </div>`;
+      <section class="shift-metrics">
+        ${calls?'':action('waiting',text('Без ответа'),figure(summary.unanswered),waiting,'chat')}
+        ${hasCalls?action('missed',text('Пропущено'),figure(summary.missed),missed,'missed'):''}
+        ${calls?'':action('speed',text('Первый ответ'),duration(summary.avgMinutes),[],'time')}
+        ${hasCalls?action('answered',text('Принято звонков'),figure(summary.accepted),[],'phone'):''}
+      </section>
+    </div>${list('waiting',text('Ждут ответа'),waiting,true)}${list('missed',text('Пропущенные звонки'),missed,false)}`;
+    const sources=channel==='all'?`<section class="report-card source-compare">
+      <header><h2>${text('Записи по каналам')}</h2><small>${text('Записи / диалоги')}</small></header>
+      ${channels.length?channels.map(item=>{
+        const pct=Math.round(item.booked*100/item.handled);
+        const key=Object.hasOwn(names,item.channel)?item.channel:null;
+        const tag=key?'button':'div';
+        return `<${tag} class="source-row" ${key?`type="button" data-stat-channel="${key}"`:''}>
+          <span class="source-name">${sourceName(item.channel)}</span>
+          <span class="shift-track" aria-hidden="true"><i style="width:${pct}%"></i></span>
+          <b>${figure(pct,'percent')}</b>
+          <span class="source-count">${item.booked} / ${item.handled}</span>
+          ${key?icon('chevron'):''}
+        </${tag}>`;
+      }).join(''):`<p>${text('Нет обработанных диалогов')}</p>`}
+    </section>`:`<button type="button" data-stat-channel="all" class="restore-channels">← ${text('Вернуть все каналы')}</button>`;
     const unassigned = unassignedInquiries(rows.find(r=>r.id==='unassigned'),channel);
     const cards = rows.filter(r=>r.id!=='unassigned').map(r=>{
       const pct = rate(r,calls);
@@ -237,7 +272,7 @@ const ReportUI = (() => {
     }).join('');
     const staff = cards ? `<section class="report-card team-list"><div class="people-head"><h2>${text('По сотрудникам')}</h2>
       ${rows.filter(r=>r.id!=='unassigned').length>1 ? `<button type="button" data-expand-staff>${text('Развернуть все')}</button>` : ''}</div>${cards}</section>` : '';
-    return top + staff + unassigned;
+    return top + `<div class="team-comparison">${sources}${staff}</div>` + unassigned;
   }
 
   // Scale both series together, including zero and losses. Avoid false growth

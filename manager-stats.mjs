@@ -23,8 +23,12 @@ export function managerReport(store,{from,to,channel='all',zone='Europe/Moscow',
   };
   staff.forEach(s=>rowFor(s.id,s.name));
   const orders=new Map(store.crmState.orders.map(o=>[o.id,o]));
+  // Index only the cohort already counted below. An open conversation can
+  // have both earlier replies and a more recent, unanswered message.
+  const chatsById=new Map(), waitingAt=new Map(), missedCalls=[];
   for(const chat of store.chats){
     if(channel!=='all'&&chat.channel!==channel)continue;
+    chatsById.set(chat.id,chat);
     let pending=null,first=null;
     for(const m of [...chat.messages].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))){
       const at=Date.parse(m.at);if(!Number.isFinite(at)||at>now)continue;
@@ -39,7 +43,10 @@ export function managerReport(store,{from,to,channel='all',zone='Europe/Moscow',
         pending=null;
       }
     }
-    if(pending!==null&&inPeriod(pending))rowFor(chat.assignedId,chat.assignedTo).unanswered.add(chat.id);
+    if(pending!==null&&inPeriod(pending)){
+      rowFor(chat.assignedId,chat.assignedTo).unanswered.add(chat.id);
+      waitingAt.set(chat.id,pending);
+    }
     // Conversion is a chat cohort, not message count: one chat with a linked
     // real reservation or accepted order. Unassigned/external answers stay separate.
     const order=orders.get(chat.orderId);
@@ -49,7 +56,10 @@ export function managerReport(store,{from,to,channel='all',zone='Europe/Moscow',
     if(!inPeriod(Date.parse(c.at))||c.direction!=='in')continue;
     const s=staff.find(x=>c.ext&&String(x.ext)===String(c.ext));
     const r=rowFor(s?.id,c.managerName);
-    if(c.status==='missed')r.missed++;
+    if(c.status==='missed'){
+      r.missed++;
+      missedCalls.push({id:c.id,staffId:r.id});
+    }
     else if(Number(c.durationSec)>0)r.accepted++;
   }
   // Multiple people can answer the same chat. Count that conversation once
@@ -68,7 +78,23 @@ export function managerReport(store,{from,to,channel='all',zone='Europe/Moscow',
     team.missed+=r.missed;
     return {id:r.id,name:r.name,role:r.role,...metrics(r)};
   });
-  return {rows:staffRows,summary:metrics(team)};
+  function detail(r){
+    const channels=new Map();
+    for(const id of r.handled){
+      const channel=chatsById.get(id).channel;
+      if(!channels.has(channel))channels.set(channel,{channel,handled:0,booked:0});
+      const item=channels.get(channel);
+      item.handled++;
+      if(r.booked.has(id))item.booked++;
+    }
+    const waiting=[...r.unanswered].map(id=>{
+      const chat=chatsById.get(id);
+      return {id,channel:chat.channel,name:chat.crmClientName||chat.clientName||'',at:waitingAt.get(id)};
+    }).sort((a,b)=>a.at-b.at);
+    return {channels:[...channels.values()].sort((a,b)=>b.booked-a.booked||b.handled-a.handled),waiting};
+  }
+  const breakdown={team:detail(team),staff:[...rows.values()].map(r=>({id:r.id,...detail(r)})),missedCalls};
+  return {rows:staffRows,summary:metrics(team),breakdown};
 }
 
 export function managerStats(store,options){

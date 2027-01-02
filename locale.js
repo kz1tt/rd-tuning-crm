@@ -1,6 +1,13 @@
 /* Only translate UI copy and known fixtures. Order data and amounts stay in their original units. */
 const L = (() => {
   const en = {
+    "Записи по каналам": "Bookings by channel",
+    "Записи / диалоги": "Booked / handled",
+    "Вернуть все каналы": "Show all channels",
+    "Нет обработанных диалогов": "No handled chats",
+    "Ждут ответа": "Waiting for a reply",
+    "Пропущенные звонки": "Missed calls",
+
     "Поиск клиентов": "Search customers",
     "Имя, телефон, авто или номер": "Name, phone, car or plate",
     "Бонусы и история": "Rewards & activity",
