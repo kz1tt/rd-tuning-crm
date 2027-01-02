@@ -91,8 +91,10 @@ const ReportUI = (() => {
   }
 
   function kpi(label, amount, symbol, note = '') {
-    return `<div class="report-kpi report-${symbol}"><span>${icon(symbol)}${label}</span>
-      <strong>${amount}</strong>${note?`<small>${note}</small>`:''}</div>`;
+    const link={wallet:'all-due',staff:'fin-masters',trend:'profit',film:'film'}[symbol];
+    const tag=link?'button':'div';
+    return `<${tag} ${link?`type="button" data-detail="${link}"`:''} class="report-kpi report-${symbol}"><span>${icon(symbol)}${label}</span>
+      <strong>${amount}</strong>${note?`<small>${note}</small>`:''}</${tag}>`;
   }
 
   function finance({stat, win, deltaCash, monthStat, planTarget, planPct, due, taxPct, marginPct, count, open}) {
@@ -233,7 +235,8 @@ const ReportUI = (() => {
         <dl>${metrics(r).map(([label,v])=>`<div><dt>${label}</dt><dd>${v}</dd></div>`).join('')}</dl>
       </details>`;
     }).join('');
-    const staff = cards ? `<section class="report-card team-list"><h2>${text('По сотрудникам')}</h2>${cards}</section>` : '';
+    const staff = cards ? `<section class="report-card team-list"><div class="people-head"><h2>${text('По сотрудникам')}</h2>
+      ${rows.filter(r=>r.id!=='unassigned').length>1 ? `<button type="button" data-expand-staff>${text('Развернуть все')}</button>` : ''}</div>${cards}</section>` : '';
     return top + staff + unassigned;
   }
 
@@ -357,7 +360,7 @@ const ReportUI = (() => {
     return `<span class="cost-bar" aria-hidden="true">${Object.entries(parts).filter(([,n])=>n>0)
       .map(([key,n])=>`<i data-cost="${key}" style="flex:${n/econ.price}"></i>`).join('')}</span>`;
   }
-  return {finance, team, detailerPay, services, weekly, scale, duration, rate, costBar};
+  return {icon, finance, team, detailerPay, services, weekly, scale, duration, rate, costBar};
 })();
 
 // Use the same calendar and quarter-hour boundaries as the daily scheduler.
@@ -400,4 +403,109 @@ const StudioDesk = (() => {
     return result;
   }
   return {availability,tasks,dayMode};
+})();
+
+// Controls shared by the studio views. Keep transient filters out of CRM records.
+const WorkUI = (() => {
+  const key = parts => parts.filter(Boolean).join(' ').toLowerCase().replace(/[\s()+.·-]/g,'');
+  const byId = id=>document.getElementById(id);
+  function filter(name,grid) {
+    const input=byId(name+'-query'), scope=byId(name+'-scope'), empty=byId(name+'-empty');
+    const query=key([input.value]);
+    const all=scope.querySelector('[aria-pressed=true]').dataset[name]==='all';
+    let count=0;
+    for(const card of grid.children){
+      card.hidden=(!all && card.dataset.match!=='true') || !card.dataset.query.includes(query);
+      if(!card.hidden) count++;
+    }
+    empty.hidden=count>0;
+  }
+  function reset(name) {
+    byId(name+'-query').value='';
+    byId(name+'-scope').querySelector('button').click();
+  }
+  function staffPane(name) {
+    byId('security-workspace').dataset.pane=name;
+    byId('team-switch').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.staffPane===name)));
+  }
+  function jump(id){
+    let target=byId(id);
+    if(id==='fin-masters') target=target.parentElement;
+    if(id==='fin-bento-mid') target=target.querySelector('.panel:not(.film-stock)') || target.firstElementChild;
+    if(!target) return;
+    target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    target.tabIndex=-1;
+    target.focus({preventScroll:true});
+  }
+  const expanded=new Set();
+  function integrations(){
+    const panels=document.querySelectorAll('#view-integrations :is(#vk-panel,.int-grid>.panel)');
+    for(const panel of panels) {
+      const title=panel.querySelector(':scope > .section-title');
+      if(!title || title.querySelector('button'))continue;
+      const id=panel.id || panel.querySelector('[id]')?.id;
+      if(!id)continue;
+      const trigger=document.createElement('button');
+      trigger.type='button';
+      trigger.className='connection-trigger';
+      const symbol=panel.querySelector('#api-mf-on')?'phone':panel.querySelector('#cfg-brand')?'sliders':
+        panel.id==='master-access-card'?'staff':panel.querySelector('#ai-key')?'bar':'chat';
+      trigger.innerHTML=ReportUI.icon(symbol);
+      trigger.append(...title.childNodes);
+      trigger.insertAdjacentHTML('beforeend',ReportUI.icon('chevron'));
+      title.append(trigger);
+      const sync=()=>{
+        const open=expanded.has(id);
+        panel.classList.toggle('connection-open',open);
+        trigger.setAttribute('aria-expanded',String(open));
+      };
+      panel.classList.add('connection');
+      trigger.onclick=()=>{
+        if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
+        sync();
+      };
+      sync();
+    }
+  }
+  function init() {
+    const nav=document.createElement('nav');
+    nav.className='work-menu';
+    const items=[...document.querySelectorAll('#sidebar > .nav-item')];
+    items[0].before(nav);
+    nav.append(...items);
+    for(const [name,id] of [['people','vip-grid'],['stock','rolls-grid']]){
+      const input=byId(name+'-query'), scope=byId(name+'-scope');
+      input.oninput=()=>filter(name,byId(id));
+      scope.onclick=e=>{
+        const pick=e.target.closest('button');
+        if(!pick)return;
+        scope.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===pick)));
+        filter(name,byId(id));
+      };
+      byId(name+'-empty').querySelector('button').onclick=()=>reset(name);
+    }
+    byId('team-switch').onclick=e=>{
+      const pick=e.target.closest('button');
+      if(pick)staffPane(pick.dataset.staffPane);
+    };
+    byId('money-jumps').onclick=e=>{
+      const pick=e.target.closest('[data-jump]');
+      if(pick)jump(pick.dataset.jump);
+    };
+    byId('manager-stats-panel').addEventListener('click',e=>{
+      const button=e.target.closest('[data-expand-staff]');
+      if(!button)return;
+      const people=[...button.closest('.team-list').querySelectorAll('.team-person')];
+      const expand=people.some(p=>!p.open);
+      people.forEach(p=>p.open=expand);
+      StudioMotion.play(button.closest('.team-list'));
+    });
+    byId('manager-stats-panel').addEventListener('toggle',e=>{
+      const list=e.target.closest('.team-list');
+      if(!list)return;
+      const control=list.querySelector('[data-expand-staff]');
+      if(control)control.textContent=L.text(list.querySelector('.team-person:not([open])')?'Развернуть все':'Свернуть все');
+    },true);
+  }
+  return {key,filter,reset,init,integrations,staffPane,jump,expandVk(){expanded.add('vk-panel');}};
 })();

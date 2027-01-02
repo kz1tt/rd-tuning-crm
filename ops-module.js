@@ -487,6 +487,7 @@
     await CrmSync.connect(d);
     if(!poll && d.sessionUser?.role==='owner' && location.hash==='#vk'){
       history.replaceState(null,'',location.pathname+location.search);
+      WorkUI.expandVk();
       B().switchView('integrations');
     }
     if(B().getActiveView?.()==='inbox'&&ops.activeInboxTab==='chats'){
@@ -1041,7 +1042,7 @@
             <input type="text" id="chat-search-input" class="input" value="${esc(ops.chatSearch)}" placeholder="Поиск по чатам..." />
           </div>
           <div class="inbox-folder-tabs" aria-label="Папки чатов">
-            ${[['active',L.text('Все'),counts.all],['unread',L.text('Новые'),counts.unread],['waiting',L.text('Без ответа'),counts.waiting],['reminders','⏰',counts.reminders],['archive',L.text('Архив'),counts.archived]].map(([scope,label,n])=>'<button type="button" class="inbox-folder '+(scope===listScope()?'is-active':'')+'" data-list-scope="'+scope+'">'+label+(n?' <span>'+esc(n)+'</span>':'')+'</button>').join('')}
+            ${[['active',L.text('Все'),counts.all],['unread',L.text('Новые'),counts.unread],['waiting',L.text('Без ответа'),counts.waiting],['reminders',L.text('Напомнить'),counts.reminders],['archive',L.text('Архив'),counts.archived]].map(([scope,label,n])=>'<button type="button" class="inbox-folder '+(scope===listScope()?'is-active':'')+'" data-list-scope="'+scope+'" aria-pressed="'+(scope===listScope())+'">'+label+(n?' <span>'+esc(n)+'</span>':'')+'</button>').join('')}
           </div>
           <div class="inbox-channel-row"><label for="chat-channel-filter">Канал</label><select class="input" id="chat-channel-filter">${[['all',L.text('Все каналы')],['vk',L.text('ВКонтакте')],['avito',L.text('Авито')],['max','MAX'],['whatsapp','WhatsApp']].map(([id,name])=>'<option value="'+id+'" '+(ops.chatFilter===id?'selected':'')+'>'+name+'</option>').join('')}</select><span>${remote&&page?esc(String(total))+L.text(' диалогов'):''}</span></div>
           ${ops.archivedOnly?L.ui('<div class="chat-archive-banner">Архив · ')+total+L.ui(' диалогов. Новое сообщение возвращает чат в основной список.</div>'):''}
@@ -1055,7 +1056,9 @@
       </div>
     `;
 
-    const listEl=container.querySelector('.chat-list');if(listEl)listEl.scrollTop=listTop;
+    const listEl=container.querySelector('.chat-list');
+    if(listEl && container.dataset.listKey===key)listEl.scrollTop=listTop;
+    container.dataset.listKey=key;
     if(searchFocused){const inp=document.getElementById('chat-search-input');inp?.focus();inp?.setSelectionRange(searchSelection,searchSelection);}
     if(replyFocused&&oldThread===activeChat?.id){const inp=document.getElementById('chat-reply-input');inp?.focus();inp?.setSelectionRange(replySelection,replySelection);}
     // Scroll messages to bottom (and re-scroll once any newly loaded photo finishes decoding)
@@ -1430,16 +1433,16 @@
     const filtered=matching.slice(ops.callPage*40,(ops.callPage+1)*40);
 
     container.innerHTML = L.ui`
-      <div class="call-routing-bar">
+      <details class="call-routing-bar work-fold">
+        <summary>Переадресация</summary>
         <div class="crb-steps">
-          <span class="crb-title" style="margin:0 4px 0 0;">Переадресация:</span>
           <span class="st-badge st-tone-blue">1. Менеджер (101)</span>
           <span class="crb-arr">→</span>
           <span class="st-badge st-tone-amber">2. Управляющий (102)</span>
           <span class="crb-arr">→</span>
           <span class="st-badge st-tone-green">3. Директор (100)</span>
         </div>
-      </div>
+      </details>
 
       <div class="panel">
         <div class="calls-toolbar">
@@ -1449,10 +1452,10 @@
           </div>
           <input id="call-search" class="input" placeholder="Поиск по номеру, имени, сотруднику, дате" value="${esc(ops.callSearch)}" />
           <div class="inbox-filters" style="padding:0;border:0;">
-            <button type="button" class="pf-chip ${ops.callFilter === 'all' ? 'is-active' : ''}" data-call-filter="all">Все</button>
-            <button type="button" class="pf-chip ${ops.callFilter === 'in' ? 'is-active' : ''}" data-call-filter="in">Входящие</button>
-            <button type="button" class="pf-chip ${ops.callFilter === 'out' ? 'is-active' : ''}" data-call-filter="out">Исходящие</button>
-            <button type="button" class="pf-chip ${ops.callFilter === 'missed' ? 'is-active' : ''}" data-call-filter="missed">Пропущенные</button>
+            <button type="button" class="pf-chip ${ops.callFilter === 'all' ? 'is-active' : ''}" data-call-filter="all">Все <b>${source.length}</b></button>
+            <button type="button" class="pf-chip ${ops.callFilter === 'in' ? 'is-active' : ''}" data-call-filter="in">Входящие <b>${source.filter(c=>c.direction==='in').length}</b></button>
+            <button type="button" class="pf-chip ${ops.callFilter === 'out' ? 'is-active' : ''}" data-call-filter="out">Исходящие <b>${source.filter(c=>c.direction==='out').length}</b></button>
+            <button type="button" class="pf-chip ${ops.callFilter === 'missed' ? 'is-active' : ''}" data-call-filter="missed">Пропущенные <b>${source.filter(c=>c.status==='missed').length}</b></button>
           </div>
         </div>
 
@@ -1558,6 +1561,7 @@
     const totalEarned = balances.reduce((s, b) => s + (Number(b.totalEarned) || 0), 0);
     const totalSpent = balances.reduce((s, b) => s + (Number(b.totalSpent) || 0), 0);
     const ledger = (ops.loyalty?.ledger || []).slice(0, 4);
+    document.getElementById('reward-amount').textContent=rub(totalActive);
 
     host.innerHTML = L.ui`
       <div class="loyalty-shell">
@@ -1911,14 +1915,16 @@
 
     host.innerHTML = L.ui`
       <div class="sec-main-grid">
-        <div class="panel">
+        <div class="panel staff-panel">
           <div class="section-title">
             <span>Сотрудники (${ops.staff.length})</span>
+            <span class="staff-active">${L.text('Активны')} · ${ops.staff.filter(u=>u.active).length}</span>
           </div>
 
           <div class="staff-list">
             ${ops.staff.map((u) => L.ui`
               <div class="staff-row ${u.active ? '' : 'is-blocked'}" style="flex-wrap:wrap;">
+                <span class="staff-avatar" aria-hidden="true">${esc(L.staffName(u.name||u.login).trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase())}</span>
                 <div class="staff-info">
                   <div class="staff-head">
                     <strong>${esc(L.staffName(u.name))}</strong>
@@ -1933,7 +1939,7 @@
                 </div>
                 <div class="staff-actions" style="display:flex;gap:6px;align-items:center;">
                   <button type="button" class="btn btn-ghost btn-sm" data-edit-staff="${esc(u.id)}">Изменить</button>
-                  ${u.role !== 'owner' ? `
+                  ${u.role !== 'owner' && (ops.editingStaffId===u.id || !u.active) ? `
                     <button type="button" class="btn ${u.active ? 'btn-danger' : 'btn-live'} btn-sm" data-toggle-staff="${esc(u.id)}" data-next-active="${u.active ? '0' : '1'}">
                       ${u.active ? L.text('Заблокировать') : L.text('Разблокировать')}
                     </button>
@@ -2065,6 +2071,7 @@
         if (res.ok && res.data?.ok) {
           ops.staff = res.data.staff;
           addForm.reset();
+          WorkUI.staffPane('staff');
           await refreshBootstrap();
           renderSecurityView();
           toast(L.text('Сотрудник добавлен: можно входить по его логину и паролю'));
@@ -2198,6 +2205,7 @@
       </div>
     `;
 
+    WorkUI.integrations();
     host.querySelectorAll('[data-copy-wh]').forEach((btn) => {
       btn.onclick = async () => {
         await B().copyToClipboard?.(btn.dataset.copyWh);
