@@ -455,3 +455,145 @@
   .svc-item.selected,.bay-choice[aria-pressed=true],[data-qsvc][aria-pressed=true] {animation:studio-choice .24s var(--ease)}
   @keyframes studio-choice {from{box-shadow:0 0 0 3px var(--fl-accent-soft)}}
 }
+
+/* Studio overview: jobs and actions before reporting. */
+#view-pipeline.active,body:has(#role-master.active) #view-pipeline.active {gap:14px}
+#kpi-grid.fl-dashboard-top {gap:16px}
+.desk-metrics,.desk-pair,.desk-report {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.desk-metrics {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.desk-kpi,.desk-panel,.desk-report>[data-summary=today] {
+  border-radius:19px;border:1px solid var(--border);background:var(--surface);
+  color:var(--ink);box-shadow:var(--card-shadow);min-width:0;
+}
+[data-theme=light] #view-pipeline :is(.desk-panel,.desk-kpi:not([data-stat=cars]),.job-row,.desk-report>[data-summary=today]) {background:#fffefd;border-color:#31232a14}
+.desk-kpi {
+  display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;
+  text-align:left;padding:14px 16px;gap:6px;position:relative;overflow:hidden;
+}
+.desk-kpi>span,.desk-panel header,.desk-panel header button,.desk-panel em,.desk-report>[data-summary=today] {display:flex;align-items:center;gap:8px}
+.desk-kpi>span {font-size:14px;font-weight:600;line-height:1.15;letter-spacing:-.02em}
+.desk-kpi>span>svg {margin-left:auto;opacity:.5;width:15px;height:15px}
+.desk-kpi strong {font-size:clamp(23px,2.1vw,36px);line-height:1.12;letter-spacing:-.05em;overflow-wrap:anywhere}
+.desk-kpi strong.desk-small {font-size:clamp(17px,1.52vw,28px)}
+.desk-kpi small,.desk-panel small {font-size:13px;font-weight:450;line-height:1.25;color:var(--muted)}
+.desk-kpi[data-stat=cars] {
+  isolation:isolate;background:linear-gradient(112deg,#9b1433,#550419);color:white;border-color:transparent;
+}
+.desk-kpi[data-stat=cars]::before {
+  content:"";position:absolute;inset:18% -6% 0 20%;z-index:-1;
+  background:url('assets/studio-coupe.jpg') center / cover no-repeat;
+  mask-image:radial-gradient(ellipse at 68% 68%,#000 34%,transparent 75%);
+}
+.desk-kpi[data-stat=cars] small {color:#fff3ee;text-shadow:0 1px 5px #31000c,0 1px 12px #31000c}
+.desk-kpi i,.desk-panel i {
+  display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;
+  color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,transparent)
+}
+.desk-kpi[data-stat=cars] i {background:#ffffff26;color:white}
+.desk-kpi,.desk-panel {--tone:#3370b4}
+[data-stat=bays],[data-task=ready],.desk-open {--tone:#147350}
+[data-stat=due],[data-task=qc] {--tone:#a65608}
+[data-stat=margin],[data-task=contacts] {--tone:#7850b5}
+[data-theme=dark] :is(.desk-kpi,.desk-panel) {--tone:#80bcff}
+[data-theme=dark] :is([data-stat=bays],[data-task=ready],.desk-open) {--tone:#77dfb0}
+[data-theme=dark] :is([data-stat=due],[data-task=qc]) {--tone:#ffb75f}
+[data-theme=dark] :is([data-stat=margin],[data-task=contacts]) {--tone:#cca9ff}
+.desk-panel {padding:8px 18px;display:flex;flex-direction:column}
+.desk-panel header {min-height:44px}
+.desk-panel h2,.desk-bottom .current-jobs h2 {margin:0;font-size:19px;letter-spacing:-.035em;font-weight:680;line-height:1.2}
+.desk-count {border-radius:20px;min-width:22px;background:#a11634;color:white;line-height:22px;font-size:12px;font-weight:700;text-align:center;padding:0 6px}
+.desk-panel header button {margin-left:auto;background:none;border:0;color:var(--accent);font-size:13px;font-weight:600;min-height:42px;padding:0 2px}
+.desk-panel>button {
+  background:transparent;border:0;border-top:1px solid var(--border);color:var(--ink);
+  display:flex;align-items:center;gap:12px;min-height:61px;text-align:left;flex:1;padding:8px 0;
+}
+.desk-panel>button span {display:grid;flex:1;gap:3px;min-width:0}
+.desk-panel b,.desk-panel small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk-panel b {font-weight:620;font-size:15px;letter-spacing:-.018em}
+.desk-panel i {width:37px;height:37px;border-radius:12px}
+.desk-panel em {font-size:13px;font-style:normal;font-weight:600;color:var(--accent);gap:4px}
+.desk-panel em svg {height:15px;width:15px}
+.desk-bay img,.desk-bay i {width:62px;height:43px;object-fit:cover;border-radius:10px}
+.desk-bay:not(.desk-open) em {color:var(--muted);font-weight:500}
+.desk-open em,.desk-open small {color:var(--tone);font-weight:600}
+.desk-clear {flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;color:var(--muted)}
+.desk-report {min-width:0;gap:10px;display:flex;flex-direction:column}
+.desk-report>[data-summary=today] {min-height:51px;font-size:14px;font-weight:550;padding:9px 16px}
+.desk-report>[data-summary=today] b {margin-left:auto;font-size:18px;letter-spacing:-.035em}
+.desk-report>[data-summary=today] svg {color:var(--accent)}
+.desk-report .ov-plot {flex:1;min-width:0}
+.desk-bottom .job-list {grid-template-columns:1fr}
+.desk-bottom .job-row {grid-template-columns:68px minmax(0,1fr) max-content;padding:9px 11px}
+.desk-bottom .job-row img {height:58px}
+@media(min-width:1180px){
+  #view-pipeline.active,body:has(#role-master.active) #view-pipeline.active {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"heading actions" "metrics metrics" !important;
+    align-content:start;grid-template-rows:auto auto;
+  }
+  #view-pipeline #fl-hero-header {grid-area:heading}
+  #home-actions {grid-area:actions;grid-template-columns:repeat(3,max-content);gap:8px;align-self:center}
+  #home-actions button {padding:0 16px;font-size:14px;min-height:46px;border-radius:14px}
+  #home-actions .ov-icon {width:19px;height:19px}
+}
+@media(max-width:1120px){
+  .desk-kpi {padding:12px}
+  .desk-kpi>span {font-size:13px;gap:6px}
+  .desk-kpi>span>svg {display:none}
+  .desk-panel {padding:6px 12px}
+  .desk-pair,.desk-metrics {gap:10px}
+}
+@media(max-width:960px){
+  .desk-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .desk-pair {grid-template-columns:minmax(0,1fr)}
+  .desk-kpi[data-stat=cars]::before {left:32%}
+}
+@media(max-width:720px){
+  #view-pipeline.active,body:has(#role-master.active) #view-pipeline.active,#kpi-grid.fl-dashboard-top,.desk-pair {gap:12px}
+  #home-actions button {min-height:68px;padding:9px 3px 7px;gap:4px;border-radius:14px}
+  #home-actions .ov-icon {width:20px;height:20px}
+  .desk-metrics {gap:8px}
+  .desk-kpi {padding:10px 12px 11px;gap:4px;border-radius:16px}
+  .desk-kpi i {width:25px;height:25px;border-radius:8px}
+  .desk-kpi i svg {width:16px;height:16px}
+  .desk-kpi strong {font-size:clamp(21px,6.1vw,27px)}
+  .desk-kpi strong.desk-small {font-size:clamp(16px,4.7vw,22px)}
+  .desk-kpi small {font-size:12px}
+  .desk-kpi[data-stat=cars]::before {inset:23% -6% 0 20%}
+  .desk-panel {border-radius:17px;padding:3px 14px 5px}
+  .desk-panel h2,.desk-bottom .current-jobs h2 {font-size:17px}
+  .desk-panel header {min-height:44px}
+  .desk-panel>button {min-height:53px;padding:8px 0;gap:10px}
+  .desk-panel b {font-size:14px}
+  .desk-panel small {font-size:12px}
+  .desk-panel i {width:33px;height:33px;border-radius:10px}
+  .desk-bay img,.desk-bay i {width:52px;height:37px}
+  .desk-panel em {font-size:12px;gap:2px}
+  .desk-bottom .job-row {grid-template-columns:58px minmax(0,1fr) max-content;gap:8px}
+}
+@media(max-width:365px){
+  .desk-kpi {padding:9px}
+  .desk-kpi>span {font-size:12px;gap:4px}
+  .desk-kpi small {font-size:11px}
+  .desk-panel {padding-inline:10px}
+  .desk-panel>button {gap:7px}
+  .desk-panel em svg {display:none}
+  .desk-panel b {font-size:13px}
+  .desk-panel header button {font-size:12px;gap:2px}
+  .desk-bottom .job-row {grid-template-columns:50px minmax(0,1fr) max-content}
+}
+@media(hover:hover) {
+  .desk-panel>button:hover {background:color-mix(in srgb,var(--accent) 5%,transparent)}
+  .desk-kpi:hover,.desk-report>[data-summary=today]:hover {border-color:var(--accent);transform:translateY(-2px)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .desk-kpi,.desk-panel>button,.desk-report>[data-summary=today] {transition:background .18s,transform .18s,border-color .18s}
+  .desk-kpi:active,.desk-panel>button:active {transform:scale(.985)}
+}
+
+@media(min-width:876px) {
+  #fl-hero-header .ov-actions {display:none}
+}
+#fl-hero-header [data-find-order] {min-height:42px;padding:0 12px;gap:6px}
+@media(max-width:365px) {
+  #fl-hero-header [data-find-order] {font-size:12px;padding:0 9px;gap:4px}
+}

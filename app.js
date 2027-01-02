@@ -402,16 +402,6 @@
       mlm.onclick = (e) => { if (e.target.id === 'master-links-modal') mlm.classList.remove('open'); };
     }
 
-    // 7. Add Master Quick-Intake Banner at top of pipeline (shown only in Master mode)
-    const pipeView = document.getElementById('view-pipeline');
-    if (pipeView && !document.getElementById('master-quick-banner')) {
-      const mb = document.createElement('div');
-      mb.id = 'master-quick-banner';
-      mb.className = 'panel hidden-role';
-      mb.style.marginBottom = '14px';
-      pipeView.insertAdjacentElement('afterbegin', mb);
-    }
-
     // 8. Add Master Access card inside Integrations view
     if (intGrid && !document.getElementById('master-access-card')) {
       const mc = document.createElement('div');
@@ -913,30 +903,6 @@
     const newBtn = document.getElementById('btn-new-order');
     if (newBtn) newBtn.textContent = masterMode ? L.text('+ Принять авто') : L.text('+ Новый заказ');
 
-    const banner = document.getElementById('master-quick-banner');
-    if (banner) {
-      banner.classList.toggle('hidden-role', !masterMode);
-      if (masterMode) {
-        banner.innerHTML = L.ui`
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span class="pill pill-ok">Панель мастера</span>
-                <strong style="font-size:15px;">${esc(L.staffName(activeMasterName))}</strong>
-                ${roleLocked ? L.ui('<span class="pill pill-vip">Личная ссылка</span>') : ''}
-              </div>
-              <div class="page-sub" style="margin:4px 0 0;">Приёмка авто в бокс, учёт плёнки и фото «До / После».</div>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary" id="btn-master-quick-add">+ Принять авто в бокс</button>
-            </div>
-          </div>
-        `;
-        const qAdd = banner.querySelector('#btn-master-quick-add');
-        if (qAdd) qAdd.onclick = () => openNewOrderModal();
-      }
-    }
-
     document.querySelectorAll('[data-owner-only]').forEach((el) => {
       el.classList.toggle('hidden-role', !ownerMode);
     });
@@ -1048,7 +1014,16 @@
     }
   }
 
-  const occupancyKey = () => state.orders.filter(o => Studio.active(o)).map(o => o.id).join('|');
+  function occupancyKey() {
+    const minute=Studio.nowMinutes();
+    return [minute<540,minute>=1260,Math.ceil(minute/15),
+      ...state.orders.filter(o=>Studio.active(o)).map(o=>o.id)].join('|');
+  }
+  function bookDeskBay(id) {
+    const bay=StudioDesk.availability(state.orders,BAYS).rows.find(b=>b.id===Number(id));
+    if (bay && !bay.order && bay.slot) openNewOrderModal(bay.id,bay.slot);
+    else { renderKpis(); showSummary('bays'); }
+  }
   let lastOccupancy = '';
   function renderBayStrip() {
     lastOccupancy = occupancyKey();
@@ -1056,8 +1031,12 @@
     if (!strip) return;
     strip.innerHTML = '';
     const masterMode = isMasterMode();
-    BAYS.forEach((bay, idx) => {
-      const order = state.orders.find((o) => Number(o.bayId) === bay.id && Studio.active(o));
+    const {rows,tomorrow,beforeOpen}=StudioDesk.availability(state.orders,BAYS);
+    const label=L.text(tomorrow?'Завтра в 09:00':beforeOpen?'Сегодня в 09:00':'Боксы студии');
+    strip.previousElementSibling.textContent=label;
+    strip.setAttribute('aria-label',label);
+    rows.forEach((bay, idx) => {
+      const order=bay.order;
       if (order && reservedOnly(order)) {
         const reserved = document.createElement('div');
         reserved.className = 'fl-side-bay is-busy';
@@ -1087,7 +1066,7 @@
           }
           openOrderDrawer(order.id);
         } else {
-          openNewOrderModal(bay.id);
+          bookDeskBay(bay.id);
         }
       };
       strip.appendChild(btn);
@@ -1099,19 +1078,20 @@
     const accepted = Studio.boardOrders(getVisibleOrders());
     const active = accepted.filter(o => !Studio.finished(o));
     const ready = accepted.filter(Studio.finished);
-    const bays = BAYS.map(bay => ({
-      ...bay, order: state.orders.find(o => +o.bayId === bay.id && Studio.active(o))
-    }));
     const sum = fn => active.reduce((n, o) => n + fn(o), 0);
     const contacts = isOwnerMode() ? Studio.customers(state).filter(c => c.nextTouchDays != null && c.nextTouchDays <= 0) : [];
     return {
-      active, ready, bays, contacts, free: bays.filter(b => !b.order),
+      active, ready, contacts,
       due: sum(Studio.due), revenue: sum(o => Number(o.price) || 0),
       margin: sum(o => calcOrderEcon(o).profit), pay: sum(o => calcOrderEcon(o).masterPay),
     };
   }
 
   const overviewIcons = {
+    search:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M16 16l6 6',
+    clipboard:'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6',
+    next:'M9 6l6 6-6 6',
+    phone:'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2Z',
     plus:'M12 4v16M4 12h16',
     calculator:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM8 7h8M8 12h1m3 0h1m3 0h.1M8 17h1m3 0h1m3 0h.1',
     calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4m10-4v4M3 10h18M7 14h2m4 0h2M7 17h2',
@@ -1210,12 +1190,53 @@
     </section>`;
   }
 
-  function overviewMetric(action, icon, title, value, caption, extra='') {
-    return `<button type="button" class="ov-metric" data-summary="${action}">
-      <span class="ov-label">${overviewIcon(icon)}${title}${overviewIcon('arrow')}</span>
-      <strong>${typeof value === 'number' ? StudioMotion.figure(value,
-        action==='margin'||action==='today' ? 'money' : 'count','overview-'+action) : esc(value)}</strong><small>${esc(L.display(caption))}</small>${extra}
-    </button>`;
+  function deskMetric(action, icon, title, number, note, key, money=false) {
+    const value = typeof number==='number'
+      ? StudioMotion.figure(number,money?'money':'count','desk-'+key) : esc(number);
+    const long=money && rub(number).length>10;
+    return `<button type="button" class="desk-kpi" data-summary="${action}" data-stat="${key}">
+      <span><i>${overviewIcon(icon)}</i>${L.text(title)}${overviewIcon('arrow')}</span>
+      <strong class="${long?'desk-small':''}">${value}</strong><small>${esc(note)}</small></button>`;
+  }
+
+  function deskTasks(master,contacts) {
+    const tasks=StudioDesk.tasks(getVisibleOrders(),contacts,master);
+    const count=tasks.reduce((n,item)=>n+item.count,0);
+    const rows=tasks.map(({type,icon,title,first,count,action,section})=>{
+      const contact=type==='contacts';
+      const target=count>1 ? `data-summary="${type}"` : contact
+        ? `data-contact="${esc(first.id)}"` : `data-car="${esc(first.id)}" data-open-tab="${section}"`;
+      const name=contact ? first.car || first.name : first.carModel || displayNumber(first);
+      const note=section==='payment' ? rub(Studio.due(first))
+        : type==='new' ? L.display(first.source) : '';
+      return `<button type="button" class="desk-task" data-task="${type}" ${target}>
+        <i>${overviewIcon(icon)}</i><span><b>${L.text(title)}${count>1?` · ${count}`:''}</b>
+        <small>${esc(L.display(name))}${note?' · '+esc(note):''}</small></span>
+        <em>${L.text(action)}${overviewIcon('next')}</em></button>`;
+    }).join('');
+    return `<section class="desk-panel desk-tasks"><header><h2>${L.text('Требует внимания')}</h2>
+      ${count?`<span class="desk-count">${count}</span>`:''}</header>
+      ${rows || `<div class="desk-clear">${overviewIcon('check')}${L.text('Срочных дел нет')}</div>`}</section>`;
+  }
+
+  function deskBays(availability,master) {
+    const {rows,tomorrow,beforeOpen}=availability;
+    const title=tomorrow ? 'Завтра в 09:00' : beforeOpen ? 'Боксы в 09:00' : 'Боксы сейчас';
+    const cells=[...rows].sort((a,b)=>Number(!!a.order)-Number(!!b.order)).map(({id,name,order,slot})=>{
+      const visible=order && Studio.accepted(order) && (!master || order.masterName===activeMasterName);
+      const book=!order && slot;
+      const target=visible ? `data-car="${esc(order.id)}"` : book ? `data-book="${id}"` : 'data-summary="schedule"';
+      const caption=visible ? shortCarName(order.carModel) : order ? L.text('Занят') : book
+        ? L.text('Свободен')+' · '+Studio.clock(slot.start) : L.text('Нет свободных окон');
+      const detail=visible ? stageNames[order.stage] : book ? L.text('+ Записать') : L.text('Расписание');
+      return `<button type="button" class="desk-bay${book?' desk-open':''}" ${target}>
+        ${visible?`<img src="${esc(resolveCarImage(order))}" alt="">`:`<i>${overviewIcon(book?'plus':'bay')}</i>`}
+        <span><b>${L.text(name)}</b><small>${esc(caption)}</small></span>
+        <em>${detail}${overviewIcon('next')}</em></button>`;
+    }).join('');
+    return `<section class="desk-panel desk-bays"><header><h2>${L.text(title)}</h2>
+      <button type="button" data-summary="schedule">${L.text('Расписание')}${overviewIcon('arrow')}</button>
+      </header>${cells}</section>`;
   }
 
   function renderKpis() {
@@ -1225,10 +1246,10 @@
       document.getElementById('fl-hero-header').replaceChildren();
       return;
     }
-    const {active, ready, bays, contacts, free, due, revenue, margin, pay} = studioSnapshot();
+    const {active, contacts, due, revenue, margin, pay} = studioSnapshot();
     const master = isMasterMode();
     const today = Studio.day();
-    const percent = Math.round(free.length / Math.max(1, bays.length) * 100);
+
     document.getElementById('nav-count-orders').textContent = active.length;
     document.getElementById('nav-count-vip').textContent = contacts.length;
     document.getElementById('mob-count-orders').textContent = active.length;
@@ -1241,42 +1262,37 @@
       <button type="button" data-home="calc">${overviewIcon('calculator')}<span>Рассчитать стоимость</span></button>`;
     document.getElementById('fl-hero-header').innerHTML = L.ui`
       <div class="ov-title"><h1 class="page-title">${master ? L.text('Мои заказы') : L.text('Сегодня в студии')}</h1>
-        <time datetime="${today}">${esc(date)}</time></div>
+        <time datetime="${today}">${esc(date)}${master && roleLocked ? ' · '+L.text('Личная ссылка') : ''}</time></div>
       <div class="ov-actions">
-
-        <button type="button" data-summary="schedule" title="Расписание боксов" aria-label="Расписание">${overviewIcon('calendar')}Расписание</button>
+        <button type="button" data-find-order aria-label="Поиск заказов">${overviewIcon('search')}Поиск</button>
       </div>`;
-    const main = master ? pay : due;
-    const heroLabel = master ? L.text('Мои начисления') : L.text('Осталось получить');
-    const workLabel = master ? L.staffName(activeMasterName) : L.text('В работе на ') + rub(revenue);
-    const track = pct => `<span class="overview-track" aria-hidden="true"><i style="width:${Math.min(100,Math.max(0,pct))}%"></i></span>`;
-    const busyMeter = track(percent) + `<span class="ov-meter" aria-hidden="true" style="--fill:${percent}%">${percent}%</span>`;
+    const availability=StudioDesk.availability(state.orders,BAYS);
+    const {free,rows,tomorrow,beforeOpen}=availability;
+    const opening=tomorrow ? 'Завтра в 09:00' : beforeOpen ? 'Сегодня в 09:00' : 'Свободно сейчас';
+    const bayNote=free.length===1 ? [L.text(free[0].name),
+      free[0].slot && Studio.clock(free[0].slot.start)].filter(Boolean).join(' · ') : L.text(opening);
+    document.getElementById('schedule-bays').textContent=L.text(tomorrow || beforeOpen ? 'Боксы' : 'Боксы сейчас');
+    const bayTitle=tomorrow ? 'Свободно завтра' : beforeOpen ? 'Свободно в 09:00' : 'Свободные боксы';
     const grid = document.getElementById('kpi-grid');
-    grid.innerHTML = L.ui`
-      <div class="ov-pairing">
-        <section class="ov-hero">
-          <h2>${overviewIcon('wallet')}${heroLabel}</h2>
-          <strong class="${rub(main).length > 11 ? 'ov-long' : ''}">${StudioMotion.figure(main,'money',master?'pay':'balance')}</strong>
-          <span>${esc(workLabel)}</span>
-          <button type="button" data-summary="${master ? 'pay' : due > 0 ? 'due' : 'orders'}">По заказам ${overviewIcon('arrow')}</button>
-        </section>
-        ${paymentChart(active, master)}
+    grid.innerHTML = `<div class="desk-metrics">
+      ${deskMetric(master?'pay':'orders','car','В работе',active.length,
+        master?L.staffName(activeMasterName):rub(revenue),'cars')}
+      ${deskMetric('bays','bay',bayTitle,free.length+L.text(' из ')+rows.length,bayNote,'bays')}
+      ${master
+        ? deskMetric('schedule','calendar','Мои записи',active.filter(o=>Studio.occupied(o,today)).length,L.text('На сегодня'),'visits')
+        : deskMetric('due','wallet','Осталось получить',due,L.text('По активным заказам'),'due',true)}
+      ${master
+        ? deskMetric('pay','wallet','Мои начисления',pay,L.text('По заказам'),'pay',true)
+        : deskMetric('margin','chart','Плановая маржа',margin,revenue ? Math.round(margin/revenue*100)+L.text('% по авто в работе') : L.text('Нет активных заказов'),'margin',true)}
       </div>
-      <div class="ov-numbers focus-metrics">
-        ${overviewMetric('bays', 'bay', L.text('Свободные боксы'), free.length + L.text(' из ') + bays.length, L.text('Свободно сейчас'), busyMeter)}
-        ${master
-          ? overviewMetric('ready','check',L.text('К выдаче'),ready.length,L.text('Готовые автомобили'))
-          : overviewMetric('margin','chart',L.text('Плановая маржа'),margin,revenue ? Math.round(margin/revenue*100) + L.text('% по авто в работе') : L.text('Нет активных заказов'), track(revenue ? margin/revenue*100 : 0))}
-        ${master ? overviewMetric('schedule','calendar',L.text('Мои записи'),active.filter(o=>Studio.occupied(o,today)).length,L.text('На сегодня'))
-          : overviewMetric('new','clients',L.text('Новые заявки'),getVisibleOrders().filter(o=>o.stage==='new').length,L.text('Открыть заявки'))}
-        ${master ? overviewMetric('pay','car',L.text('В работе'),active.length,L.text('Мои автомобили'))
-          : overviewMetric('ready','check',L.text('К выдаче'),ready.length,L.text('Готовые автомобили'))}
-      </div>
-      ${currentJobs(active)}
-      ${master ? '' : `<div class="ov-numbers other-metrics">
-        ${overviewMetric('today', 'wallet', L.text('Поступило сегодня'), cashFor(today,today), L.text('Все платежи за день'))}
-        ${overviewMetric('contacts', 'clients', L.text('Пора связаться'), contacts.length, L.text('Контрольный визит'))}
-      </div>`}`;
+      <div class="desk-pair">${deskTasks(master,contacts)}${deskBays(availability,master)}</div>
+      <div class="desk-pair desk-bottom">${currentJobs(active)}
+        <div class="desk-report">
+          ${master?'':`<button type="button" data-summary="today">${overviewIcon('wallet')}${L.text('Поступило сегодня')}
+          <b>${StudioMotion.figure(cashFor(today,today),'money','desk-today')}</b>${overviewIcon('arrow')}</button>`}
+          ${paymentChart(active, master)}
+        </div>
+      </div>`;
     StudioMotion.play(grid);
     const dialog = document.getElementById('summary-dialog');
     if (dialog.open) {
@@ -1288,11 +1304,11 @@
   function showSummary(type, group='') {
     const dialog = document.getElementById('summary-dialog');
     const master = isMasterMode();
-    if (isManagerMode() || (master && !['pay','ready','bays','schedule','board'].includes(type))) return;
-    if (type === 'board' || type === 'new') {
+    if (isManagerMode() || (master && !['pay','ready','bays','schedule','board','qc'].includes(type))) return;
+    if (type === 'board' || type === 'new' || type === 'qc') {
       dialog.close();
       switchView('orders');
-      if (type === 'new') { mobileStageFilter = 'new'; renderKanban(); }
+      if (type !== 'board') { mobileStageFilter = type; renderKanban(); }
       return;
     }
     if (type === 'schedule') {
@@ -1306,7 +1322,7 @@
       switchView('analytics');
       return;
     }
-    const {active, ready, bays, contacts} = studioSnapshot();
+    const {active, ready, contacts} = studioSnapshot();
     const titles = {orders:L.text('Активные заказы'), pay:L.text('Мои заказы'), ready:L.text('К выдаче'), due:L.text('Остаток к оплате'), margin:L.text('Плановая маржа'),
       bays:L.text('Боксы сейчас'), contacts:L.text('Пора связаться'), services:group};
     const row = (attr, title, subtitle, value) => `<button type="button" class="ov-item" ${attr}>
@@ -1315,7 +1331,10 @@
     if (type === 'contacts') {
       rows = contacts.map(c => row(`data-contact="${esc(c.id)}"`, c.name, c.car, L.text('Клиент')));
     } else if (type === 'bays') {
-      rows = bays.map(({id, name, spec, order}) => {
+      const {tomorrow,beforeOpen,rows:bayList}=StudioDesk.availability(state.orders,BAYS);
+      if (tomorrow || beforeOpen) titles.bays=L.text(tomorrow?'Завтра в 09:00':'Сегодня в 09:00');
+      rows = bayList.map(({id, name, spec, order,slot}) => {
+        if (!order && !slot) return row('data-summary="schedule"', name, spec, L.text('Расписание'));
         if (!order) return row(`data-book="${id}"`, name, spec, L.text('+ Записать'));
         if (reservedOnly(order) || (master && order.masterName !== activeMasterName)) {
           return row('data-summary="schedule"', name, spec, L.text('Занят'));
@@ -1351,17 +1370,28 @@
       const button = event.target.closest('button');
       if (!button) return;
       const d = button.dataset;
-      if (d.chart) {
+      if (button.hasAttribute('data-find-order')) {
+        switchView('orders');
+        document.getElementById('order-search').focus();
+      } else if (d.chart) {
         chartGroup = d.chart;
         const plot = document.querySelector('#kpi-grid .ov-plot');
         plot.outerHTML = paymentChart(studioSnapshot().active, isMasterMode());
         document.querySelector('#kpi-grid [data-chart="'+chartGroup+'"]')?.focus({preventScroll:true});
-      } else if (d.summary) showSummary(d.summary);
-      else if (d.group) showSummary('services', d.group);
+      } else if (d.summary) {
+        if (d.summary==='schedule') {
+          scheduleMode=button.dataset.stat==='visits' ? '0' : StudioDesk.dayMode();
+        }
+        showSummary(d.summary);
+      } else if (d.group) showSummary('services', d.group);
       else if (d.car || d.book || d.contact) {
         dialog.close();
-        if (d.car && getVisibleOrders().some(o => o.id === d.car)) openOrderDrawer(d.car, button.closest('dialog') && dialog.dataset.summaryType === 'margin' ? 'econ' : 'summary');
-        if (d.book) openNewOrderModal(Number(d.book));
+        if (d.car && getVisibleOrders().some(o => o.id === d.car)) {
+          const source=button.closest('dialog') && dialog.dataset.summaryType;
+          const tab=source==='margin' ? 'econ' : source==='due' ? 'payment' : 'summary';
+          openOrderDrawer(d.car, d.openTab || tab);
+        }
+        if (d.book) bookDeskBay(d.book);
         if (d.contact && isOwnerMode()) {
           switchView('clients');
           const card = [...document.querySelectorAll('#vip-grid .client-card')].find(el => el.dataset.contactId === d.contact);
@@ -3872,7 +3902,7 @@
     if(viewId==='orders')selectBoard();
     else {
       document.getElementById('top-quick-search').value = '';
-      if(viewId==='pipeline') selectBoard('home');
+      if(viewId==='pipeline') { selectBoard('home'); renderKpis(); }
     }
     if (activeView === 'schedule' && viewId !== 'schedule') stopPlannerPlayback();
     activeView = viewId;
@@ -3895,7 +3925,7 @@
     if (viewId === 'clients') renderClients();
     if (viewId === 'integrations') renderIntegrations();
     window.OPS_MODULE?.renderView?.(viewId);
-    StudioMotion.enter(target,'.ov-hero,.ov-plot,.ov-metric,.job-row,.loyalty-shell .kpi-card,.slot-date,.bay-day,.roll-card,.client-card,.svc-item,.report-hero,.report-kpi,#fin-charts-section,.team-list,.chat-item,.int-grid>.panel,.security-grid>.panel');
+    StudioMotion.enter(target,'.desk-kpi,.desk-panel,.job-row,.ov-plot,.loyalty-shell .kpi-card,.slot-date,.bay-day,.roll-card,.client-card,.svc-item,.report-hero,.report-kpi,#fin-charts-section,.team-list,.chat-item,.int-grid>.panel,.security-grid>.panel');
   }
 
   function renderAll() {
@@ -3938,7 +3968,7 @@
     },60000);
     document.body.dataset.activeView = activeView;
     renderAll();
-    StudioMotion.enter(document.querySelector('.view.active'),'.ov-hero,.ov-metric,.job-row');
+    StudioMotion.enter(document.querySelector('.view.active'),'.desk-kpi,.desk-panel,.job-row');
     loadChannels();
 
     const toggleMobileSidebar = (force) => {
@@ -3966,7 +3996,7 @@
     document.getElementById('home-actions').onclick = event => {
       const action = event.target.closest('[data-home]')?.dataset.home;
       if (action === 'create') openNewOrderModal();
-      if (action === 'schedule') { scheduleMode = '0'; switchView('schedule'); }
+      if (action === 'schedule') { scheduleMode = StudioDesk.dayMode(); switchView('schedule'); }
       if (action === 'calc') switchView('calc');
     };
     document.getElementById('day-toggle').onclick = event => {

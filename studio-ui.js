@@ -359,3 +359,45 @@ const ReportUI = (() => {
   }
   return {finance, team, detailerPay, services, weekly, scale, duration, rate, costBar};
 })();
+
+// Use the same calendar and quarter-hour boundaries as the daily scheduler.
+// Outside working hours show the next opening, not four apparently empty bays.
+const StudioDesk = (() => {
+  const dayMode = (minute=Studio.nowMinutes()) => minute>=1260 ? '1' : '0';
+  function availability(orders, bays, minute=Studio.nowMinutes(), now=new Date()) {
+    const tomorrow = dayMode(minute)==='1';
+    const date = Studio.day(now, tomorrow ? 1 : 0);
+    const at = tomorrow ? 540 : Math.max(540, minute);
+    const start = Math.ceil(at / 15) * 15;
+    const rows = bays.map(bay => {
+      const order = orders.find(o=>+o.bayId===bay.id && Studio.active(o,date,at));
+      const slot = Studio.firstSlot(orders,[bay.id],date,start);
+      return {...bay, order, slot};
+    });
+    return {rows, tomorrow, beforeOpen:minute<540, free:rows.filter(b=>!b.order)};
+  }
+
+  function tasks(visible, contacts, master) {
+    const groups = [
+      ['new', 'clients', 'Новая заявка', 'Открыть', 'summary'],
+      ['qc', 'clipboard', 'Контроль качества', 'Проверить', 'work'],
+      ['ready', 'check', 'Готово к выдаче', 'Открыть', 'summary']
+    ];
+    const result = [];
+    for (const [type, icon, title, action, section] of groups) {
+      if (master && type==='new') continue;
+      const orders = visible.filter(o=>o.stage===type);
+      if (!orders.length) continue;
+      const first=orders[0];
+      const single=orders.length===1;
+      const payment=single && !master && type==='ready' && Studio.due(first)>0;
+      result.push({type,icon,title, count:orders.length, first,
+        action:single ? (payment?'Оплата':action) : 'Все',
+        section:payment?'payment':section});
+    }
+    if (!master && contacts.length) result.push({type:'contacts',icon:'phone',title:'Пора связаться',
+      first:contacts[0],count:contacts.length,action:contacts.length===1?'Открыть':'Все'});
+    return result;
+  }
+  return {availability,tasks,dayMode};
+})();

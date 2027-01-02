@@ -1,6 +1,16 @@
 /* Only translate UI copy and known fixtures. Order data and amounts stay in their original units. */
 const L = (() => {
   const en = {
+    "Поиск": "Search",
+    "Боксы в 09:00": "Bays at 09:00",
+    "Требует внимания": "Needs attention",
+    "Срочных дел нет": "All caught up",
+    "По активным заказам": "On active jobs",
+    "Проверить": "Review",
+    "Свободно завтра": "Free tomorrow",
+    "Свободно в 09:00": "Free at 09:00",
+    "Завтра в 09:00": "Tomorrow at 09:00",
+    "Сегодня в 09:00": "Today at 09:00",
     "Статистика команды": "Team stats",
     "Без ответственного": "Unassigned inquiries",
     "Диалоги без ответа": "Unanswered chats",
